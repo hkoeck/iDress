@@ -94,8 +94,12 @@ _GEMINI_KEYS = {"type", "enum", "items", "properties", "required", "description"
                 "minimum", "maximum", "minItems", "maxItems"}
 
 
-def gemini_schema(model: type[BaseModel]) -> dict[str, Any]:
-    """The model's JSON schema with references inlined and unsupported keys removed."""
+def gemini_schema(model: type[BaseModel], all_required: bool = False) -> dict[str, Any]:
+    """The model's JSON schema with references inlined and unsupported keys removed.
+
+    `all_required` marks every top-level field as required, so the model fills
+    the ones that have defaults too.
+    """
     schema = model.model_json_schema()
     defs = schema.pop("$defs", {})
 
@@ -117,4 +121,7 @@ def gemini_schema(model: type[BaseModel]) -> dict[str, Any]:
                 out[key] = clean(value)
         return out
 
-    return clean(schema)
+    cleaned = clean(schema)
+    if all_required:
+        cleaned["required"] = list(cleaned["properties"])
+    return cleaned

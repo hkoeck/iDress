@@ -85,7 +85,7 @@ Goal: photos produce attributes good enough that the correction screen is a quic
 - `scripts/samples_expected.json`: per photo the expected `category`, main color, `pattern`, and acceptable ranges for `warmth` and `formality`
 - **Done when:** every sample has an entry and the file is reviewed once by you
 
-### 2.2 Gemini extractor
+### 2.2 Gemini extractor — done
 - Plain REST, key in the `x-goog-api-key` header, model `gemini-flash-lite-latest`, schema from `GarmentAttributes`
 - English prompt with explicit scales for `warmth` and `formality` and a language parameter for the free-text fields; compare with wardrowbe's prompt and take what is better
 - HTTP 429/5xx → job retry with backoff; responses recorded as fixtures so the test suite never calls the API

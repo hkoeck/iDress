@@ -21,6 +21,7 @@ class Settings:
     lat: float
     lon: float
     run_worker: bool
+    retry_base_s: float
 
     @property
     def db_path(self) -> Path:
@@ -44,4 +45,5 @@ def get_settings() -> Settings:
         lon=float(env.get("IDRESS_LON", "16.37")),
         # Tests switch the background worker off and run jobs synchronously.
         run_worker=env.get("IDRESS_WORKER", "1") != "0",
+        retry_base_s=float(env.get("IDRESS_RETRY_BASE_S", "10")),
     )

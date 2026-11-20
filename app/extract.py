@@ -12,6 +12,7 @@ Switch with ``IDRESS_EXTRACTOR=fake|gemini``.
 
 import base64
 import hashlib
+import json
 from pathlib import Path
 
 import httpx
@@ -53,26 +54,64 @@ SEASON_SETS = [["spring", "autumn"], ["summer"], ["winter"], ["spring", "summer"
 
 PATTERNS = ["solid", "solid", "solid", "striped", "checked", "printed"]
 
-PROMPT = """You analyse a photo of a single garment for a wardrobe app.
+PROMPT = """You analyse a photo for a wardrobe app. Describe the ONE main garment in it.
 
-Ignore background, hangers, lighting and creases;
-describe only the garment itself.
+What to ignore:
+- people, faces, mannequins, hangers, packaging, price tags, labels, background,
+  lighting and creases. If someone wears the garment, describe only the garment
+  that is the clear subject of the photo.
+- A pair of shoes is one garment.
 
-Fields:
-- warmth: 1 = suitable for heat, 5 = for hard frost
-- formality: 1 = lounge/loungewear, 2 = casual, 3 = smart casual, 4 = business, 5 = formal
-- layerable: can be worn under or over other items
-- season_tags: only the seasons in which the item is typically worn
-- colors: at most two, most prominent first, hex as #rrggbb
+category:
+- top: t-shirts, shirts, polos, sweaters, sweatshirts, hoodies, cardigans
+- bottom: trousers, jeans, chinos, shorts, skirts
+- outer: worn over other layers: jackets, blazers, coats, rain jackets, down
+  jackets, gilets and vests
+- shoes: all footwear
+- accessory: scarves, hats, beanies, belts, gloves, ties, bags
+- onepiece: dresses, jumpsuits, and suits shown as a set
+
+subcategory: the specific garment type in a few words, e.g. "oxford shirt",
+"chinos", "down jacket", "chelsea boots".
+
+warmth (1..5), how warm it keeps you; anchors:
+1 shorts, linen shirt, sandals · 2 t-shirt, light shirt, sneakers, chinos ·
+3 sweater, jeans, hoodie, light jacket, leather shoes · 4 wool coat, heavy knit,
+boots, fleece · 5 down parka, thick wool scarf, winter beanie.
+Items without a thermal effect (belts, ties) get 2.
+
+formality (1..5); anchors:
+1 lounge: sweatpants, gym wear, flip-flops · 2 casual: t-shirts, jeans,
+hoodies, sneakers, down jackets, beanies · 3 smart casual: chinos, polos,
+oxford shirts, knit sweaters, loafers, chelsea boots · 4 business: dress
+shirts, suit trousers, blazers, overcoats, leather dress shoes · 5 formal:
+tuxedo, evening dress, patent shoes.
+
+pattern: solid (also heathered or mottled single-colour fabric), striped,
+checked (also plaid and tartan), printed (logos, graphics or prints that
+cover a notable part of the garment).
+
+colors: one or two, most prominent first; hex sampled from the garment
+itself, never from the background.
+
+water_resistant: only for clearly waterproof items (rain jackets, Gore-Tex,
+rubber boots). layerable: can be worn under or over other items.
+season_tags: the seasons in which the item is typically worn.
 
 Answer only in the given JSON schema."""
 
-# subcategory and the colour names are free text and should come in the UI
-# language; all other fields are enums or numbers.
+# subcategory, colour names and materials are free text and should come in the
+# UI language; all other fields are enums or numbers.
 LANG_SUFFIX = {
-    "de": "\n\nWrite subcategory and the colour names in German.",
-    "en": "\n\nWrite subcategory and the colour names in English.",
+    "de": "\n\nWrite subcategory, the colour names and materials in German.",
+    "en": "\n\nWrite subcategory, the colour names and materials in English.",
 }
+
+API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+
+class ExtractionError(RuntimeError):
+    """The model answered, but not with usable content."""
 
 
 class FakeExtractor:
@@ -108,46 +147,54 @@ class FakeExtractor:
 class GeminiExtractor:
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str):
+    def __init__(self, api_key: str, model: str, client: httpx.Client | None = None):
         self.api_key = api_key
         self.model = model
+        self.client = client or httpx.Client(timeout=60)
 
-    def extract(self, _photo_path: Path, raw: bytes, lang: str = "de") -> dict:
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent"
-        )
-        body = {
-            "contents": [
-                {
-                    "parts": [
-                        {"text": PROMPT + LANG_SUFFIX[lang]},
-                        {
-                            "inline_data": {
-                                "mime_type": "image/jpeg",
-                                "data": base64.b64encode(raw).decode(),
-                            }
-                        },
-                    ]
-                }
-            ],
+    def request_body(self, raw: bytes, lang: str) -> dict:
+        return {
+            "contents": [{
+                "role": "user",
+                "parts": [
+                    {"text": PROMPT + LANG_SUFFIX.get(lang, LANG_SUFFIX["en"])},
+                    {"inline_data": {"mime_type": "image/jpeg",
+                                     "data": base64.b64encode(raw).decode()}},
+                ],
+            }],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseSchema": gemini_schema(GarmentAttributes),
+                "responseSchema": gemini_schema(GarmentAttributes, all_required=True),
+                "temperature": 0.2,
             },
         }
-        response = httpx.post(
-            url, json=body, headers={"x-goog-api-key": self.api_key}, timeout=60
+
+    def extract(self, _photo_path: Path, raw: bytes, lang: str = "de") -> dict:
+        response = self.client.post(
+            f"{API_BASE}/models/{self.model}:generateContent",
+            json=self.request_body(raw, lang),
+            headers={"x-goog-api-key": self.api_key},
         )
         response.raise_for_status()
-        payload = response.json()
-        text = payload["candidates"][0]["content"]["parts"][0]["text"]
-
-        import json
-
-        result = json.loads(text)
+        result = json.loads(response_text(response.json()))
         result["_provider"] = f"gemini:{self.model}"
         return result
+
+
+def response_text(payload: dict) -> str:
+    """The answer text of a generateContent response, without thought parts."""
+    candidates = payload.get("candidates") or []
+    if not candidates:
+        reason = payload.get("promptFeedback", {}).get("blockReason", "no candidates")
+        raise ExtractionError(f"Gemini returned no answer ({reason})")
+    candidate = candidates[0]
+    parts = candidate.get("content", {}).get("parts", [])
+    text = "".join(part["text"] for part in parts if "text" in part and not part.get("thought"))
+    if not text:
+        raise ExtractionError(
+            f"Gemini returned no text (finishReason {candidate.get('finishReason')})"
+        )
+    return text
 
 
 def get_extractor():

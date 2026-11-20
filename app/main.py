@@ -11,6 +11,7 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import httpx
 from fastapi import Body, FastAPI, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -81,7 +82,9 @@ def _run_extraction(job_id: int, garment_id: int, lang: str = "de") -> None:
 def _claim_next_job():
     with db.connect() as conn:
         job = conn.execute(
-            "SELECT * FROM job WHERE status = 'queued' ORDER BY id LIMIT 1"
+            "SELECT * FROM job WHERE status = 'queued'"
+            " AND (run_after IS NULL OR run_after <= datetime('now'))"
+            " ORDER BY id LIMIT 1"
         ).fetchone()
         if job is not None:
             conn.execute(
@@ -94,13 +97,24 @@ def _claim_next_job():
     return job
 
 
+def _retryable(exc: Exception) -> bool:
+    """Client errors other than rate limiting will not get better by waiting."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        return code == 429 or code >= 500
+    return True
+
+
 def _fail_job(job, exc: Exception, payload: dict) -> None:
+    exhausted = job["attempts"] >= MAX_ATTEMPTS or not _retryable(exc)
+    # Back off 1x, 4x, 16x the base delay (10 s by default).
+    delay = get_settings().retry_base_s * 4 ** (job["attempts"] - 1)
     with db.connect() as conn:
-        exhausted = job["attempts"] >= MAX_ATTEMPTS
         conn.execute(
-            "UPDATE job SET status = ?, last_error = ?, updated_at = datetime('now')"
-            " WHERE id = ?",
-            ("error" if exhausted else "queued", f"{type(exc).__name__}: {exc}", job["id"]),
+            "UPDATE job SET status = ?, last_error = ?, updated_at = datetime('now'),"
+            " run_after = datetime('now', ?) WHERE id = ?",
+            ("error" if exhausted else "queued", f"{type(exc).__name__}: {exc}",
+             f"+{delay} seconds", job["id"]),
         )
         if exhausted and job["kind"] == "extract_attributes":
             conn.execute(

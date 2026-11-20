@@ -377,6 +377,15 @@ export function t(key, args = {}) {
     args[name] === undefined ? `{${name}}` : args[name]);
 }
 
+/** Translate `prefix.value` if such a key exists, otherwise show the raw value.
+ *  Used for fields that are keys from the fake extractor but free text from
+ *  Gemini (subcategory, colour names). */
+export function tOr(prefix, value) {
+  if (value === null || value === undefined || value === "") return "";
+  const key = `${prefix}.${value}`;
+  return key in STRINGS[lang] || key in STRINGS.de ? t(key) : String(value);
+}
+
 export function weatherLabel(code) {
   return t(WEATHER_KEYS[code] || "weather.mixed");
 }

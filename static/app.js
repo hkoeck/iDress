@@ -3,7 +3,7 @@
    State lives in `state`; every render is a full render. */
 
 import {
-  AVAILABLE_LANGS, applyStaticStrings, lang, setLang, t, weatherLabel,
+  AVAILABLE_LANGS, applyStaticStrings, lang, setLang, t, tOr, weatherLabel,
 } from "/static/i18n.js";
 
 const FILTERS = ["all", "unreviewed", "top", "bottom", "outer", "shoes", "laundry"];
@@ -26,10 +26,9 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 /* Display name of a garment: `subcategory` is a key when the fake extractor
-   ran and free text when Gemini ran. `t()` returns unknown keys unchanged, so
-   the same call covers both cases. */
-const subLabel = (value) => (value ? t(`sub.${value}`) : "");
-const colorLabel = (name) => t(`color.${name}`);
+   ran and free text when Gemini ran; `tOr()` covers both cases. */
+const subLabel = (value) => tOr("sub", value);
+const colorLabel = (name) => tOr("color", name);
 
 function garmentName(garment) {
   return subLabel(garment.subcategory)

@@ -1,0 +1,35 @@
+{
+ "candidates": [
+  {
+   "content": {
+    "parts": [
+     {
+      "text": "{\n  \"category\": \"outer\",\n  \"subcategory\": \"blazer\",\n  \"colors\": [\n    {\n      \"name\": \"blue\",\n      \"hex\": \"#3d6494\"\n    }\n  ],\n  \"pattern\": \"solid\",\n  \"materials\": [\n    \"wool\",\n    \"polyester\"\n  ],\n  \"warmth\": 2,\n  \"formality\": 4,\n  \"water_resistant\": false,\n  \"layerable\": true,\n  \"season_tags\": [\n    \"spring\",\n    \"summer\",\n    \"autumn\"\n  ]\n}",
+      "thoughtSignature": "Eo4BCosBAWkUfRPvlnb93tk9jUr36kuRN+/gdzp8WCWOaFtJnriw6O+Q6z8qZ69CNBw/eRmbR9zIELy/G/jJLNL1j/KhzVSu/AYECZNOHw53ZF4Moh4yp0NRlp9gGD90kVUQonSnxmv0c4gEucUtnAe3b94Ur6sfxnr2q+ob8hEWnoCyXcjqW3Gq+WFQVfDYyA=="
+     }
+    ],
+    "role": "model"
+   },
+   "finishReason": "STOP",
+   "index": 0
+  }
+ ],
+ "usageMetadata": {
+  "promptTokenCount": 1621,
+  "candidatesTokenCount": 145,
+  "totalTokenCount": 1766,
+  "promptTokensDetails": [
+   {
+    "modality": "IMAGE",
+    "tokenCount": 1064
+   },
+   {
+    "modality": "TEXT",
+    "tokenCount": 557
+   }
+  ],
+  "serviceTier": "standard"
+ },
+ "modelVersion": "gemini-3.5-flash-lite",
+ "responseId": "EM0Aa9SrD5KAkdUP4YXiqQY"
+}
