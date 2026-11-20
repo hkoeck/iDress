@@ -1,6 +1,6 @@
-/* iDress — PWA-Frontend (Draft).
-   Vanilla JS: die App hat drei Screens, ein Framework würde hier nur Gewicht
-   hinzufügen. Zustand lebt in `state`, Rendering ist jedes Mal vollständig. */
+/* iDress — PWA frontend.
+   Vanilla JS: the app has three screens, a framework would only add weight.
+   State lives in `state`; every render is a full render. */
 
 import {
   AVAILABLE_LANGS, applyStaticStrings, lang, setLang, t, weatherLabel,
@@ -25,9 +25,9 @@ const state = {
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
-/* Anzeigename eines Kleidungsstücks: `subcategory` ist ein Schlüssel, wenn der
-   Fake-Extractor lief, und Freitext, wenn Gemini lief. `t()` gibt unbekannte
-   Schlüssel unverändert zurück, deshalb trägt derselbe Aufruf beide Fälle. */
+/* Display name of a garment: `subcategory` is a key when the fake extractor
+   ran and free text when Gemini ran. `t()` returns unknown keys unchanged, so
+   the same call covers both cases. */
 const subLabel = (value) => (value ? t(`sub.${value}`) : "");
 const colorLabel = (name) => t(`color.${name}`);
 
@@ -44,7 +44,7 @@ async function api(path, options = {}) {
   });
   if (!response.ok) {
     let detail = response.statusText;
-    try { detail = (await response.json()).detail || detail; } catch { /* egal */ }
+    try { detail = (await response.json()).detail || detail; } catch { /* keep statusText */ }
     throw new Error(detail);
   }
   return response.status === 204 ? null : response.json();
@@ -107,7 +107,7 @@ function updateNavbar() {
   $(".navbar").classList.toggle("is-visible", $("#scroll").scrollTop > 36);
 }
 
-/* ------------------------------------------------------------------ Heute */
+/* ------------------------------------------------------------------ Today */
 
 async function loadToday() {
   try {
@@ -141,7 +141,7 @@ function renderWeather() {
 
 function renderDresscode() {
   const ctx = state.context;
-  // Kurzform im Control, Langform in der Begründung darunter.
+  // Short label in the control, long label in the reason below.
   const items = ctx.formality_levels.map((level) => ({
     value: String(level), label: t(`formality.short.${level}`),
   }));
@@ -200,7 +200,7 @@ async function loadSuggestions() {
     }))}</p>`;
 }
 
-/* -------------------------------------------------------------- Garderobe */
+/* --------------------------------------------------------------- Wardrobe */
 
 async function loadGarments() {
   const params = new URLSearchParams();
@@ -425,7 +425,7 @@ function wireDetail(garment) {
   };
 }
 
-/* ----------------------------------------------------------------- Scannen */
+/* ------------------------------------------------------------------- Scan */
 
 async function uploadFiles(files) {
   for (const file of files) {
@@ -441,7 +441,7 @@ async function uploadFiles(files) {
     try {
       const form = new FormData();
       form.append("photo", file, file.name || "capture.jpg");
-      // Sprache mitgeben: Gemini formuliert Bezeichnung und Farbnamen darin.
+      // Pass the language: Gemini phrases the name and colour names in it.
       const result = await api(`/api/garments?lang=${lang}`, { method: "POST", body: form });
       entry.id = result.id;
       entry.state = "extracting";
@@ -467,7 +467,7 @@ async function refreshQueue() {
         entry.state = "error";
         entry.error = t("tile.failed");
       }
-    } catch { /* bleibt offen */ }
+    } catch { /* stays open */ }
   }));
   renderQueue();
   schedulePoll();
@@ -534,7 +534,7 @@ function shoot() {
   }, "image/jpeg", 0.92);
 }
 
-/* -------------------------------------------------------------- Sprache */
+/* --------------------------------------------------------------- Language */
 
 function renderLangSwitch() {
   renderSegmented(
@@ -545,8 +545,8 @@ function renderLangSwitch() {
   );
 }
 
-/** Nach einem Sprachwechsel: statische Strings neu setzen und alles
- *  neu rendern, was übersetzte Inhalte enthält. */
+/** After a language switch: reapply static strings and re-render everything
+ *  that contains translated content. */
 function relocalize() {
   applyStaticStrings();
   $("#nav-title").textContent = t(`tab.${state.tab}`);

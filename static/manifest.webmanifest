@@ -1,7 +1,7 @@
 {
   "name": "iDress",
   "short_name": "iDress",
-  "description": "Kleidungsvorschläge aus Kalender und Wetter",
+  "description": "Outfit suggestions from weather, dress code and your wardrobe",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

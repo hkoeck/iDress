@@ -1,8 +1,7 @@
-"""iDress — FastAPI-Backend und Auslieferung der PWA.
+"""iDress — FastAPI backend that also serves the PWA.
 
-Draft-Stand: Phase 1 des IMPLEMENTATION_PLAN.md (Garderobe erfassen) plus der
-Tagesscreen mit überschreibbarer Dresscode-Stufe aus §6.1. Kalender gemockt,
-Outfit-Komposition heuristisch statt über Gemini.
+Wardrobe capture, the day screen with an overridable dress-code level, and
+outfit suggestions. The calendar is mocked; outfit composition is heuristic.
 """
 
 import datetime as dt
@@ -30,7 +29,7 @@ JSON_FIELDS = {"colors", "materials", "season_tags"}
 app = FastAPI(title="iDress", docs_url="/api/docs")
 
 
-# ---------------------------------------------------------------- Job-Worker
+# ---------------------------------------------------------------- job worker
 
 def _run_extraction(job_id: int, garment_id: int, lang: str = "de") -> None:
     extractor = get_extractor()
@@ -39,7 +38,7 @@ def _run_extraction(job_id: int, garment_id: int, lang: str = "de") -> None:
             "SELECT photo_path FROM garment WHERE id = ?", (garment_id,)
         ).fetchone()
     if row is None or not row["photo_path"]:
-        raise RuntimeError(f"garment {garment_id} ohne Foto")
+        raise RuntimeError(f"garment {garment_id} has no photo")
 
     path = db.photo_dir() / row["photo_path"]
     result = extractor.extract(path, path.read_bytes(), lang)
@@ -97,7 +96,7 @@ def _fail_job(job, exc: Exception, payload: dict) -> None:
 
 
 def _worker_loop() -> None:
-    """Pollt die Job-Tabelle. Ein Nutzer, Jobs von Sekunden — kein Celery nötig."""
+    """Poll the job table. One user, jobs of a few seconds: no Celery needed."""
     while True:
         try:
             job = _claim_next_job()
@@ -112,10 +111,10 @@ def _worker_loop() -> None:
                         job["id"], payload["garment_id"], payload.get("lang", "de")
                     )
                 else:
-                    raise RuntimeError(f"unbekannter Job-Typ {job['kind']}")
+                    raise RuntimeError(f"unknown job kind {job['kind']}")
             except Exception as exc:  # noqa: BLE001
                 _fail_job(job, exc, payload)
-        except Exception:  # noqa: BLE001 - der Worker darf nie sterben
+        except Exception:  # noqa: BLE001 - the worker must never die
             time.sleep(2)
 
 
@@ -133,7 +132,7 @@ def _enqueue_extraction(garment_id: int, lang: str = "de") -> None:
         )
 
 
-# ------------------------------------------------------------------ Garderobe
+# ------------------------------------------------------------------- wardrobe
 
 @app.get("/api/health")
 def health() -> dict:
@@ -148,12 +147,12 @@ async def create_garment(
 ) -> dict:
     raw = await photo.read()
     if not raw:
-        raise HTTPException(400, "leerer Upload")
+        raise HTTPException(400, "empty upload")
 
     try:
         full_name, thumb_name = process_upload(raw, db.photo_dir())
     except Exception as exc:  # noqa: BLE001
-        raise HTTPException(415, f"Bild nicht lesbar: {type(exc).__name__}") from exc
+        raise HTTPException(415, f"image not readable: {type(exc).__name__}") from exc
 
     with db.connect() as conn:
         cursor = conn.execute(
@@ -162,8 +161,8 @@ async def create_garment(
         )
         garment_id = cursor.lastrowid
 
-    # 202 + Job: der Nutzer fotografiert 30 Teile am Stück und wartet nicht
-    # pro Foto auf die Attributextraktion.
+    # 202 + job: the user photographs 30 items in a row and does not wait for
+    # the attribute extraction after each photo.
     _enqueue_extraction(garment_id, lang)
     return {"id": garment_id, "extract_state": "pending"}
 
@@ -212,7 +211,7 @@ def get_garment(garment_id: int) -> dict:
     with db.connect() as conn:
         row = conn.execute("SELECT * FROM garment WHERE id = ?", (garment_id,)).fetchone()
     if row is None:
-        raise HTTPException(404, "unbekanntes Kleidungsstück")
+        raise HTTPException(404, "unknown garment")
     return db.row_to_dict(row)
 
 
@@ -231,7 +230,7 @@ def update_garment(garment_id: int, patch: dict = Body(...)) -> dict:
         assignments.append("confirmed_at = datetime('now')")
 
     if not assignments:
-        raise HTTPException(400, "keine bearbeitbaren Felder im Request")
+        raise HTTPException(400, "no editable fields in the request")
 
     assignments.append("updated_at = datetime('now')")
     params.append(garment_id)
@@ -241,7 +240,7 @@ def update_garment(garment_id: int, patch: dict = Body(...)) -> dict:
             f"UPDATE garment SET {', '.join(assignments)} WHERE id = ?", params
         )
         if cursor.rowcount == 0:
-            raise HTTPException(404, "unbekanntes Kleidungsstück")
+            raise HTTPException(404, "unknown garment")
         row = conn.execute("SELECT * FROM garment WHERE id = ?", (garment_id,)).fetchone()
     return db.row_to_dict(row)
 
@@ -253,7 +252,7 @@ def delete_garment(garment_id: int) -> None:
             "SELECT photo_path, thumb_path FROM garment WHERE id = ?", (garment_id,)
         ).fetchone()
         if row is None:
-            raise HTTPException(404, "unbekanntes Kleidungsstück")
+            raise HTTPException(404, "unknown garment")
         conn.execute("DELETE FROM garment WHERE id = ?", (garment_id,))
 
     for name in (row["photo_path"], row["thumb_path"]):
@@ -268,7 +267,7 @@ def reprocess_garment(
     with db.connect() as conn:
         row = conn.execute("SELECT id FROM garment WHERE id = ?", (garment_id,)).fetchone()
         if row is None:
-            raise HTTPException(404, "unbekanntes Kleidungsstück")
+            raise HTTPException(404, "unknown garment")
         conn.execute(
             "UPDATE garment SET extract_state = 'pending' WHERE id = ?", (garment_id,)
         )
@@ -283,16 +282,16 @@ def garment_photo(garment_id: int, size: str = Query("thumb", pattern="^(thumb|f
             "SELECT photo_path, thumb_path FROM garment WHERE id = ?", (garment_id,)
         ).fetchone()
     if row is None:
-        raise HTTPException(404, "unbekanntes Kleidungsstück")
+        raise HTTPException(404, "unknown garment")
 
     name = row["thumb_path"] if size == "thumb" else row["photo_path"]
     path = db.photo_dir() / (name or "")
     if not name or not path.is_file():
-        raise HTTPException(404, "Foto fehlt")
+        raise HTTPException(404, "photo missing")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
 
-# --------------------------------------------------------------- Tageskontext
+# ---------------------------------------------------------------- day context
 
 def _load_context(date: dt.date) -> dict:
     events = context.MOCK_EVENTS if date.weekday() < 5 else []
@@ -337,12 +336,12 @@ def override_context(patch: dict = Body(...)) -> dict:
     target = dt.date.fromisoformat(patch["date"]) if patch.get("date") else dt.date.today()
     level = int(patch["chosen_formality"])
     if level not in context.FORMALITY_LEVELS:
-        raise HTTPException(400, "chosen_formality muss zwischen 1 und 5 liegen")
+        raise HTTPException(400, "chosen_formality must be between 1 and 5")
 
-    _load_context(target)  # stellt sicher, dass die Zeile existiert
+    _load_context(target)  # makes sure the row exists
     with db.connect() as conn:
-        # derived_formality bleibt unberührt: die Differenz zu chosen_formality
-        # ist das Lernsignal (§6.1 im Plan).
+        # derived_formality stays untouched: the difference to chosen_formality
+        # is the learning signal (plan §6.1).
         conn.execute(
             "UPDATE day_context SET chosen_formality = ?,"
             " overridden_at = CASE WHEN ? = derived_formality THEN NULL"
@@ -352,16 +351,16 @@ def override_context(patch: dict = Body(...)) -> dict:
     return _load_context(target)
 
 
-# ----------------------------------------------------------------- Vorschläge
+# ---------------------------------------------------------------- suggestions
 
 def _candidate_filter(garments: list[dict], ctx: dict) -> list[dict]:
-    """Stufe 1 aus §7: harte Regeln in Python, nicht im Modell."""
+    """Stage 1 from plan §7: hard rules in Python, not in the model."""
     weather = ctx["weather_json"]
     level = ctx["chosen_formality"]
     temp = (weather["temp_min"] + weather["temp_max"]) / 2
     wet = weather["precip_probability"] >= 40 or weather["precipitation"] >= 1.0
 
-    # Zieltemperatur -> Wärmefenster. Grob, aber deterministisch.
+    # Target temperature -> warmth window. Coarse but deterministic.
     if temp >= 24:
         window = {1, 2}
     elif temp >= 17:
@@ -380,13 +379,13 @@ def _candidate_filter(garments: list[dict], ctx: dict) -> list[dict]:
             continue
         if garment["warmth"] not in window:
             continue
-        # Formalität: eine Stufe Spielraum nach oben, keine nach unten.
+        # Formality: allows one level below and any level above (see roadmap 3.1).
         if garment["formality"] is None or garment["formality"] < level - 1:
             continue
         if wet and garment["category"] == "shoes" and not garment["water_resistant"]:
             continue
-        # Jahreszeit ist ein weicher Hinweis, kein Ausschluss (§7): nur grob
-        # unpassende Teile fallen raus, der Rest wird nur niedriger gewichtet.
+        # Season is a soft hint, not an exclusion (plan §7): it only lowers the
+        # ranking of items tagged for other seasons.
         tags = garment["season_tags"] or []
         garment["_season_fit"] = (not tags) or (season in tags)
         out.append(garment)
@@ -394,7 +393,7 @@ def _candidate_filter(garments: list[dict], ctx: dict) -> list[dict]:
 
 
 def _compose(candidates: list[dict], level: int) -> list[dict]:
-    """Heuristische Komposition. Im Plan macht das Gemini (Stufe 2)."""
+    """Heuristic composition. Gemini takes this over in roadmap step 3.2."""
     by_category: dict[str, list[dict]] = {}
     for garment in candidates:
         by_category.setdefault(garment["category"], []).append(garment)
@@ -444,7 +443,7 @@ def suggest(payload: dict = Body(default={})) -> dict:
     }
 
 
-# --------------------------------------------------------------- PWA-Ausliefg.
+# ----------------------------------------------------------------- PWA assets
 
 @app.get("/")
 def index() -> FileResponse:
@@ -453,7 +452,7 @@ def index() -> FileResponse:
 
 @app.get("/sw.js")
 def service_worker() -> FileResponse:
-    # Service Worker muss von der Wurzel kommen, sonst ist sein Scope zu eng.
+    # The service worker must be served from the root, or its scope is too narrow.
     return FileResponse(
         STATIC_DIR / "sw.js", media_type="application/javascript",
         headers={"Cache-Control": "no-cache"},

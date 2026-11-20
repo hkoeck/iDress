@@ -1,6 +1,6 @@
-/* iDress — iOS-Designsprache, responsiv von Phone bis Desktop.
-   Farben und Maße folgen den UIKit-Systemwerten (Grouped Background,
-   Label-Hierarchie, 44px Touch-Targets, 10/13px Corner-Radien). */
+/* iDress — iOS design language, responsive from phone to desktop.
+   Colours and sizes follow the UIKit system values (grouped background,
+   label hierarchy, 44px touch targets, 10/13px corner radii). */
 
 :root {
   --blue: #007aff;
@@ -25,7 +25,7 @@
   --r-lg: 14px;
   --r-xl: 20px;
 
-  --ease: cubic-bezier(0.32, 0.72, 0, 1);  /* iOS-typische Sheet-Kurve */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);  /* typical iOS sheet curve */
 }
 
 @media (prefers-color-scheme: dark) {
@@ -51,9 +51,9 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
-/* Mehrere Regeln hier setzen display explizit (.sheet-backdrop: flex, das
-   Icon-Sprite: inline). Ohne diese Zeile schlägt das die UA-Regel
-   `[hidden] { display: none }`, und beides bleibt sichtbar. */
+/* Several rules here set display explicitly (.sheet-backdrop: flex, the icon
+   sprite: inline). Without this line they beat the UA rule
+   `[hidden] { display: none }` and both stay visible. */
 [hidden] { display: none !important; }
 
 html, body {
@@ -79,7 +79,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .icon { width: 24px; height: 24px; fill: none; stroke: currentColor;
         stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ------------------------------------------------------------- Grundgerüst */
+/* ---------------------------------------------------------------- Layout */
 
 .app { display: flex; height: 100%; }
 .main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
@@ -130,7 +130,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
   margin: 8px 0 18px; padding-top: env(safe-area-inset-top);
 }
 
-/* Tab-Bar (Phone) */
+/* Tab bar (phone) */
 .tabbar {
   display: flex; position: relative; z-index: 40;
   background: var(--nav-bg);
@@ -158,7 +158,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 
 .tabbar-spacer { height: 12px; }
 
-/* ------------------------------------------------------------ Tab-Panels */
+/* ------------------------------------------------------------ Tab panels */
 
 .tab-panel { display: none; padding-bottom: 28px; }
 .tab-panel.is-active { display: block; animation: panel-in 0.26s var(--ease); }
@@ -172,7 +172,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 
 .footnote { font-size: 13px; color: var(--label-2); margin: 7px 4px 0; }
 
-/* ------------------------------------------------------------------ Karten */
+/* ------------------------------------------------------------------- Cards */
 
 .card {
   background: var(--card); border-radius: var(--r-card);
@@ -207,7 +207,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
   transition: transform 0.26s var(--ease), width 0.26s var(--ease);
 }
 
-/* ------------------------------------------------------- Listen (Inset Grouped) */
+/* -------------------------------------------------------- Lists (inset grouped) */
 
 .list-group {
   background: var(--card); border-radius: var(--r-card);
@@ -234,7 +234,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 }
 .list-input:focus { color: var(--label); }
 
-/* iOS-Switch */
+/* iOS switch */
 .switch { width: 51px; height: 31px; border-radius: 16px; background: var(--fill-2);
           position: relative; flex: none; transition: background 0.22s ease; }
 .switch::after {
@@ -281,7 +281,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .chip.is-active { background: var(--blue); color: #fff; }
 .chip:active { opacity: 0.6; }
 
-/* -------------------------------------------------------------------- Suche */
+/* ------------------------------------------------------------------- Search */
 
 .search-wrap { margin-bottom: 12px; }
 .search {
@@ -291,7 +291,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 }
 .search::placeholder { color: var(--label-2); }
 
-/* -------------------------------------------------------------- Garderobe */
+/* --------------------------------------------------------------- Wardrobe */
 
 .grid {
   display: grid; gap: 12px;
@@ -320,7 +320,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .swatch { width: 14px; height: 14px; border-radius: 50%;
           box-shadow: inset 0 0 0 0.5px var(--separator); }
 
-/* Shimmer für Teile, die noch ausgewertet werden */
+/* Shimmer for items still being analysed */
 .is-pending .tile-photo { position: relative; overflow: hidden; }
 .is-pending .tile-photo::after {
   content: ""; position: absolute; inset: 0;
@@ -337,7 +337,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
   animation: shimmer 1.3s infinite;
 }
 
-/* ------------------------------------------------------------------ Scannen */
+/* -------------------------------------------------------------------- Scan */
 
 .dropzone {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -384,7 +384,7 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 
 .desktop-only { display: none; }
 
-/* -------------------------------------------------------------------- Leer */
+/* ------------------------------------------------------------------- Empty */
 
 .empty { text-align: center; padding: 56px 24px; }
 .empty-icon { width: 52px; height: 52px; color: var(--label-3); fill: none;
@@ -484,13 +484,13 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
   .sidebar-foot { margin-top: auto; padding: 12px; font-size: 12px;
                   color: var(--label-2); line-height: 1.5; }
 
-  /* Auf dem Desktop bleibt der Titel stehen, statt wie auf iOS wegzuscrollen */
+  /* On desktop the title stays put instead of scrolling away as on iOS */
   .navbar { display: none; }
   .large-title { font-size: 28px; margin: 22px 0 20px; }
   .content { max-width: 860px; padding: 0 32px; }
   .grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; }
 
-  /* Sheet wird zum zentrierten Panel */
+  /* The sheet becomes a centred panel */
   .sheet-backdrop { align-items: center; }
   .sheet {
     max-width: 580px; border-radius: var(--r-xl); max-height: 86vh;
@@ -503,11 +503,11 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 
   .toast { bottom: 28px; }
   .segmented button { font-size: 14px; }
-  /* Fünf Segmente über 860px gezogen wirken wie eine Toolbar, nicht wie ein
-     Control — iOS begrenzt die Breite an dieser Stelle ebenfalls. */
+  /* Five segments stretched over 860px look like a toolbar, not a control;
+     iOS limits the width here as well. */
   #dresscode { max-width: 560px; }
 
-  /* Hover-Zustände gibt es auf iOS nicht — nur wo eine Maus im Spiel ist. */
+  /* iOS has no hover states; only where a mouse is involved. */
   .tile:hover .tile-photo { transform: scale(1.02); }
   .list-row.is-tappable:hover { background: var(--card-press); }
   .dropzone:hover { border-color: var(--blue); }
@@ -521,6 +521,6 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
-/* Segmented Control innerhalb einer Listenzeile (Spracheinstellung) */
+/* Segmented control inside a list row (language setting) */
 .segmented-inline { width: 148px; flex: none; }
 .segmented-inline button { font-size: 14px; padding: 5px 2px; min-height: 28px; }

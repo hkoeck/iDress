@@ -1,13 +1,13 @@
-"""Attributextraktion aus einem Kleidungsfoto.
+"""Attribute extraction from a garment photo.
 
-Zwei Provider hinter einem gemeinsamen Protokoll:
+Two providers behind a common protocol:
 
-* ``fake``   — ohne API-Key, leitet plausible Werte aus dem Bild ab. Farben sind
-               echt (aus den Bildpixeln), die übrigen Felder deterministisch
-               aus dem Dateinamen gewürfelt. Gedacht für UI-Arbeit und Tests.
-* ``gemini`` — echter Aufruf, strukturierte Ausgabe über ``response_schema``.
+* ``fake``   — no API key; derives plausible values from the image. Colours are
+               real (from the pixels), the other fields are deterministically
+               rolled from the file name. Meant for UI work and tests.
+* ``gemini`` — real call, structured output via ``responseSchema``.
 
-Umschalten über ``IDRESS_EXTRACTOR=fake|gemini``.
+Switch with ``IDRESS_EXTRACTOR=fake|gemini``.
 """
 
 import base64
@@ -21,9 +21,9 @@ from .images import dominant_colors
 
 CATEGORIES = ["top", "bottom", "outer", "shoes", "accessory", "onepiece"]
 
-# Kanonische Keys, keine Anzeigetexte: das Frontend übersetzt sie (i18n.js).
-# Gemini liefert stattdessen Freitext in der angefragten Sprache — die Anzeige
-# fällt dann auf den Rohwert zurück.
+# Canonical keys, not display texts: the frontend translates them (i18n.js).
+# Gemini returns free text in the requested language instead; the display then
+# falls back to the raw value.
 SUBCATEGORIES = {
     "top": ["tshirt", "oxford_shirt", "polo", "sweater", "cardigan", "hoodie"],
     "bottom": ["chinos", "jeans", "suit_trousers", "shorts", "corduroys"],
@@ -44,16 +44,16 @@ FORMALITY_POOLS = {
 }
 
 MATERIALS = [
-    ["Baumwolle"], ["Baumwolle", "Elastan"], ["Wolle"], ["Leinen"],
-    ["Polyester"], ["Wolle", "Kaschmir"], ["Leder"],
+    ["cotton"], ["cotton", "elastane"], ["wool"], ["linen"],
+    ["polyester"], ["wool", "cashmere"], ["leather"],
 ]
 
 SEASON_SETS = [["spring", "autumn"], ["summer"], ["winter"], ["spring", "summer", "autumn"]]
 
 PATTERNS = ["solid", "solid", "solid", "striped", "checked", "printed"]
 
-# JSON-Schema für den Gemini-Aufruf. Doppelt gepflegt zum SQLite-Schema — im
-# Produktivcode kommt das laut Plan aus einem Pydantic-Modell.
+# JSON schema for the Gemini call. Maintained twice (here and in SQLite) until
+# it is generated from a Pydantic model (roadmap step 1.4).
 RESPONSE_SCHEMA = {
     "type": "object",
     "properties": {
@@ -81,30 +81,30 @@ RESPONSE_SCHEMA = {
     "required": ["category", "subcategory", "colors", "pattern", "warmth", "formality"],
 }
 
-PROMPT = """Du analysierst ein Foto eines einzelnen Kleidungsstücks für eine Garderoben-App.
+PROMPT = """You analyse a photo of a single garment for a wardrobe app.
 
-Ignoriere Hintergrund, Kleiderbügel, Beleuchtung und Falten —
-beschreibe nur das Kleidungsstück selbst.
+Ignore background, hangers, lighting and creases;
+describe only the garment itself.
 
-Felder:
-- warmth: 1 = für Hitze geeignet, 5 = für strengen Frost
-- formality: 1 = Lounge/Hausanzug, 2 = Casual, 3 = Smart Casual, 4 = Business, 5 = Festlich
-- layerable: kann unter oder über anderen Teilen getragen werden
-- season_tags: nur Jahreszeiten, in denen das Teil typischerweise getragen wird
-- colors: höchstens zwei, kräftigste zuerst, hex als #rrggbb
+Fields:
+- warmth: 1 = suitable for heat, 5 = for hard frost
+- formality: 1 = lounge/loungewear, 2 = casual, 3 = smart casual, 4 = business, 5 = formal
+- layerable: can be worn under or over other items
+- season_tags: only the seasons in which the item is typically worn
+- colors: at most two, most prominent first, hex as #rrggbb
 
-Antworte ausschließlich im vorgegebenen JSON-Schema."""
+Answer only in the given JSON schema."""
 
-# subcategory und die Farbnamen sind Freitext und sollen in der Sprache der
-# App-Oberfläche kommen; alle übrigen Felder sind Enums oder Zahlen.
+# subcategory and the colour names are free text and should come in the UI
+# language; all other fields are enums or numbers.
 LANG_SUFFIX = {
-    "de": "\n\nFormuliere subcategory und die Farbnamen auf Deutsch.",
+    "de": "\n\nWrite subcategory and the colour names in German.",
     "en": "\n\nWrite subcategory and the colour names in English.",
 }
 
 
 class FakeExtractor:
-    """Plausible Attribute ohne API-Key."""
+    """Plausible attributes without an API key."""
 
     name = "fake"
 
@@ -183,8 +183,6 @@ def get_extractor():
     if settings.extractor == "gemini":
         key = settings.gemini_api_key
         if not key:
-            raise RuntimeError("IDRESS_EXTRACTOR=gemini, aber GEMINI_API_KEY fehlt")
-        # Model-ID bewusst über ENV: die hier hinterlegte Vorgabe ist nicht
-        # verifiziert und muss gegen die aktuelle Google-Doku geprüft werden.
+            raise RuntimeError("IDRESS_EXTRACTOR=gemini but GEMINI_API_KEY is not set")
         return GeminiExtractor(key, settings.gemini_model)
     return FakeExtractor()

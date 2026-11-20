@@ -1,12 +1,10 @@
-"""Tageskontext: Wetter, Termine, abgeleitete Dresscode-Stufe.
+"""Day context: weather, events, derived dress-code level.
 
-Der Kalender ist im Draft gemockt — CalDAV gegen iCloud ist Spike S1 im Plan
-und noch nicht verifiziert. Das Wetter kommt echt von Open-Meteo, mit Fallback
-auf Mock-Werte wenn kein Netz da ist.
+The calendar is mocked (CalDAV is deferred, see ROADMAP.md). Weather comes from
+Open-Meteo, with mock values as a fallback when there is no network.
 
-Nichts in diesem Modul gibt Anzeigetexte zurück: Begründungen sind
-Schlüssel plus Parameter, Wettercodes bleiben Codes. Übersetzt wird im
-Frontend (static/i18n.js).
+Nothing in this module returns display texts: reasons are keys plus
+parameters, weather codes stay codes. The frontend translates (static/i18n.js).
 """
 
 import datetime as dt
@@ -15,12 +13,10 @@ import httpx
 
 from .config import get_settings
 
-# Platzhalter bis der Standort geklärt ist (offener Punkt §10 im Plan).
-
 FORMALITY_LEVELS = [1, 2, 3, 4, 5]
 
-# Stichwort -> Mindeststufe, deutsch und englisch. Grob mit Absicht: die
-# Korrektur kostet einen Tap und protokolliert sich selbst (§6.1 im Plan).
+# Keyword -> minimum level, German and English. Coarse on purpose: a correction
+# costs one tap and records itself (plan §6.1).
 KEYWORDS = {
     5: ["hochzeit", "gala", "premiere", "taufe", "begräbnis", "oper",
         "wedding", "funeral", "ceremony", "opera"],
@@ -37,16 +33,16 @@ KEYWORDS = {
 WORK_CALENDARS = {"arbeit", "work", "büro", "office", "business"}
 
 MOCK_EVENTS = [
-    {"calendar": "Arbeit", "title": "Jour fixe Team", "start": "09:00",
+    {"calendar": "Work", "title": "Team jour fixe", "start": "09:00",
      "end": "09:30", "external": False},
-    {"calendar": "Arbeit", "title": "Kundentermin Müller GmbH", "start": "11:00",
+    {"calendar": "Work", "title": "Client meeting Miller Ltd", "start": "11:00",
      "end": "12:30", "external": True},
-    {"calendar": "Privat", "title": "Laufrunde", "start": "18:30",
+    {"calendar": "Private", "title": "Evening run", "start": "18:30",
      "end": "19:30", "external": False},
 ]
 
-# Open-Meteo-Wettercode -> Icon-Id im SVG-Sprite. Die Beschriftung macht das
-# Frontend anhand des Codes.
+# Open-Meteo weather code -> icon id in the SVG sprite. The frontend derives the
+# label from the code.
 WEATHER_ICONS = {
     0: "sun", 1: "sun", 2: "cloud-sun", 3: "cloud",
     45: "fog", 48: "fog",
@@ -83,7 +79,7 @@ def fetch_weather(date: dt.date) -> dict:
             "weather_code": daily["weather_code"][0],
             "source": "open-meteo",
         }
-    except Exception as exc:  # noqa: BLE001 - Draft: offline muss funktionieren
+    except Exception as exc:  # noqa: BLE001 - must work offline
         return {
             "temp_min": 8.0, "temp_max": 16.0, "precipitation": 1.2,
             "precip_probability": 55, "wind_max": 18.0, "weather_code": 61,
@@ -103,10 +99,10 @@ def season_for(date: dt.date) -> str:
 
 
 def derive_formality(date: dt.date, events: list[dict]) -> tuple[int, str, dict]:
-    """Regelbasierte Dresscode-Stufe.
+    """Rule-based dress-code level.
 
-    Gibt Stufe, Begründungs-Schlüssel und dessen Parameter zurück — kein
-    fertiger Satz, damit die Oberfläche ihn in jeder Sprache bilden kann.
+    Returns the level, a reason key and its parameters rather than a finished
+    sentence, so the UI can phrase it in any language.
     """
     is_weekend = date.weekday() >= 5
     level = 2

@@ -1,8 +1,7 @@
-"""SQLite-Zugriff für den Draft.
+"""SQLite access.
 
-Bewusst stdlib `sqlite3` statt SQLAlchemy: der Draft hat drei Tabellen und soll
-ohne Migrationsschritt laufen. Die Produktivfassung nutzt laut
-IMPLEMENTATION_PLAN.md SQLAlchemy + Alembic.
+stdlib `sqlite3` on purpose: a single user, a handful of tables, and SQLite
+for good (see the decision in ROADMAP.md).
 """
 
 import contextlib
@@ -74,8 +73,8 @@ def connect() -> sqlite3.Connection:
     settings.photo_dir.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(settings.db_path, timeout=10)
     conn.row_factory = sqlite3.Row
-    # WAL: Leser blockieren den Schreiber nicht — relevant, weil der Job-Worker
-    # parallel zu HTTP-Requests schreibt.
+    # WAL: readers do not block the writer, which matters because the job
+    # worker writes while HTTP requests are being served.
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn

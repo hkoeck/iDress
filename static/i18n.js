@@ -1,11 +1,11 @@
-/* iDress — Übersetzungen.
-   Alles Sprachabhängige lebt hier. Die Datenbank speichert ausschließlich
-   Schlüssel (category, pattern, season_tags, Farbnamen, Begründungen), damit
-   ein Sprachwechsel keine Daten anfasst.
+/* iDress — translations.
+   Everything language-dependent lives here. The database stores keys only
+   (category, pattern, season_tags, colour names, reasons), so switching the
+   language touches no data.
 
-   Freitext aus Gemini (subcategory, Farbnamen bei echten Aufrufen) kommt in
-   der Sprache, die beim Scannen aktiv war — `t()` fällt für unbekannte
-   Schlüssel auf den Rohwert zurück. */
+   Free text from Gemini (subcategory, colour names from real calls) comes in
+   the language that was active while scanning; `t()` falls back to the raw
+   value for unknown keys. */
 
 const STRINGS = {
   de: {
@@ -337,7 +337,7 @@ const STRINGS = {
   },
 };
 
-// Open-Meteo-Wettercode -> Übersetzungsschlüssel.
+// Open-Meteo weather code -> translation key.
 const WEATHER_KEYS = {
   0: "weather.clear", 1: "weather.mostly_clear", 2: "weather.partly_cloudy",
   3: "weather.overcast", 45: "weather.fog", 48: "weather.fog",
@@ -364,12 +364,12 @@ export let lang = detectLang();
 export function setLang(next) {
   if (!AVAILABLE_LANGS.includes(next)) return;
   lang = next;
-  try { localStorage.setItem("idress.lang", next); } catch { /* Privatmodus */ }
+  try { localStorage.setItem("idress.lang", next); } catch { /* private mode */ }
   document.documentElement.lang = next;
 }
 
-/** Übersetzt einen Schlüssel. Unbekannte Schlüssel kommen unverändert
- *  zurück — so bleibt Gemini-Freitext (subcategory) lesbar. */
+/** Translate a key. Unknown keys come back unchanged, so Gemini free text
+ *  (subcategory) stays readable. */
 export function t(key, args = {}) {
   if (key === null || key === undefined) return "";
   const template = STRINGS[lang][key] ?? STRINGS.de[key] ?? String(key);
@@ -381,7 +381,7 @@ export function weatherLabel(code) {
   return t(WEATHER_KEYS[code] || "weather.mixed");
 }
 
-/** Wendet alle `data-i18n`-Attribute im Dokument an. */
+/** Apply all `data-i18n` attributes in the document. */
 export function applyStaticStrings(root = document) {
   root.querySelectorAll("[data-i18n]").forEach((el) => {
     el.textContent = t(el.dataset.i18n);

@@ -1,59 +1,79 @@
 # iDress
 
-Kleidungsvorschläge aus Kalender, Wetter und der eigenen, abfotografierten
-Garderobe. PWA fürs iPhone, FastAPI-Backend, Gemini für die Bildauswertung.
+Outfit suggestions from the weather, the day's dress code and your own
+photographed wardrobe. A PWA for the iPhone, a FastAPI backend, Gemini for
+reading the photos and composing outfits.
 
-- **[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)** — der verbindliche Plan.
-  Architekturentscheidungen mit Begründung, Phasen, offene Punkte.
-- Dieses Verzeichnis enthält zusätzlich einen **lauffähigen Draft** von Phase 1
-  (Garderobe erfassen) und §6.1 (Dresscode-Regler). Siehe Plan §11.
+- **[ROADMAP.md](ROADMAP.md)** — the working plan: decisions, open questions,
+  numbered steps with acceptance checks.
+- **[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)** — the design and the
+  reasons behind it.
 
-## Draft starten
+## Run it
+
+Needs [uv](https://docs.astral.sh/uv/).
 
 ```bash
+uv sync
 ./run-dev.sh            # http://localhost:8099
 ```
 
-Ohne weitere Konfiguration läuft die Attributextraktion im Modus `fake`:
-plausible Werte ohne API-Key, die Farben echt aus den Bildpixeln. Für den
-echten Pfad:
+Without further configuration, attribute extraction runs in `fake` mode:
+plausible values without an API key, with colours taken from the real pixels.
+For the real path, put the key into `.env.local` (gitignored, sourced by
+`run-dev.sh`):
 
 ```bash
-export IDRESS_EXTRACTOR=gemini
-export GEMINI_API_KEY=...
-export GEMINI_MODEL=...   # Model-ID gegen die aktuelle Google-Doku prüfen
-./run-dev.sh
+GEMINI_API_KEY=...
+IDRESS_EXTRACTOR=gemini
 ```
 
-Weitere Umgebungsvariablen: `IDRESS_LAT` / `IDRESS_LON` für den Wetterstandort
-(Vorgabe ist ein Platzhalter).
+| Variable | Default | Meaning |
+|---|---|---|
+| `IDRESS_DATA_DIR` | `./data` | SQLite file and photos |
+| `IDRESS_EXTRACTOR` | `fake` | `fake` or `gemini` |
+| `GEMINI_API_KEY` | – | AI Studio key |
+| `GEMINI_MODEL` | `gemini-flash-lite-latest` | model for extraction |
+| `IDRESS_LAT` / `IDRESS_LON` | Vienna | weather location |
 
-## Im Browser ausprobieren
+## Test
 
-1. `http://localhost:8099` öffnen
-2. **Scannen** → Bilder hineinziehen, über den Dateidialog wählen oder die
-   Webcam verwenden. Mehrfachauswahl ist möglich; die Auswertung läuft im
-   Hintergrund nach.
-3. **Garderobe** → Kachel antippen öffnet das Korrektur-Sheet
-4. **Heute** → Wetter, Dresscode-Regler, Vorschläge
+```bash
+uv run pytest
+uv run ruff check
+```
 
-Das Fenster schmal ziehen (unter 900px) schaltet auf das Phone-Layout mit
-Tab-Bar um, breiter auf die Sidebar. Sprache über *Einstellungen* auf dem
-Heute-Screen, Dark Mode folgt dem Systemthema.
+Sample photos for manual testing (openly licensed, from Wikimedia Commons):
 
-Deep-Links: `#today`, `#wardrobe`, `#scan`.
+```bash
+uv run python -I scripts/fetch_samples.py    # → samples/
+```
 
-## Aufbau
+## Try it in the browser
+
+1. Open `http://localhost:8099`
+2. **Scan** → drop images in, pick them in the file dialog or use the webcam.
+   Multiple selection works; the analysis catches up in the background.
+3. **Wardrobe** → tapping a tile opens the correction sheet
+4. **Today** → weather, dress-code control, suggestions
+
+Narrowing the window below 900px switches to the phone layout with a tab bar,
+wider to the sidebar. Language under *Settings* on the Today screen; dark mode
+follows the system theme. Deep links: `#today`, `#wardrobe`, `#scan`.
+
+## Layout
 
 ```
-app/main.py      FastAPI: Garderoben-API, Tageskontext, Job-Worker
-app/db.py        SQLite-Schema und Zugriff
-app/images.py    HEIC/EXIF/Resize/Thumbnail, dominante Farben
-app/extract.py   Attributextraktion: Provider fake | gemini
-app/context.py   Open-Meteo, gemockter Kalender, Dresscode-Regeln
+app/config.py    settings from the environment
+app/main.py      FastAPI: wardrobe API, day context, suggestions, job worker
+app/db.py        SQLite schema and access
+app/images.py    HEIC/EXIF/resize/thumbnail, dominant colours
+app/extract.py   attribute extraction: provider fake | gemini
+app/context.py   Open-Meteo, mocked calendar, dress-code rules
 static/          PWA: index.html, app.css, app.js, i18n.js, sw.js
-data/            SQLite-Datei und Fotos (gitignored)
+scripts/         helper scripts
+tests/           pytest suite
+data/            SQLite file and photos (gitignored)
 ```
 
-Daten liegen unter `data/`. Zum Zurücksetzen genügt es, das Verzeichnis zu
-löschen — es wird beim nächsten Start neu angelegt.
+Delete `data/` to reset; it is recreated on the next start.

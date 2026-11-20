@@ -1,112 +1,107 @@
-# iDress — Implementierungsplan
+# iDress — Implementation plan
 
-**Stand:** 2026-10-17
-**Zielgruppe dieses Dokuments:** das `homeserver`-Projekt (Claude Code Workspace
-`~/projects/homeserver`), das die Implementierung übernimmt.
-**Status:** Plan steht, Umsetzung noch nicht begonnen. Repo `iDress` ist leer.
+**First written:** 2026-10-17 · **Updated:** 2026-11-20
+
+This document holds the design and the reasons behind it. The working plan
+(what gets done next, in which order, with acceptance checks) is
+**[ROADMAP.md](ROADMAP.md)**. Where the two disagree, ROADMAP.md wins; the
+superseded decisions are marked below.
 
 ---
 
-## 1. Produkt in einem Satz
+## 1. The product in one sentence
 
-Eine installierbare Web-App (PWA) fürs iPhone, die aus der fotografierten
-Garderobe, dem iCloud-Kalender und dem Wetter einen Kleidungsvorschlag für den
-Tag macht. Gemini übernimmt das Auslesen der Fotos und das Zusammenstellen der
-Outfits.
+An installable web app (PWA) for the iPhone that suggests what to wear today
+from the photographed wardrobe, the calendar and the weather. Gemini reads the
+photos and composes the outfits.
 
-## 2. Architekturentscheidungen (getroffen, mit Begründung)
+## 2. Architecture decisions (made, with reasons)
 
-| Entscheidung | Gewählt | Warum, und was verworfen wurde |
+| Decision | Chosen | Why, and what was rejected |
 |---|---|---|
-| Client | **PWA**, zum Homescreen hinzugefügt | Native iOS entfällt: ohne Mac bräuchte es xtool/rcodesign, 10 GB Xcode-SDK und bei freier Apple-ID wöchentliches Neusignieren per USB. Einziger echter Verlust ist ein Homescreen-Widget. Native kann später dasselbe Backend nutzen. |
-| Kalender | **CalDAV gegen `caldav.icloud.com`, server-seitig** | Browser haben keine Kalender-API. EventKit würde die Termine nur auf dem Gerät und nur bei offener App sichtbar machen — ein Push um 06:45 wäre damit unmöglich. CalDAV entkoppelt den Kalender vollständig von der Client-Plattform. |
-| Datenbank | **SQLite (WAL)** | Ein Nutzer, ~100 Teile, ein Schreibvorgang pro Tag. Postgres wäre ein zweiter Container, ein Volume, ein Healthcheck und ein Pool, die nie etwas leisten. SQLAlchemy darüber — ein Wechsel wäre später ein Connection-String. |
-| Prozesse | **Ein Container**: FastAPI serviert API *und* statische PWA-Assets | Gleiche Origin, kein CORS, ein Traefik-Router, ein Image. |
-| Auth | **Authelia ForwardAuth** (`auth_mode: forward`) | Eine PWA ist ein Browser-Kontext, Session-Cookies greifen normal. Deshalb kein eigenes Bearer-Token und kein Bypass auf `/api/*` — das wäre nur bei einer nativen App nötig gewesen. |
-| Wetter | **Open-Meteo** | Kostenlos, kein API-Key, keine Registrierung. |
-| Outfit-Logik | **Zweistufig: deterministischer Filter in Python, dann Gemini komponiert** | Siehe §7. Die gesamte Garderobe an das Modell zu schicken wäre teurer und schlechter. |
-| Dresscode | **abgeleitet, aber sichtbar und mit einem Tap überschreibbar** | Die Ableitung aus dem Kalender ist eine Vermutung. Sie unsichtbar zu lassen heißt: bei falscher Vermutung kommt ein falscher Vorschlag und der Grund ist nicht erkennbar. Als vorbelegter Regler wird aus dem Fehlerfall eine Zwei-Sekunden-Korrektur — und die Korrektur ist gleichzeitig das Lernsignal (§7). |
-| Embeddings / Vektorsuche | **nicht in v1** | Gemini argumentiert über die extrahierten Attribute. Embeddings bräuchte man für visuelle Ähnlichkeit und Duplikaterkennung — kein v1-Problem. Keine spekulative Spalte im Schema. |
-| Hintergrund-Jobs | **Job-Tabelle in SQLite + Worker-Task im Prozess** | Kein Celery, kein Redis. Ein Nutzer, Jobs sind Gemini-Aufrufe von wenigen Sekunden. |
+| Client | **PWA**, added to the home screen | Native iOS is out: without a Mac it would need xtool/rcodesign, a 10 GB Xcode SDK and, with a free Apple ID, weekly re-signing over USB. The only real loss is a home-screen widget. A native app could use the same backend later. |
+| Calendar | **CalDAV against `caldav.icloud.com`, server-side** — *deferred, see ROADMAP.md* | Browsers have no calendar API. EventKit would only see events on the device and only while the app is open, which makes a push at 06:45 impossible. CalDAV decouples the calendar from the client platform entirely. |
+| Database | **SQLite (WAL)** | One user, ~100 items, one write per day. Postgres would be a second container, a volume, a health check and a pool that never do anything. *Access via stdlib `sqlite3` with numbered migrations instead of SQLAlchemy, see ROADMAP.md.* |
+| Processes | **One container**: FastAPI serves the API *and* the static PWA assets | Same origin, no CORS, one Traefik router, one image. |
+| Auth | **Authelia ForwardAuth** (`auth_mode: forward`) | A PWA is a browser context, session cookies work normally. So no bearer token of its own and no bypass on `/api/*`; that would only be needed for a native app. |
+| Weather | **Open-Meteo** | Free, no API key, no registration. |
+| Outfit logic | **Two stages: deterministic filter in Python, then Gemini composes** | See §7. Sending the whole wardrobe to the model would be more expensive and worse. |
+| Dress code | **Derived, but visible and overridable with one tap** | Deriving it from the calendar is a guess. Keeping it invisible means a wrong guess gives a wrong suggestion with no visible reason. As a pre-set control, the failure case becomes a two-second correction, and the correction is the learning signal at the same time (§7). |
+| Embeddings / vector search | **Not in v1** | Gemini reasons over the extracted attributes. Embeddings would be needed for visual similarity and duplicate detection, which are not v1 problems. No speculative column in the schema. |
+| Background jobs | **Job table in SQLite + in-process worker task** | No Celery, no Redis. One user, jobs are Gemini calls of a few seconds. |
 
-## 3. Repo-Aufteilung
+## 3. Repository layout
 
-| Was | Wohin |
+| What | Where |
 |---|---|
-| App-Code (FastAPI + PWA) | **neues Repo `idress`** in Forgejo, Arbeitskopie `~/projects/iDress` |
-| Container-Image | Forgejo Actions baut und pusht in die Forgejo-Registry, SemVer-Tags |
-| Ansible-Rolle `idress` | `homeserver-infra/roles/idress/` |
-| Image-Pin, Service-Registrierung | `homeserver-infra/group_vars/all/` |
-| Secrets (Gemini-Key, iCloud-App-Passwort, VAPID-Keys) | `homeserver-config` Vault |
+| App code (FastAPI + PWA) | repo `iDress` in Forgejo, working copy `~/Projects/iDress` on the laptop |
+| Container image | built per the open question in ROADMAP.md, pushed to the Forgejo registry, SemVer tags |
+| Ansible role `idress` | `homeserver-infra/roles/idress/` (requested via a GitLab ticket; the homeserver is developed on the server itself) |
+| Image pin, service registration | `homeserver-infra/group_vars/all/` |
+| Secrets (Gemini key, ntfy publisher) | `homeserver-config` vault |
 
-`idress` wäre das **erste selbstgebaute Image** in der Infrastruktur — alle 22
-bestehenden Rollen ziehen Upstream-Images. `container_sources.yml` braucht
-deshalb einen Eintrag auf die Forgejo-Registry statt auf Docker Hub; Tag-Regex
-entsprechend simpel (`^\d+\.\d+\.\d+$`).
-
----
-
-## 4. Phase 0 — Spikes vor dem ersten echten Code
-
-Drei Tests, jeder mit klarem Pass/Fail. Jeder kann den Plan umwerfen, alle drei
-kosten zusammen unter einer Stunde. **Nicht überspringen.**
-
-### S1 — iCloud CalDAV
-Skript, das mit Apple-ID + app-spezifischem Passwort die Kalender auflistet und
-die heutigen Termine ausgibt (`python-caldav`, Discovery über
-`/.well-known/caldav`, dann PROPFIND aufs Principal).
-
-- **Pass:** Kalenderliste und Termine kommen an.
-- **Fail:** Fallback auf iCloud-Freigabelink als ICS-Abo (read-only, mit
-  Verzögerung, Link ist ein Geheimnis und gehört in den Vault).
-- **Achtung:** Apple-ID braucht 2FA. Managed Apple IDs können app-spezifische
-  Passwörter nicht. Ein `GET` im Browser gibt HTTP 400 zurück — das ist
-  erwartet und kein Fehler.
-- Die CalDAV-Details stammen aus Vendor-Dokus, nicht von Apple. Deshalb dieser
-  Spike zuerst.
-
-### S2 — Gemini Foto → strukturierte Attribute
-Ein Kleidungsstück fotografieren, durch ein Vision-Modell mit
-`response_schema` schicken, Attribute laut §5 zurückbekommen.
-
-- **Pass:** Kategorie, Farben und Material sind brauchbar.
-- **Teil-Fail (erwartbar):** `warmth` und `formality` sitzen schlecht. Das ist
-  kein Blocker, sondern der Grund für den Korrektur-Screen in Phase 1.
-- **Model-IDs nicht aus diesem Dokument übernehmen** — ein aktuelles
-  Flash-Modell für die Vision-Extraktion, ein Pro-Modell für die Komposition.
-  Exakte IDs beim Implementieren aus der aktuellen Google-Doku holen.
-
-### S3 — PWA auf dem echten iPhone
-Minimal-PWA mit Manifest und Service Worker, hinter Traefik, zum Homescreen
-hinzugefügt: ein Foto aufnehmen und an einen Stub-Endpoint hochladen.
-
-- **Pass:** Installation, Kamera und Upload funktionieren im Standalone-Modus.
-- Prüfen, **in welchem Format Safari das Bild liefert** (HEIC oder JPEG) — das
-  entscheidet, ob `pillow-heif` zwingend gebraucht wird.
-- Hier gleich mitprüfen, ob Authelia den Upload-POST unbeschadet durchlässt.
+`idress` would be the **first self-built image** in the infrastructure; all
+existing roles pull upstream images. `container_sources.yml` therefore needs an
+entry pointing at the Forgejo registry instead of Docker Hub, with a simple tag
+regex (`^\d+\.\d+\.\d+$`).
 
 ---
 
-## 5. Phase 1 — Backend-Skelett und Garderobe erfassen
+## 4. Phase 0 — spikes before real code
 
-Das ist der Kern dieses Auftrags: **scannen zuerst.** Kein Kalender, kein
-Wetter, keine Vorschläge in dieser Phase.
+Three tests, each with a clear pass/fail. Each can overturn the plan.
 
-### Datenmodell
+### S1 — iCloud CalDAV (deferred)
+A script that lists the calendars with an Apple ID + app-specific password and
+prints today's events (`python-caldav`, discovery via `/.well-known/caldav`,
+then PROPFIND on the principal).
+
+- **Pass:** calendar list and events arrive.
+- **Fail:** fall back to an iCloud share link as an ICS subscription
+  (read-only, delayed; the link is a secret and belongs in the vault).
+- **Note:** the Apple ID needs 2FA. Managed Apple IDs cannot create
+  app-specific passwords. A browser `GET` returns HTTP 400; that is expected.
+
+### S2 — Gemini photo → structured attributes
+Photograph a garment, send it through a vision model with a response schema,
+get the attributes from §5 back.
+
+- **Pass:** category, colours and material are usable.
+- **Partial fail (expected):** `warmth` and `formality` are off. Not a blocker,
+  but the reason for the correction screen in phase 1.
+- In ROADMAP.md this became steps 2.1–2.3: a sample set, an evaluation script
+  and score thresholds.
+
+### S3 — PWA on the real iPhone
+Minimal PWA with manifest and service worker, behind Traefik, added to the home
+screen: take a photo and upload it to a stub endpoint.
+
+- **Pass:** installation, camera and upload work in standalone mode.
+- Check **which format Safari delivers** (HEIC or JPEG); that decides whether
+  `pillow-heif` is mandatory.
+- Also check that Authelia lets the upload POST through untouched.
+
+---
+
+## 5. Phase 1 — backend skeleton and wardrobe capture
+
+**Scan first.** No calendar, no weather, no suggestions in this phase.
+
+### Data model
 
 ```
 garment
   id              integer pk
   created_at, updated_at
-  photo_path      text        -- Original, EXIF-bereinigt, lange Kante 1600px
+  photo_path      text        -- original, EXIF stripped, long edge 1600px
   thumb_path      text        -- 400px
   category        text        -- top | bottom | outer | shoes | accessory | onepiece
-  subcategory     text        -- "Oxfordhemd", "Chino"
-  colors          json        -- [{name, hex, role: primary|secondary}]
+  subcategory     text        -- "oxford shirt", "chinos"
+  colors          json        -- [{name, hex}]
   pattern         text        -- solid | striped | checked | printed
-  materials       json        -- ["Baumwolle", "Elastan"]
+  materials       json        -- ["cotton", "elastane"]
   warmth          integer     -- 1..5
-  formality       integer     -- 1..5  (1 Sport/Lounge … 5 Festlich)
+  formality       integer     -- 1..5  (1 lounge … 5 formal)
   water_resistant boolean
   layerable       boolean
   season_tags     json
@@ -114,314 +109,246 @@ garment
   last_worn_at    date
   wear_count      integer
   user_notes      text
-  gemini_raw      json        -- Rohausgabe, für Debugging und Reprocessing
-  confirmed_at    timestamp   -- NULL = noch nicht vom Nutzer geprüft
+  gemini_raw      json        -- raw output, for debugging and reprocessing
+  confirmed_at    timestamp   -- NULL = not yet checked by the user
+  extract_state   text        -- pending | done | error
 
 job
   id, kind, payload json, status, attempts, last_error, created_at, updated_at
 ```
 
-`gemini_raw` behalten: wenn der Extraktions-Prompt später besser wird, lässt
-sich die ganze Garderobe ohne neues Fotografieren neu auswerten.
+Keep `gemini_raw`: when the extraction prompt improves, the whole wardrobe can
+be re-evaluated without taking new photos.
 
-### Upload- und Scan-Pipeline
+### Upload and scan pipeline
 
-Wichtig für die UX: du stehst vor dem Schrank und fotografierst 30 Teile
-hintereinander. **Niemand wartet pro Foto auf Gemini.**
+You stand in front of the wardrobe and photograph 30 items in a row. **Nobody
+waits for Gemini after each photo.**
 
-1. `POST /api/garments` nimmt das Bild per multipart, legt sofort die Datei ab
-   und erzeugt einen `garment`-Datensatz, antwortet `202` mit der ID
-2. Bildverarbeitung: HEIC→JPEG falls nötig, **EXIF-Orientierung anwenden**
-   (iPhone-Fotos kommen gedreht), EXIF-Rest strippen (GPS!), Resize, Thumbnail
-3. Job `extract_attributes` in die Tabelle, Worker holt ihn, ruft Gemini,
-   schreibt Attribute und `gemini_raw`
-4. Die PWA zeigt die Kachel sofort mit lokalem Thumbnail und einem
-   „wird ausgewertet"-Zustand, pollt den Status
+1. `POST /api/garments` takes the image as multipart, stores the file
+   immediately, creates a `garment` row and answers `202` with the id
+2. Image processing: HEIC→JPEG if needed, **apply the EXIF orientation**
+   (iPhone photos arrive rotated), strip the remaining EXIF (GPS!), resize,
+   thumbnail
+3. Job `extract_attributes` goes into the table; the worker picks it up, calls
+   Gemini, writes the attributes and `gemini_raw`
+4. The PWA shows the tile immediately with a local thumbnail and an
+   "analysing" state, and polls the status
 
-Prompt-Hinweis für die Extraktion: dem Modell explizit sagen, dass Hintergrund,
-Bügel und Beleuchtung zu ignorieren sind. Hintergrund-Entfernung per `rembg`
-wäre eine Option, wenn die Ergebnisse schlecht sind — in v1 nicht einbauen.
+Prompt note: tell the model explicitly to ignore background, hanger and
+lighting. Background removal (`rembg`) is an option if results are poor; the
+decision is roadmap step 2.5.
 
-### Korrektur-Screen
+### Correction screen
 
-Nicht optional. Gemini wird `warmth` und `formality` regelmäßig danebenlegen,
-und auf diesen beiden Feldern steht die ganze spätere Empfehlungslogik. Nach
-dem Scan-Lauf eine Review-Queue aller Teile mit `confirmed_at IS NULL`:
-Attribute als editierbare Chips, ein Tap bestätigt, Wischen korrigiert. Die
-Korrekturen sind später das Material, mit dem der Prompt verbessert wird.
+Not optional. Gemini will regularly misjudge `warmth` and `formality`, and the
+whole recommendation logic rests on these two fields. After a scanning session,
+a review queue of all items with `confirmed_at IS NULL`: attributes as editable
+chips, one tap confirms. The corrections are later the material for improving
+the prompt.
 
-### API (Phase 1)
+### API (phase 1)
 
 ```
-GET    /                         PWA-Shell
-GET    /manifest.webmanifest
+GET    /                         PWA shell
 GET    /sw.js
-GET    /api/health               für tasks/validate.yml
+GET    /api/health
 POST   /api/garments             multipart → 202 {id}
-GET    /api/garments             Filter: category, status, unconfirmed, q
+GET    /api/garments             filters: category, status, unconfirmed, q
 GET    /api/garments/{id}
-PATCH  /api/garments/{id}        Nutzerkorrekturen, setzt confirmed_at
+PATCH  /api/garments/{id}        user corrections, sets confirmed_at
 DELETE /api/garments/{id}
 GET    /api/garments/{id}/photo?size=thumb|full
 POST   /api/garments/{id}/reprocess
 ```
 
-### PWA-Grundgerüst
+### PWA skeleton
 
-Manifest (`display: standalone`, Icons 192/512, Theme-Color), Service Worker
-für die App-Shell, Upload-Queue in IndexedDB damit ein Scan-Lauf einen
-Verbindungsabbruch übersteht. Kein Framework-Zwang — Vanilla oder etwas Kleines
-reicht; die App hat drei Screens (Scannen, Garderobe, Review).
+Manifest (`display: standalone`, icons 192/512, theme colour), a service worker
+for the app shell. No framework: the app has three screens (scan, wardrobe,
+today).
 
 ### Tests
 
-`pytest` mit `httpx`-Testclient. Gemini hinter ein Protokoll legen und im Test
-durch einen Fake mit aufgezeichneten Antworten ersetzen — keine echten
-API-Aufrufe in der Suite.
+`pytest` with the `httpx` test client. Gemini sits behind a protocol and is
+replaced in tests by a fake with recorded responses; no real API calls in the
+suite.
 
 ---
 
-## 6. Phase 2 — Kontext: Wetter und Kalender
+## 6. Phase 2 — context: weather and calendar
 
-- **Open-Meteo**: Tagesverlauf für den fixen Standort, Ergebnis cachen
-  (stündlich reicht). Relevant: Min/Max-Temperatur, Niederschlag,
-  Wahrscheinlichkeit, Wind.
-- **CalDAV-Sync**: Poll alle 15 Minuten, Termine der nächsten 48 h ablegen.
-- **Dresscode-Ableitung**: Regeln, lokal — Kalendername (`Arbeit` vs `Privat`),
-  Stichwortliste, externe Teilnehmer, Ganztags-Termine. Kein Gemini-Aufruf für
-  die Klassifikation: bei unklaren Titeln wird die wahrscheinlichste Stufe
-  vorbelegt und der Nutzer korrigiert sie, falls sie nicht passt (§6.1). Ein
-  Mensch, der ohnehin gerade auf den Screen schaut, ist schneller und genauer
-  als ein Modellaufruf — und es verlässt kein Termininhalt das Haus.
-- **Jahreszeit** geht als `season` in den Kontext. Sie ist ein *weicher*
-  Hinweis für Stufe 2, kein Filter: das Wetter trägt den größten Teil über die
-  Temperatur, aber nicht alles — Leinen bei 22 °C im Oktober ist nicht dasselbe
-  wie bei 22 °C im Juni, und 18 °C im März fühlen sich wärmer an als im
-  September. Harte Ausschlüsse nur für die wenigen echten Fälle (keine Sandalen
-  bei Niederschlag); sonst würde ein Kalenderdatum ein Teil sperren, das beim
-  tatsächlichen Wetter passt.
-- **Privacy, bewusste Entscheidung:** an Gemini gehen **abstrahierte Labels**,
-  nicht die Termintitel. Also „formeller Termin, 09:00–11:00" statt des
-  Klartexts. Durch den Verzicht auf die Gemini-Klassifikation (oben) sieht das
-  Modell von den Kalenderdaten faktisch nur noch die gewählte Dresscode-Stufe.
+- **Open-Meteo**: daily forecast for the fixed location, cached (hourly is
+  enough). Relevant: min/max temperature, precipitation, probability, wind.
+- **CalDAV sync** (deferred): poll every 15 minutes, store events of the next
+  48 h.
+- **Dress-code derivation**: local rules — calendar name (`Work` vs
+  `Private`), keyword list, external attendees, all-day events. No Gemini call
+  for the classification: for unclear titles the most likely level is pre-set
+  and the user corrects it if it does not fit (§6.1). A human who is looking at
+  the screen anyway is faster and more accurate than a model call, and no event
+  content leaves the house.
+- **Season** goes into the context as `season`. It is a *soft* hint for stage
+  2, not a filter: the weather carries most of it through the temperature, but
+  not all — linen at 22 °C in October is not the same as at 22 °C in June.
+  Hard exclusions only for the few real cases (no sandals in rain); otherwise a
+  calendar date would block an item that fits the actual weather.
+- **Privacy, deliberate decision:** Gemini gets **abstracted labels**, not
+  event titles. Because classification is not done by Gemini (above), the model
+  effectively sees only the chosen dress-code level of the calendar data.
 
-### 6.1 Dresscode als überschreibbarer Vorschlag
+### 6.1 Dress code as an overridable suggestion
 
-Der Tagesscreen zeigt oben Wetter und Dresscode-Stufe als vorbelegte
-Segmented-Control über die sechs Stufen aus §6. Vorbelegt ist die abgeleitete
-Stufe, ein Tap ändert sie, darunter eine Zeile, *warum* diese Stufe vorbelegt
-ist („Kalender ‚Arbeit', Termin mit externen Teilnehmern").
+The day screen shows the weather and the dress-code level at the top as a
+pre-set segmented control. The derived level is pre-selected, a tap changes it,
+and a line below says *why* this level was pre-selected ("calendar 'Work',
+event with external attendees").
 
-Gespeichert werden **beide Werte**:
+**Both values** are stored:
 
 ```
 day_context
   date                pk
-  weather_json        -- Snapshot zum Zeitpunkt der Erzeugung
-  derived_formality   integer   -- was die Regeln gesagt haben
-  derived_reason      text      -- für die Erklärzeile in der UI
-  chosen_formality    integer   -- was der Nutzer tatsächlich wollte
-  overridden_at       timestamp -- NULL = Vorschlag übernommen
+  weather_json        -- snapshot at creation time
+  derived_formality   integer   -- what the rules said
+  derived_reason      text      -- reason key for the explanation line
+  derived_reason_args json      -- its parameters
+  chosen_formality    integer   -- what the user actually wanted
+  overridden_at       timestamp -- NULL = suggestion accepted
 ```
 
-Die Differenz zwischen `derived_` und `chosen_` ist der eigentliche Gewinn:
-systematische Abweichungen sind direkt ablesbar und lassen die Regeln
-nachschärfen, ohne dass jemand seinen Kleidungsstil vorab in Worte fassen muss.
-Wenn freitags dreimal von Business-Casual auf Casual heruntergestellt wurde,
-ist das eine Regel, nicht ein Bauchgefühl.
+The difference between `derived_` and `chosen_` is the real gain: systematic
+deviations become visible and let the rules be sharpened without anyone having
+to put their style into words up front. If Friday was turned down from
+business casual to casual three times, that is a rule, not a hunch.
 
-Zwei Dinge fallen damit zusätzlich ab: ein leerer Kalender ist kein Sonderfall
-mehr (Default plus Regler genügt), und „heute will ich mich trotzdem besser
-anziehen" wird ausdrückbar, ohne dass dafür ein Feature nötig ist.
+Two more things fall out of it: an empty calendar is no longer a special case
+(default plus control is enough), and "today I want to dress up anyway" becomes
+expressible without a feature for it.
 
-Dresscode-Stufen, deckungsgleich mit `formality` 1..5:
+Dress-code levels, identical to `formality` 1..5:
 
-`1 Lounge · 2 Casual · 3 Smart Casual · 4 Business · 5 Festlich`
+`1 Lounge · 2 Casual · 3 Smart casual · 4 Business · 5 Formal`
 
-**Korrektur gegenüber einer früheren Fassung dieses Plans:** dort stand „Sport"
-als sechste Stufe zwischen Business und Festlich. Das ist falsch — Sport ist
-keine Formalitätsstufe, sondern eine eigene Achse (Aktivität). Eine Skala mit
-Sport in der Mitte lässt sich nicht ordnen, und der Filter in §7 („formality >=
-Anforderung") würde unsinnige Ergebnisse liefern. Sportkleidung kommt später
-über ein Aktivitäts-Flag am Tageskontext, nicht über die Formalität. Für v1
-bleibt es bei den fünf Stufen oben.
+Sport is not a formality level but a separate axis (activity). A scale with
+sport in the middle cannot be ordered, and the filter in §7 would give
+nonsensical results. Sportswear comes later via an activity flag on the day
+context.
 
-### 6.2 Mehrsprachigkeit (Deutsch und Englisch zum Start)
+### 6.2 Multiple languages (German and English to start)
 
-Leitregel: **in der Datenbank steht nichts Sprachabhängiges.** `category`,
-`pattern`, `season_tags` und die Farbnamen sind Schlüssel; die
-Dresscode-Begründung wird als Schlüssel plus Parameter gespeichert
-(`derived_reason` = `"reason.external"`, `derived_reason_args` =
-`{"time": "11:00"}`), nicht als fertiger Satz. Wettercodes bleiben Codes. So
-wechselt die Sprache, ohne Daten anzufassen, und bestehende Einträge wechseln
-mit.
+Rule: **nothing language-dependent in the database.** `category`, `pattern`,
+`season_tags` and colour names are keys; the dress-code reason is stored as a
+key plus parameters (`derived_reason` = `"reason.external"`,
+`derived_reason_args` = `{"time": "11:00"}`), not as a finished sentence.
+Weather codes stay codes. The language switches without touching data.
 
-Übersetzt wird im Frontend (`static/i18n.js`), Spracherkennung über
-`localStorage` → `navigator.languages` → Deutsch als Rückfall.
+Translation happens in the frontend (`static/i18n.js`); language detection via
+`localStorage` → `navigator.languages` → German as the fallback.
 
-Eine Ausnahme bleibt: `subcategory` und die Farbnamen aus echten
-Gemini-Aufrufen sind Freitext in der Sprache, die beim Scannen aktiv war.
-Deshalb bekommt der Upload-Endpoint einen `lang`-Parameter, der in den
-Extraktions-Prompt wandert, und die Anzeige fällt für unbekannte Schlüssel auf
-den Rohwert zurück. Wer die Sprache wechselt, sieht alte Teile weiter in der
-alten Sprache — „Neu auswerten" pro Teil behebt das. Eine sauberere Lösung wäre
-ein fester Katalog kanonischer Kleidungstypen, auf den Gemini abbilden muss;
-das ist für v1 bewusst nicht gebaut.
+One exception remains: `subcategory` and colour names from real Gemini calls
+are free text in the language that was active while scanning. The upload
+endpoint therefore takes a `lang` parameter that goes into the extraction
+prompt, and the display falls back to the raw value for unknown keys. A cleaner
+solution would be a fixed catalogue of canonical garment types Gemini has to
+map to; deliberately not built for v1.
 
-## 7. Phase 3 — Empfehlungslogik
+## 7. Phase 3 — recommendation logic
 
-Die zentrale Designentscheidung, zwei Stufen:
+Two stages:
 
-**Stufe 1, deterministisch in Python.** Aus der Garderobe wird eine
-Kandidatenmenge gefiltert: `status = active`, `warmth` passend zum
-Temperaturfenster, `formality` passend zu **`day_context.chosen_formality`**
-(nicht zu `derived_formality` — der Nutzer hat das letzte Wort), nicht in den
-letzten N Tagen getragen, bei Regen eine wasserabweisende Außenschicht
-erzwingen.
+**Stage 1, deterministic in Python.** A candidate set is filtered from the
+wardrobe: `status = active`, `warmth` matching the temperature window,
+`formality` matching **`day_context.chosen_formality`** (not
+`derived_formality` — the user has the last word), not worn in the last N days,
+a water-resistant outer layer when it rains.
 
-Ändert der Nutzer die Stufe, wird neu gefiltert und neu komponiert. Der Screen
-muss das aushalten, ohne neu zu laden — ein Tap auf „Business" liefert innerhalb
-weniger Sekunden andere Outfits.
+When the user changes the level, filtering and composition run again. The
+screen has to handle that without a reload: a tap on "Business" gives different
+outfits within a few seconds.
 
-**Stufe 2, Gemini.** Nur die Kandidaten als strukturiertes JSON plus
-Kontext-Zusammenfassung ans Modell, mit der Aufgabe, drei vollständige Outfits
-mit je einer kurzen Begründung zu bauen.
+**Stage 2, Gemini.** Only the candidates as structured JSON plus a context
+summary go to the model, with the task to build three complete outfits with a
+short rationale each.
 
-Warum so: die ganze Garderobe zu schicken kostet mehr Tokens und liefert
-schlechtere Ergebnisse, weil das Modell dann auch die Grundregeln („bei 2 °C
-kein Leinenhemd") selbst einhalten müsste. Harte Regeln gehören in Code,
-Geschmacksfragen ans Modell.
+Why: sending the whole wardrobe costs more tokens and gives worse results,
+because the model would also have to keep the basic rules ("no linen shirt at
+2 °C") itself. Hard rules belong in code, matters of taste go to the model.
 
-**Feedback-Loop:** `accepted` / `rejected` / `worn` pro Vorschlag speichern,
-samt optionalem Kommentar. Die letzten Entscheidungen gehen als Few-Shot-
-Beispiele in den nächsten Prompt. Kein Training, kein Finetuning — nur Kontext.
+**Feedback loop:** store `accepted` / `rejected` / `worn` per suggestion, with
+an optional comment. The latest decisions go into the next prompt as few-shot
+examples. No training, no fine-tuning, only context.
 
-## 8. Phase 4 — Push und Morgenroutine
+## 8. Phase 4 — morning routine
 
-- Web Push mit VAPID. Voraussetzungen auf iOS: HTTPS, gültiges Manifest, **zum
-  Homescreen hinzugefügt**, und die Berechtigung muss aus einem echten Tap
-  heraus angefragt werden. Ein Button im Einstellungs-Screen, nicht automatisch.
-- Scheduler im Prozess (APScheduler o. ä.): morgens Kontext holen, Vorschlag
-  erzeugen, Push senden.
-- **Authelia-Session hochdrehen**, sonst landet der Tap auf der Notification
-  regelmäßig auf der Login-Seite statt im Vorschlag.
+*Superseded: notifications go through the homeserver's ntfy instead of Web
+Push, see ROADMAP.md M4.*
 
-## 9. Phase 5 — Infrastruktur
+- In-process scheduler: fetch the context in the morning, create the
+  suggestion, send the notification.
+- **Raise the Authelia session length**, or the tap on the notification
+  regularly lands on the login page instead of the suggestion.
 
-Nach der `/svc-new idress`-Checkliste. Abweichungen und Fallstricke:
+## 9. Phase 5 — infrastructure
+
+Follows the homeserver's new-service checklist. Deviations and pitfalls:
 
 1. `container_versions.yml` — `idress_version`
-2. `container_sources.yml` — Forgejo-Registry statt Upstream, einfacher
-   Tag-Regex. Kein `strip_prefix`/`add_prefix` nötig, wenn wir auf `v`
-   verzichten.
-3. `services.yml` — `container_services`, Catalog-Eintrag:
-   `auth_mode: forward`, `has_runtime_state: true`, `layer` passend
-4. Homepage: `homepage_discovered_services` **und** Icon in `service_icons`
-   (das Icon in der Dashboard-Config greift nicht als Fallback)
-5. `site.yml` — Rolle mit Service-, Layer- und `containers`-Tags
-6. `tests/e2e.yml` — Subdomain in `dns_web_subdomains`
-7. `tasks/validate.yml` **erforderlich** (Traefik-exponiert), eingebunden aus
-   `tests/e2e.yml`, nicht aus `tasks/main.yml`, nicht `[never, validate]`
-8. `restic_backup_services` in `homeserver-config` — iDress ist stateful
-9. `idress_backup_paths` setzen
-10. Rollen-Contract-Header: **nein**. Das Wiring ist
-    „podman_rootless + traefik + vault", also das Standardmuster.
+2. `container_sources.yml` — Forgejo registry instead of upstream, simple tag
+   regex. No `strip_prefix`/`add_prefix` needed if we do without `v`.
+3. `services.yml` — `container_services`, catalogue entry:
+   `auth_mode: forward`, `has_runtime_state: true`, suitable `layer`
+4. Homepage: `homepage_discovered_services` **and** an icon in `service_icons`
+5. `site.yml` — role with service, layer and `containers` tags
+6. `tests/e2e.yml` — subdomain in `dns_web_subdomains`
+7. `tasks/validate.yml` **required** (Traefik-exposed), included from
+   `tests/e2e.yml`
+8. `restic_backup_services` in `homeserver-config` — iDress is stateful
+9. Set `idress_backup_paths`
 
-**SQLite und restic:** eine live beschriebene SQLite-Datei zu kopieren kann
-einen inkonsistenten Snapshot ergeben. Lösung: `exec_start_post` nicht, sondern
-ein kleines Dump-Skript vor dem restic-Lauf (`sqlite3 .backup` in ein
-Dump-Verzeichnis), und nur Dump plus Fotoverzeichnis in `backup_paths`. Bei
-einem Schreibvorgang pro Tag ist das Risiko klein, der Aufwand aber auch.
+**SQLite and restic:** copying a live SQLite file can give an inconsistent
+snapshot. Solution: a small dump script before the restic run (`sqlite3
+.backup` into a dump directory), and only the dump plus the photo directory in
+`backup_paths`.
 
-**Secrets** in den Vault: Gemini-API-Key, Apple-ID + app-spezifisches Passwort,
-VAPID-Keypair. Env-Übergabe über `env_file:` im Container-Config, nicht über
-`environment:` — JSON-Werte werden von systemd `Environment=` zerlegt (siehe
-`papra`-Rolle).
+**Secrets** in the vault: Gemini API key and the ntfy publisher. Pass them via
+`env_file:` in the container config, not `environment:` — systemd
+`Environment=` splits JSON values.
 
 ---
 
-## 10. Offene Punkte
+## 10. Open points
 
-### Blockierend für Phase 0
+Tracked in [ROADMAP.md](ROADMAP.md#open-questions). Deliberately left open:
 
-- **App-spezifisches Passwort** für die Apple-ID anlegen (appleid.apple.com →
-  Anmelden und Sicherheit). Gehört in den Vault, nicht in eine Session.
-- **Gemini-API-Key** — vorhanden? Google AI Studio oder Vertex AI?
-- **iPhone-Modell und iOS-Version** (Web Push braucht ≥ 16.4).
+- A persistent style profile ("rather classic", "no patterns") is **not** asked
+  up front. It makes more sense to propose it after a few weeks from the
+  collected overrides and outfit feedback and have it confirmed. Nobody can
+  specify their own style reliably from memory, but everybody recognises it.
 
-### Blockierend für Phase 1
+## 11. Current state
 
-- Baut **Forgejo Actions** das Image, oder wird lokal gebaut und manuell
-  gepusht?
-- Repo `idress` in Forgejo anlegen — Owner, Sichtbarkeit.
-
-### Blockierend für Phase 2/3, nicht für den Start
-
-- Wetterstandort (Ort genügt).
-- Verkehrsmittel zur Arbeit — bestimmt die Gewichtung von Regen und Wind.
-- Temperaturempfinden: frierst du leicht oder ist dir schnell warm? Ohne diesen
-  Kalibrierungswert liegen die Empfehlungen systematisch daneben.
-- Woran ist ein Termin formell erkennbar? Kalendernamen, Stichwörter, externe
-  Teilnehmer? Eine anonymisierte Beispielwoche wäre hilfreich — durch den
-  Override aus §6.1 aber **nicht mehr blockierend**: die Regeln dürfen anfangs
-  grob sein, weil die Korrektur einen Tap kostet und sich selbst protokolliert.
-- Persistentes Stilprofil („eher klassisch", „keine Muster", „nie Sakko ohne
-  Anlass") — bewusst **nicht** vorab erfragt. Sinnvoller ist, es nach einigen
-  Wochen aus den gesammelten Overrides und dem Outfit-Feedback vorzuschlagen
-  und dann bestätigen zu lassen. Niemand kann seinen eigenen Stil zuverlässig
-  aus dem Kopf spezifizieren, aber jeder erkennt ihn wieder.
-- Garderobengröße ungefähr.
-- Soll Wäschestatus mitgeführt werden (`status: laundry`) oder reicht reines
-  Vorschlagen?
-- Sind Fotos auf dem Server und bei Gemini in Ordnung? Termindaten nur
-  abstrahiert — ist in §6 so angenommen.
-
-### Nicht entschieden, bewusst offen gelassen
-
-- Frontend-Stack der PWA (drei Screens, Freiheit beim Implementieren).
-- Exakte Gemini-Model-IDs — zur Implementierungszeit aus der aktuellen Doku.
-
----
-
-## 11. Bereits gebaut: lauffähiger Draft
-
-Im Repo liegt ein lauffähiger Draft von Phase 1 plus §6.1 — ohne Container,
-direkt über `./run-dev.sh` auf Port 8099. Er ist als Vorlage gedacht, nicht als
-Produktivcode.
+The repo contains a runnable app from phase 1 plus §6.1, without a container,
+started with `./run-dev.sh` on port 8099:
 
 ```
-app/main.py       FastAPI: Garderoben-API, Tageskontext, Job-Worker
-app/db.py         SQLite-Schema (stdlib sqlite3 statt SQLAlchemy — s.u.)
-app/images.py     HEIC/EXIF/Resize/Thumbnail, dominante Farben
-app/extract.py    Extraktion: Provider `fake` (ohne Key) oder `gemini`
-app/context.py    Open-Meteo + gemockter Kalender + Dresscode-Regeln
-static/           PWA: iOS-Designsprache, Sidebar ab 900px, i18n de/en
+app/config.py     settings from the environment
+app/main.py       FastAPI: wardrobe API, day context, suggestions, job worker
+app/db.py         SQLite schema and access
+app/images.py     HEIC/EXIF/resize/thumbnail, dominant colours
+app/extract.py    extraction: provider `fake` (no key) or `gemini`
+app/context.py    Open-Meteo, mocked calendar, dress-code rules
+static/           PWA: iOS design language, sidebar from 900px, i18n de/en
+scripts/          sample photo fetcher
+tests/            pytest suite
 ```
 
-**Was funktioniert:** Foto-Upload mit sofortiger 202-Antwort und Auswertung im
-Hintergrund, Garderoben-Grid mit Filtern und Suche, Korrektur-Sheet, Dresscode
-als überschreibbarer Regler mit protokolliertem Override, Stufe-1-Filter,
-echtes Wetter von Open-Meteo, Sprachumschaltung, Dark Mode, Hash-Routing.
+What is done and what comes next is tracked step by step in ROADMAP.md.
 
-**Was der Draft nicht ist:**
-- `IDRESS_EXTRACTOR=fake` als Vorgabe — plausible Attribute ohne API-Key. Die
-  Farben stammen echt aus den Bildpixeln, alles andere ist deterministisch
-  gewürfelt. Mit `IDRESS_EXTRACTOR=gemini` und `GEMINI_API_KEY` läuft der echte
-  Pfad; **die Model-ID in `extract.py` ist unverifiziert** und gehört gegen die
-  aktuelle Google-Doku geprüft.
-- Der Kalender ist gemockt (`context.MOCK_EVENTS`) — Spike S1 steht aus.
-- Die Outfit-Komposition ist eine Heuristik, kein Gemini-Aufruf (Stufe 2 fehlt).
-- `app/db.py` nutzt stdlib `sqlite3`, der Plan sieht SQLAlchemy + Alembic vor.
-  Für drei Tabellen ohne Migrationsbedarf war das der kürzere Weg; beim
-  Produktivbau umstellen.
-- Keine Tests. Die Testpyramide aus §5 ist noch zu bauen.
-- Kein Auth: der Draft läuft nackt auf localhost. Authelia kommt über Traefik.
+## 12. What this plan does not contain
 
-## 12. Was dieser Plan nicht enthält
-
-Homescreen-Widget und Siri-Integration. Beides geht nur native. Die
-Shortcuts-App kann die API aufrufen und deckt einen Teil des Siri-Falls ab.
-Falls das Widget später wirklich fehlt: eine native App kann dasselbe Backend
-nutzen, dann aber mit `auth_mode: none` plus eigenem Bearer-Token aus dem
-Vault, weil Authelia-ForwardAuth App-API-Aufrufe auf die Login-Seite umleitet
-(Präzedenz: `backrest`, `lldap`).
+Home-screen widget and Siri integration. Both are native-only. The Shortcuts
+app can call the API and covers part of the Siri case. If the widget is really
+missed later: a native app can use the same backend, but then with
+`auth_mode: none` plus its own bearer token from the vault, because Authelia
+ForwardAuth redirects app API calls to the login page.

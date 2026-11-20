@@ -48,7 +48,7 @@ Goal: the draft becomes a codebase we can change safely.
 - `run-dev.sh` uses `uv run`; `tests/` with a fixture that gives every test its own temp data dir
 - **Done when:** `uv sync && uv run pytest && uv run ruff check` pass on a fresh clone; the app starts with `./run-dev.sh`
 
-### 1.2 Everything to English
+### 1.2 Everything to English — done
 - Code, comments, docstrings, API error messages, manifest, README, `IMPLEMENTATION_PLAN.md` (header and §11 updated to the current state, pointer to this file)
 - Pure translation, no behaviour change
 - **Done when:** `grep -rniE '[äöüß]|\b(der|die|das|und|nicht)\b' app/ static/*.js static/*.html README.md IMPLEMENTATION_PLAN.md` finds nothing outside `i18n.js`'s German locale

@@ -1,4 +1,4 @@
-"""Bildaufbereitung für hochgeladene Kleidungsfotos."""
+"""Image processing for uploaded garment photos."""
 
 import io
 import secrets
@@ -19,15 +19,15 @@ THUMB_EDGE = 400
 
 
 def process_upload(raw: bytes, photo_dir: Path) -> tuple[str, str]:
-    """Normalisiert ein Upload-Bild und legt Vollbild + Thumbnail ab.
+    """Normalise an uploaded image and store the full image and a thumbnail.
 
-    Gibt die Dateinamen (nicht Pfade) zurück.
+    Returns the file names (not paths).
     """
     image = Image.open(io.BytesIO(raw))
 
-    # iPhone-Fotos kommen mit EXIF-Orientierung statt gedrehter Pixel. Ohne
-    # exif_transpose landen sie quer — und das EXIF wird danach verworfen,
-    # was gleichzeitig die GPS-Koordinaten entfernt.
+    # iPhone photos carry an EXIF orientation instead of rotated pixels. Without
+    # exif_transpose they end up sideways. The EXIF data is dropped afterwards,
+    # which also removes the GPS coordinates.
     image = ImageOps.exif_transpose(image)
 
     if image.mode not in ("RGB", "L"):
@@ -49,7 +49,7 @@ def process_upload(raw: bytes, photo_dir: Path) -> tuple[str, str]:
 
 
 def dominant_colors(path: Path, count: int = 2) -> list[dict]:
-    """Die kräftigsten Farben eines Bildes, für den Fake-Extractor."""
+    """The most prominent colours of an image, for the fake extractor."""
     image = Image.open(path).convert("RGB")
     image.thumbnail((80, 80))
     quantized = image.quantize(colors=8, method=Image.MEDIANCUT)
@@ -59,14 +59,14 @@ def dominant_colors(path: Path, count: int = 2) -> list[dict]:
     results = []
     for _, index in counts[: count + 2]:
         r, g, b = palette[index * 3 : index * 3 + 3]
-        # Nahezu-Weiß und Nahezu-Schwarz sind meist Hintergrund oder Schatten;
-        # nur überspringen solange noch Alternativen übrig sind.
+        # Near-white and near-black are usually background or shadow; skip them
+        # only while alternatives are left.
         brightness = (r + g + b) / 3
         if (brightness > 243 or brightness < 12) and len(counts) > count:
             continue
         key = _color_name(r, g, b)
-        # Die Quantisierung liefert oft mehrere Palettenplätze derselben Farbe —
-        # zweimal „Blau" ist keine Zweitfarbe.
+        # Quantisation often yields several palette slots of the same colour;
+        # "blue" twice is not a secondary colour.
         if any(entry["name"] == key for entry in results):
             continue
         results.append({"hex": f"#{r:02x}{g:02x}{b:02x}", "name": key})
@@ -76,7 +76,7 @@ def dominant_colors(path: Path, count: int = 2) -> list[dict]:
 
 
 def _color_name(r: int, g: int, b: int) -> str:
-    """Sprachneutraler Farbschlüssel — die Anzeige übersetzt ihn (i18n.js)."""
+    """Language-neutral colour key; the display translates it (i18n.js)."""
     mx, mn = max(r, g, b), min(r, g, b)
     value = mx / 255
     saturation = 0 if mx == 0 else (mx - mn) / mx
@@ -102,8 +102,8 @@ def _color_name(r: int, g: int, b: int) -> str:
         (200, "teal"), (255, "blue"), (290, "violet"), (340, "pink"), (360, "red"),
     ):
         if hue < upper:
-            # Dunkles Orange ist Braun, dunkles Blau ist Marine — beides sind
-            # eigene Farbwörter, keine Helligkeitsstufen.
+            # Dark orange is brown and dark blue is navy: both are colour words
+            # of their own, not shades.
             if key == "orange" and value < 0.6:
                 return "brown"
             if key == "blue" and value < 0.35:

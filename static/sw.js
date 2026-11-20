@@ -1,6 +1,6 @@
-/* Service Worker — cacht nur die App-Shell.
-   Fotos und API-Antworten laufen bewusst am Cache vorbei: die Garderobe ändert
-   sich, und ein veralteter Vorschlag ist schlechter als keiner. */
+/* Service worker: caches the app shell only.
+   Photos and API responses bypass the cache on purpose: the wardrobe changes,
+   and a stale suggestion is worse than none. */
 
 const SHELL = "idress-shell-v1";
 const ASSETS = [
