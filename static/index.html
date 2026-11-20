@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="iDress">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="modulepreload" href="/static/i18n.js">
+<title>iDress</title>
+</head>
+<body>
+
+<svg hidden aria-hidden="true">
+  <symbol id="i-today" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12h2.4M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></symbol>
+  <symbol id="i-wardrobe" viewBox="0 0 24 24"><rect x="3.2" y="3.2" width="7.2" height="7.2" rx="2"/><rect x="13.6" y="3.2" width="7.2" height="7.2" rx="2"/><rect x="3.2" y="13.6" width="7.2" height="7.2" rx="2"/><rect x="13.6" y="13.6" width="7.2" height="7.2" rx="2"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3.5 8.2c0-1.2 1-2.2 2.2-2.2h1.6c.7 0 1.3-.3 1.7-.9l.5-.8c.4-.6 1-.9 1.7-.9h1.6c.7 0 1.3.3 1.7.9l.5.8c.4.6 1 .9 1.7.9h1.6c1.2 0 2.2 1 2.2 2.2v9.3c0 1.2-1 2.2-2.2 2.2H5.7c-1.2 0-2.2-1-2.2-2.2z"/><circle cx="12" cy="12.8" r="3.4"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.8l4.8 4.7L19.5 7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.4M12 19v2.4M2.6 12h2.4M19 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3L17 7M7 17l-1.7 1.7"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18h9.5a4 4 0 00.3-8 5.5 5.5 0 00-10.6 1.6A3.2 3.2 0 007 18z"/></symbol>
+  <symbol id="i-cloud-sun" viewBox="0 0 24 24"><circle cx="8" cy="7.5" r="2.8"/><path d="M8 2.2v1.6M3.2 7.5H1.6M12.8 7.5h1.6M4.6 4.1l1.1 1.1M11.4 4.1l-1.1 1.1"/><path d="M9.5 19h7.8a3.4 3.4 0 00.2-6.8A4.7 4.7 0 008.6 13.6 2.7 2.7 0 009.5 19z"/></symbol>
+  <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 15h9.5a4 4 0 00.3-8A5.5 5.5 0 006.2 8.6A3.2 3.2 0 007 15z"/><path d="M8.5 18.2l-.8 2.2M12.2 18.2l-.8 2.2M15.9 18.2l-.8 2.2"/></symbol>
+  <symbol id="i-drizzle" viewBox="0 0 24 24"><path d="M7 15h9.5a4 4 0 00.3-8A5.5 5.5 0 006.2 8.6A3.2 3.2 0 007 15z"/><path d="M9 18.4v1.4M12.4 18.4v1.4M15.8 18.4v1.4"/></symbol>
+  <symbol id="i-snow" viewBox="0 0 24 24"><path d="M7 14h9.5a4 4 0 00.3-8A5.5 5.5 0 006.2 7.6A3.2 3.2 0 007 14z"/><path d="M9 18h.01M12 19.6h.01M15 18h.01M10.5 20.8h.01M13.5 20.8h.01"/></symbol>
+  <symbol id="i-fog" viewBox="0 0 24 24"><path d="M7 13h9.5a4 4 0 00.3-8A5.5 5.5 0 006.2 6.6A3.2 3.2 0 007 13z"/><path d="M5 16.4h14M6.6 19.4h10.8"/></symbol>
+  <symbol id="i-thunder" viewBox="0 0 24 24"><path d="M7 14h9.5a4 4 0 00.3-8A5.5 5.5 0 006.2 7.6A3.2 3.2 0 007 14z"/><path d="M12.6 16.4l-2.6 3.4h2.2l-.8 2.6 3-3.8h-2.2z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.8 7h14.4M9.4 7V5.2c0-.7.6-1.2 1.2-1.2h2.8c.7 0 1.2.5 1.2 1.2V7M6.6 7l.8 11.6c.1 1 .9 1.8 1.9 1.8h5.4c1 0 1.8-.8 1.9-1.8L17.4 7"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 5.5v5h-5"/><path d="M19.4 10a8 8 0 10-2.6 7.8"/></symbol>
+</svg>
+
+<div class="app">
+
+  <!-- Sidebar: ab Tablet-Breite statt der Tab-Bar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">iDress</div>
+    <nav class="sidebar-nav">
+      <button class="side-item is-active" data-tab="today">
+        <svg class="icon"><use href="#i-today"/></svg><span data-i18n="tab.today">Heute</span>
+      </button>
+      <button class="side-item" data-tab="wardrobe">
+        <svg class="icon"><use href="#i-wardrobe"/></svg><span data-i18n="tab.wardrobe">Garderobe</span>
+        <span class="side-badge" id="side-badge" hidden></span>
+      </button>
+      <button class="side-item" data-tab="scan">
+        <svg class="icon"><use href="#i-scan"/></svg><span data-i18n="tab.scan">Scannen</span>
+      </button>
+    </nav>
+    <div class="sidebar-foot" id="sidebar-foot"></div>
+  </aside>
+
+  <div class="main">
+
+    <header class="navbar">
+      <div class="navbar-inner">
+        <h1 class="navbar-title" id="nav-title">Heute</h1>
+        <button class="navbar-action" id="nav-action" hidden></button>
+      </div>
+    </header>
+
+    <main class="scroll" id="scroll">
+      <div class="content">
+
+        <h1 class="large-title" id="large-title">Heute</h1>
+
+        <!-- ------------------------------------------------ Heute -->
+        <section class="tab-panel is-active" id="tab-today">
+          <div class="card weather-card" id="weather-card">
+            <div class="skeleton-line" style="width:40%"></div>
+            <div class="skeleton-line" style="width:65%"></div>
+          </div>
+
+          <h2 class="group-title" data-i18n="today.dresscode">Dresscode</h2>
+          <div class="segmented" id="dresscode" role="tablist"></div>
+          <p class="footnote" id="dresscode-reason"></p>
+
+          <h2 class="group-title" data-i18n="today.suggestions">Vorschläge</h2>
+          <div id="outfits"></div>
+
+          <h2 class="group-title" data-i18n="settings.title">Einstellungen</h2>
+          <div class="list-group">
+            <div class="list-row">
+              <span class="list-label" data-i18n="settings.language">Sprache</span>
+              <div class="segmented segmented-inline" id="lang-switch"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- --------------------------------------------- Garderobe -->
+        <section class="tab-panel" id="tab-wardrobe">
+          <div class="search-wrap">
+            <input class="search" id="search" type="search" data-i18n-placeholder="wardrobe.search" autocomplete="off">
+          </div>
+          <div class="chips" id="filters"></div>
+          <div class="grid" id="grid"></div>
+          <div class="empty" id="wardrobe-empty" hidden>
+            <svg class="empty-icon"><use href="#i-wardrobe"/></svg>
+            <p class="empty-title" data-i18n="wardrobe.empty_title">Garderobe ist leer</p>
+            <p class="empty-text" data-i18n="wardrobe.empty_text">Fotografiere ein paar Kleidungsstücke, dann erscheinen sie hier.</p>
+            <button class="btn btn-filled" data-tab="scan" data-i18n="wardrobe.empty_cta">Scannen öffnen</button>
+          </div>
+        </section>
+
+        <!-- ----------------------------------------------- Scannen -->
+        <section class="tab-panel" id="tab-scan">
+          <label class="dropzone" id="dropzone">
+            <input type="file" id="file-input" accept="image/*" capture="environment" multiple hidden>
+            <svg class="dropzone-icon"><use href="#i-scan"/></svg>
+            <span class="dropzone-title" data-i18n="scan.title">Foto aufnehmen</span>
+            <span class="dropzone-text" data-i18n="scan.hint">Mehrere Teile hintereinander — die Auswertung läuft im Hintergrund nach.</span>
+          </label>
+
+          <div class="desktop-only">
+            <button class="btn btn-tinted" id="btn-camera" data-i18n="scan.webcam">Webcam verwenden</button>
+          </div>
+
+          <div class="camera" id="camera" hidden>
+            <video id="video" playsinline autoplay muted></video>
+            <div class="camera-bar">
+              <button class="btn btn-plain" id="btn-camera-cancel" data-i18n="scan.cancel">Abbrechen</button>
+              <button class="shutter" id="btn-shutter" aria-label="Auslösen"></button>
+              <span class="btn-spacer"></span>
+            </div>
+          </div>
+
+          <h2 class="group-title" id="queue-title" data-i18n="scan.recent" hidden>Zuletzt erfasst</h2>
+          <div class="queue" id="queue"></div>
+        </section>
+
+      </div>
+      <div class="tabbar-spacer"></div>
+    </main>
+
+    <!-- Tab-Bar: nur auf Phone-Breite -->
+    <nav class="tabbar">
+      <button class="tab-item is-active" data-tab="today">
+        <svg class="icon"><use href="#i-today"/></svg><span data-i18n="tab.today">Heute</span>
+      </button>
+      <button class="tab-item" data-tab="wardrobe">
+        <svg class="icon"><use href="#i-wardrobe"/></svg><span data-i18n="tab.wardrobe">Garderobe</span>
+        <span class="tab-badge" id="tab-badge" hidden></span>
+      </button>
+      <button class="tab-item" data-tab="scan">
+        <svg class="icon"><use href="#i-scan"/></svg><span data-i18n="tab.scan">Scannen</span>
+      </button>
+    </nav>
+
+  </div>
+</div>
+
+<!-- Sheet auf Phone, zentriertes Panel auf Desktop -->
+<div class="sheet-backdrop" id="sheet-backdrop" hidden>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-grabber"></div>
+    <header class="sheet-nav">
+      <button class="btn btn-plain" id="sheet-close" data-i18n="sheet.done">Fertig</button>
+      <strong class="sheet-title" id="sheet-title">Details</strong>
+      <button class="btn btn-plain btn-destructive" id="sheet-delete">
+        <svg class="icon"><use href="#i-trash"/></svg>
+      </button>
+    </header>
+    <div class="sheet-body" id="sheet-body"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

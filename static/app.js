@@ -1,0 +1,638 @@
+/* iDress — PWA-Frontend (Draft).
+   Vanilla JS: die App hat drei Screens, ein Framework würde hier nur Gewicht
+   hinzufügen. Zustand lebt in `state`, Rendering ist jedes Mal vollständig. */
+
+import {
+  AVAILABLE_LANGS, applyStaticStrings, lang, setLang, t, weatherLabel,
+} from "/static/i18n.js";
+
+const FILTERS = ["all", "unreviewed", "top", "bottom", "outer", "shoes", "laundry"];
+
+const state = {
+  tab: "today",
+  context: null,
+  garments: [],
+  pending: 0,
+  unreviewed: 0,
+  filter: "all",
+  query: "",
+  queue: [],
+  pollTimer: null,
+  searchTimer: null,
+  health: null,
+};
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+/* Anzeigename eines Kleidungsstücks: `subcategory` ist ein Schlüssel, wenn der
+   Fake-Extractor lief, und Freitext, wenn Gemini lief. `t()` gibt unbekannte
+   Schlüssel unverändert zurück, deshalb trägt derselbe Aufruf beide Fälle. */
+const subLabel = (value) => (value ? t(`sub.${value}`) : "");
+const colorLabel = (name) => t(`color.${name}`);
+
+function garmentName(garment) {
+  return subLabel(garment.subcategory)
+    || t(`category.${garment.category}`)
+    || t("detail.unknown");
+}
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
+    ...options,
+  });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try { detail = (await response.json()).detail || detail; } catch { /* egal */ }
+    throw new Error(detail);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+let toastTimer;
+function toast(message) {
+  const el = $("#toast");
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+}
+
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+
+/* ------------------------------------------------------- Segmented Control */
+
+function renderSegmented(el, items, activeValue, onPick) {
+  const index = items.findIndex((item) => item.value === activeValue);
+  const width = 100 / items.length;
+  el.innerHTML =
+    `<div class="seg-thumb" style="width:calc(${width}% - 4px);
+      transform:translateX(calc(${Math.max(index, 0) * 100}% + ${Math.max(index, 0) * 4}px))"></div>` +
+    items.map((item) => `
+      <button data-value="${item.value}"
+              class="${item.value === activeValue ? "is-active" : ""}">${item.label}</button>
+    `).join("");
+  el.querySelectorAll("button").forEach((button) => {
+    button.onclick = () => onPick(button.dataset.value);
+  });
+}
+
+/* ------------------------------------------------------------- Navigation */
+
+const TABS = ["today", "wardrobe", "scan"];
+
+function tabFromHash() {
+  const candidate = location.hash.replace("#", "");
+  return TABS.includes(candidate) ? candidate : "today";
+}
+
+function setTab(tab, { pushHash = true } = {}) {
+  state.tab = tab;
+  if (pushHash && tabFromHash() !== tab) location.hash = tab;
+  $$(".tab-item, .side-item").forEach((el) =>
+    el.classList.toggle("is-active", el.dataset.tab === tab));
+  $$(".tab-panel").forEach((el) =>
+    el.classList.toggle("is-active", el.id === `tab-${tab}`));
+  $("#nav-title").textContent = t(`tab.${tab}`);
+  $("#large-title").textContent = t(`tab.${tab}`);
+  $("#scroll").scrollTop = 0;
+  updateNavbar();
+  if (tab === "wardrobe") loadGarments();
+  if (tab === "today") loadToday();
+}
+
+function updateNavbar() {
+  $(".navbar").classList.toggle("is-visible", $("#scroll").scrollTop > 36);
+}
+
+/* ------------------------------------------------------------------ Heute */
+
+async function loadToday() {
+  try {
+    state.context = await api("/api/context");
+    renderWeather();
+    renderDresscode();
+    loadSuggestions();
+  } catch (error) {
+    $("#weather-card").innerHTML =
+      `<div class="weather-meta">${escapeHtml(t("today.context_error", { error: error.message }))}</div>`;
+  }
+}
+
+function renderWeather() {
+  const w = state.context.weather_json;
+  $("#weather-card").innerHTML = `
+    <svg class="weather-icon"><use href="#i-${w.icon}"/></svg>
+    <div>
+      <div class="weather-temps">${Math.round(w.temp_min)}° – ${Math.round(w.temp_max)}°</div>
+      <div class="weather-meta">${escapeHtml(t("today.weather_meta", {
+        label: weatherLabel(w.weather_code),
+        rain: w.precip_probability,
+        wind: Math.round(w.wind_max),
+      }))}</div>
+      <div class="weather-meta">${escapeHtml(t("today.weather_source", {
+        season: t(`season.${state.context.season}`),
+        source: w.source,
+      }))}</div>
+    </div>`;
+}
+
+function renderDresscode() {
+  const ctx = state.context;
+  // Kurzform im Control, Langform in der Begründung darunter.
+  const items = ctx.formality_levels.map((level) => ({
+    value: String(level), label: t(`formality.short.${level}`),
+  }));
+  renderSegmented($("#dresscode"), items, String(ctx.chosen_formality),
+    (value) => chooseFormality(Number(value)));
+
+  const reason = t(ctx.derived_reason, ctx.derived_reason_args || {});
+  const el = $("#dresscode-reason");
+  if (ctx.overridden_at) {
+    el.innerHTML = t("dresscode.overridden", {
+      level: t(`formality.${ctx.derived_formality}`), reason,
+    }) + ` <button class="btn btn-plain" id="reset-dresscode">${t("dresscode.reset")}</button>`;
+    $("#reset-dresscode").onclick = () => chooseFormality(ctx.derived_formality);
+  } else {
+    el.textContent = t("dresscode.suggested", { reason });
+  }
+}
+
+async function chooseFormality(level) {
+  state.context = await api("/api/context", {
+    method: "PATCH",
+    body: JSON.stringify({ chosen_formality: level }),
+  });
+  renderDresscode();
+  loadSuggestions();
+}
+
+async function loadSuggestions() {
+  const host = $("#outfits");
+  host.innerHTML = `<div class="card"><div class="skeleton-line" style="width:55%"></div></div>`;
+  const result = await api("/api/suggestions", { method: "POST", body: "{}" });
+
+  if (!result.outfits.length) {
+    host.innerHTML = `<div class="card"><div class="weather-meta">${
+      escapeHtml(result.wardrobe_size === 0
+        ? t("outfit.empty_wardrobe")
+        : t("outfit.no_match", { count: result.candidate_count }))
+    }</div></div>`;
+    return;
+  }
+
+  host.innerHTML = result.outfits.map((outfit) => `
+    <div class="outfit">
+      <div class="outfit-items">
+        ${outfit.items.map((item) => `
+          <div class="outfit-item">
+            <div class="outfit-item-photo"
+                 style="background-image:url('/api/garments/${item.id}/photo')"></div>
+            <div class="outfit-item-role">${escapeHtml(garmentName(item))}</div>
+          </div>`).join("")}
+      </div>
+      <div class="outfit-why">${escapeHtml(t(outfit.rationale_key))}</div>
+    </div>`).join("")
+    + `<p class="footnote">${escapeHtml(t("outfit.candidates", {
+      count: result.candidate_count, total: result.wardrobe_size,
+    }))}</p>`;
+}
+
+/* -------------------------------------------------------------- Garderobe */
+
+async function loadGarments() {
+  const params = new URLSearchParams();
+  if (state.filter === "unreviewed") params.set("unconfirmed", "true");
+  else if (state.filter === "laundry") params.set("status", "laundry");
+  else if (state.filter !== "all") params.set("category", state.filter);
+  if (state.query) params.set("q", state.query);
+
+  const result = await api(`/api/garments?${params}`);
+  state.garments = result.items;
+  state.pending = result.pending;
+  state.unreviewed = result.unreviewed;
+  renderFilters();
+  renderGrid();
+  renderBadges();
+  schedulePoll();
+}
+
+function renderBadges() {
+  [$("#tab-badge"), $("#side-badge")].forEach((badge) => {
+    badge.hidden = state.unreviewed === 0;
+    badge.textContent = state.unreviewed;
+  });
+}
+
+function renderFilters() {
+  $("#filters").innerHTML = FILTERS.map((key) => {
+    const count = key === "unreviewed" && state.unreviewed ? ` (${state.unreviewed})` : "";
+    return `<button class="chip ${state.filter === key ? "is-active" : ""}"
+            data-filter="${key}">${t(`filter.${key}`)}${count}</button>`;
+  }).join("");
+  $("#filters").querySelectorAll(".chip").forEach((chip) => {
+    chip.onclick = () => { state.filter = chip.dataset.filter; loadGarments(); };
+  });
+}
+
+function renderGrid() {
+  const grid = $("#grid");
+  $("#wardrobe-empty").hidden = state.garments.length > 0;
+  grid.innerHTML = state.garments.map((garment) => {
+    const pending = garment.extract_state === "pending";
+    const failed = garment.extract_state === "error";
+    const swatches = (garment.colors || []).map((color) =>
+      `<span class="swatch" style="background:${escapeHtml(color.hex)}"></span>`).join("");
+    const name = pending ? t("tile.pending") : failed ? t("tile.failed") : garmentName(garment);
+    const meta = pending || failed
+      ? "&nbsp;"
+      : `${t(`category.${garment.category}`)} · ${t(`warmth.${garment.warmth}`)}`;
+    return `
+      <button class="tile ${pending ? "is-pending" : ""}" data-id="${garment.id}">
+        <span class="tile-photo"
+              style="background-image:url('/api/garments/${garment.id}/photo')"></span>
+        ${garment.confirmed_at || pending ? "" : `<span class="tile-dot"></span>`}
+        <div class="tile-name">${escapeHtml(name)}</div>
+        <div class="tile-meta">${meta}</div>
+        ${swatches ? `<div class="swatches">${swatches}</div>` : ""}
+      </button>`;
+  }).join("");
+
+  grid.querySelectorAll(".tile").forEach((tile) => {
+    tile.onclick = () => openSheet(Number(tile.dataset.id));
+  });
+}
+
+function schedulePoll() {
+  clearTimeout(state.pollTimer);
+  const busy = state.pending > 0 || state.queue.some((entry) => entry.state === "extracting");
+  if (!busy) return;
+  state.pollTimer = setTimeout(() => {
+    if (state.tab === "wardrobe") loadGarments();
+    if (state.tab === "scan") refreshQueue();
+  }, 1500);
+}
+
+/* ------------------------------------------------------------------- Sheet */
+
+async function openSheet(id) {
+  const garment = await api(`/api/garments/${id}`);
+  $("#sheet-title").textContent = garmentName(garment) || t("sheet.details");
+  $("#sheet-body").innerHTML = renderDetail(garment);
+  wireDetail(garment);
+  $("#sheet-delete").onclick = async () => {
+    await api(`/api/garments/${id}`, { method: "DELETE" });
+    closeSheet();
+    toast(t("toast.deleted"));
+    loadGarments();
+  };
+  $("#sheet-backdrop").hidden = false;
+}
+
+function closeSheet() { $("#sheet-backdrop").hidden = true; }
+
+function renderDetail(g) {
+  const pending = g.extract_state !== "done";
+  const levelPicker = (field, value) => `
+    <div class="level-picker" data-field="${field}">
+      ${[1, 2, 3, 4, 5].map((n) =>
+        `<button class="level-dot ${n === value ? "is-active" : ""}" data-v="${n}">${n}</button>`
+      ).join("")}
+    </div>`;
+
+  return `
+    <img class="detail-photo" src="/api/garments/${g.id}/photo?size=full" alt="">
+
+    ${pending ? `<div class="card"><div class="weather-meta">${
+      g.extract_state === "error" ? t("detail.failed") : t("detail.pending")
+    }</div></div>` : ""}
+
+    <h2 class="group-title">${t("detail.kind")}</h2>
+    <div class="list-group">
+      <div class="list-row"><span class="list-label">${t("detail.category")}</span>
+        <span class="list-value">${g.category ? t(`category.${g.category}`) : "–"}</span></div>
+      <div class="list-row"><span class="list-label">${t("detail.name")}</span>
+        <input class="list-input" data-field="subcategory"
+               value="${escapeHtml(subLabel(g.subcategory))}"></div>
+      <div class="list-row"><span class="list-label">${t("detail.pattern")}</span>
+        <span class="list-value">${g.pattern ? t(`pattern.${g.pattern}`) : "–"}</span></div>
+      <div class="list-row"><span class="list-label">${t("detail.material")}</span>
+        <span class="list-value">${escapeHtml((g.materials || []).join(", ")) || "–"}</span></div>
+      <div class="list-row"><span class="list-label">${t("detail.colors")}</span>
+        <span class="list-value">${
+          (g.colors || []).map((c) => escapeHtml(colorLabel(c.name))).join(", ") || "–"
+        }</span></div>
+    </div>
+
+    <h2 class="group-title">${t("detail.classification")}</h2>
+    <div class="list-group">
+      <div class="list-row">
+        <span class="list-label">${t("detail.warmth")}<br>
+          <span class="queue-state">${t("detail.warmth_hint")}</span></span>
+        ${levelPicker("warmth", g.warmth)}
+      </div>
+      <div class="list-row">
+        <span class="list-label">${t("detail.formality")}<br>
+          <span class="queue-state">${t("detail.formality_hint")}</span></span>
+        ${levelPicker("formality", g.formality)}
+      </div>
+      <div class="list-row"><span class="list-label">${t("detail.water_resistant")}</span>
+        <button class="switch ${g.water_resistant ? "is-on" : ""}"
+                data-field="water_resistant"></button></div>
+      <div class="list-row"><span class="list-label">${t("detail.layerable")}</span>
+        <button class="switch ${g.layerable ? "is-on" : ""}" data-field="layerable"></button></div>
+      <div class="list-row"><span class="list-label">${t("detail.seasons")}</span>
+        <span class="list-value">${
+          (g.season_tags || []).map((s) => t(`season.${s}`)).join(", ") || t("detail.seasons_all")
+        }</span></div>
+    </div>
+
+    <h2 class="group-title">${t("detail.state")}</h2>
+    <div class="list-group">
+      <div class="list-row"><span class="list-label">${t("detail.laundry")}</span>
+        <button class="switch ${g.status === "laundry" ? "is-on" : ""}"
+                data-field="laundry"></button></div>
+      <div class="list-row"><span class="list-label">${t("detail.worn")}</span>
+        <span class="list-value">${t("detail.worn_times", { count: g.wear_count })}</span></div>
+      <div class="list-row"><span class="list-label">${t("detail.note")}</span>
+        <input class="list-input" data-field="user_notes"
+               value="${escapeHtml(g.user_notes || "")}"
+               placeholder="${t("detail.note_placeholder")}"></div>
+    </div>
+
+    ${g.confirmed_at ? "" : `
+      <h2 class="group-title">${t("detail.review")}</h2>
+      <button class="btn btn-filled" id="btn-confirm">
+        <svg class="icon"><use href="#i-check"/></svg> ${t("detail.confirm")}
+      </button>
+      <p class="footnote">${t("detail.confirm_hint")}</p>`}
+
+    <h2 class="group-title">${t("detail.technical")}</h2>
+    <button class="btn btn-tinted" id="btn-reprocess" style="width:100%">
+      <svg class="icon"><use href="#i-redo"/></svg> ${t("detail.reprocess")}
+    </button>
+    <p class="footnote">${escapeHtml(t("detail.provider", {
+      provider: g.gemini_raw?._provider || "–", date: g.created_at,
+    }))}</p>
+  `;
+}
+
+function wireDetail(garment) {
+  const patch = async (body) => {
+    await api(`/api/garments/${garment.id}`, { method: "PATCH", body: JSON.stringify(body) });
+    loadGarments();
+  };
+
+  $("#sheet-body").querySelectorAll(".level-picker").forEach((picker) => {
+    picker.querySelectorAll(".level-dot").forEach((dot) => {
+      dot.onclick = () => {
+        picker.querySelectorAll(".level-dot").forEach((d) => d.classList.remove("is-active"));
+        dot.classList.add("is-active");
+        patch({ [picker.dataset.field]: Number(dot.dataset.v) });
+      };
+    });
+  });
+
+  $("#sheet-body").querySelectorAll(".switch").forEach((sw) => {
+    sw.onclick = () => {
+      const on = !sw.classList.contains("is-on");
+      sw.classList.toggle("is-on", on);
+      if (sw.dataset.field === "laundry") patch({ status: on ? "laundry" : "active" });
+      else patch({ [sw.dataset.field]: on });
+    };
+  });
+
+  $("#sheet-body").querySelectorAll(".list-input").forEach((input) => {
+    input.onchange = () => patch({ [input.dataset.field]: input.value });
+  });
+
+  const confirmButton = $("#btn-confirm");
+  if (confirmButton) {
+    confirmButton.onclick = async () => {
+      await patch({ confirm: true });
+      closeSheet();
+      toast(t("toast.confirmed"));
+    };
+  }
+
+  $("#btn-reprocess").onclick = async () => {
+    await api(`/api/garments/${garment.id}/reprocess?lang=${lang}`, { method: "POST" });
+    closeSheet();
+    toast(t("toast.reprocessing"));
+    loadGarments();
+  };
+}
+
+/* ----------------------------------------------------------------- Scannen */
+
+async function uploadFiles(files) {
+  for (const file of files) {
+    const entry = {
+      name: file.name || t("queue.capture"),
+      state: "uploading",
+      preview: URL.createObjectURL(file),
+      id: null,
+    };
+    state.queue.unshift(entry);
+    renderQueue();
+
+    try {
+      const form = new FormData();
+      form.append("photo", file, file.name || "capture.jpg");
+      // Sprache mitgeben: Gemini formuliert Bezeichnung und Farbnamen darin.
+      const result = await api(`/api/garments?lang=${lang}`, { method: "POST", body: form });
+      entry.id = result.id;
+      entry.state = "extracting";
+    } catch (error) {
+      entry.state = "error";
+      entry.error = error.message;
+    }
+    renderQueue();
+  }
+  schedulePoll();
+  if (state.tab !== "scan") loadGarments();
+}
+
+async function refreshQueue() {
+  const open = state.queue.filter((entry) => entry.state === "extracting" && entry.id);
+  await Promise.all(open.map(async (entry) => {
+    try {
+      const garment = await api(`/api/garments/${entry.id}`);
+      if (garment.extract_state === "done") {
+        entry.state = "done";
+        entry.garment = garment;
+      } else if (garment.extract_state === "error") {
+        entry.state = "error";
+        entry.error = t("tile.failed");
+      }
+    } catch { /* bleibt offen */ }
+  }));
+  renderQueue();
+  schedulePoll();
+}
+
+function renderQueue() {
+  $("#queue-title").hidden = state.queue.length === 0;
+  $("#queue").innerHTML = state.queue.map((entry) => {
+    const label = entry.garment ? garmentName(entry.garment) : entry.name;
+    const status = entry.state === "error"
+      ? `<span class="queue-state queue-err">${escapeHtml(entry.error || t("queue.error"))}</span>`
+      : entry.state === "done"
+        ? `<span class="queue-state queue-ok">${t("queue.done")}</span>`
+        : `<span class="queue-state">${t(`queue.${entry.state}`)}</span>`;
+    const indicator = entry.state === "uploading" || entry.state === "extracting"
+      ? `<div class="spinner"></div>`
+      : entry.state === "done"
+        ? `<svg class="icon queue-ok" style="width:20px;height:20px"><use href="#i-check"/></svg>`
+        : `<svg class="icon queue-err" style="width:20px;height:20px"><use href="#i-close"/></svg>`;
+    return `
+      <div class="queue-row" ${entry.id ? `data-id="${entry.id}"` : ""}>
+        <div class="queue-thumb" style="background-image:url('${entry.preview}')"></div>
+        <div class="queue-text">
+          <div class="queue-name">${escapeHtml(label)}</div>${status}
+        </div>
+        ${indicator}
+      </div>`;
+  }).join("");
+
+  $("#queue").querySelectorAll(".queue-row[data-id]").forEach((row) => {
+    row.onclick = () => openSheet(Number(row.dataset.id));
+  });
+}
+
+let stream = null;
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width: { ideal: 1600 } },
+    });
+    $("#video").srcObject = stream;
+    $("#camera").hidden = false;
+    $("#dropzone").style.display = "none";
+  } catch (error) {
+    toast(t("scan.camera_error", { name: error.name }));
+  }
+}
+
+function stopCamera() {
+  stream?.getTracks().forEach((track) => track.stop());
+  stream = null;
+  $("#camera").hidden = true;
+  $("#dropzone").style.display = "";
+}
+
+function shoot() {
+  const video = $("#video");
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+  canvas.toBlob((blob) => {
+    uploadFiles([new File([blob], `capture-${Date.now()}.jpg`, { type: "image/jpeg" })]);
+  }, "image/jpeg", 0.92);
+}
+
+/* -------------------------------------------------------------- Sprache */
+
+function renderLangSwitch() {
+  renderSegmented(
+    $("#lang-switch"),
+    AVAILABLE_LANGS.map((code) => ({ value: code, label: code.toUpperCase() })),
+    lang,
+    (next) => { setLang(next); relocalize(); },
+  );
+}
+
+/** Nach einem Sprachwechsel: statische Strings neu setzen und alles
+ *  neu rendern, was übersetzte Inhalte enthält. */
+function relocalize() {
+  applyStaticStrings();
+  $("#nav-title").textContent = t(`tab.${state.tab}`);
+  $("#large-title").textContent = t(`tab.${state.tab}`);
+  renderLangSwitch();
+  renderFilters();
+  renderGrid();
+  renderQueue();
+  if (state.context) { renderWeather(); renderDresscode(); loadSuggestions(); }
+  if (state.health) {
+    $("#sidebar-foot").textContent = t("foot.status", {
+      extractor: state.health.extractor, count: state.health.garments,
+    });
+  }
+  closeSheet();
+}
+
+/* ------------------------------------------------------------------- Setup */
+
+function init() {
+  setLang(lang);
+  applyStaticStrings();
+  renderLangSwitch();
+
+  $$("[data-tab]").forEach((el) => {
+    el.addEventListener("click", (event) => {
+      event.preventDefault();
+      setTab(el.dataset.tab);
+    });
+  });
+
+  window.addEventListener("hashchange", () => setTab(tabFromHash(), { pushHash: false }));
+
+  $("#scroll").addEventListener("scroll", updateNavbar, { passive: true });
+
+  $("#file-input").onchange = (event) => {
+    uploadFiles(Array.from(event.target.files));
+    event.target.value = "";
+  };
+
+  const dropzone = $("#dropzone");
+  ["dragenter", "dragover"].forEach((type) =>
+    dropzone.addEventListener(type, (event) => {
+      event.preventDefault();
+      dropzone.classList.add("is-over");
+    }));
+  ["dragleave", "drop"].forEach((type) =>
+    dropzone.addEventListener(type, () => dropzone.classList.remove("is-over")));
+  dropzone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    const images = Array.from(event.dataTransfer.files)
+      .filter((file) => file.type.startsWith("image/"));
+    if (images.length) uploadFiles(images);
+  });
+
+  $("#btn-camera").onclick = startCamera;
+  $("#btn-camera-cancel").onclick = stopCamera;
+  $("#btn-shutter").onclick = shoot;
+
+  $("#sheet-close").onclick = closeSheet;
+  $("#sheet-backdrop").addEventListener("click", (event) => {
+    if (event.target.id === "sheet-backdrop") closeSheet();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeSheet();
+  });
+
+  $("#search").addEventListener("input", (event) => {
+    state.query = event.target.value.trim();
+    clearTimeout(state.searchTimer);
+    state.searchTimer = setTimeout(loadGarments, 220);
+  });
+
+  api("/api/health").then((health) => {
+    state.health = health;
+    $("#sidebar-foot").textContent = t("foot.status", {
+      extractor: health.extractor, count: health.garments,
+    });
+  }).catch(() => {});
+
+  setTab(tabFromHash(), { pushHash: false });
+  loadGarments();
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+}
+
+document.addEventListener("DOMContentLoaded", init);

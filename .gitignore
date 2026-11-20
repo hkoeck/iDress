@@ -1,0 +1,7 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Runtime data: SQLite database and uploaded wardrobe photos
+data/
