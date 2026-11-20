@@ -5,3 +5,9 @@ __pycache__/
 
 # Runtime data: SQLite database and uploaded wardrobe photos
 data/
+
+# Openly licensed sample photos for local testing (scripts/fetch_samples.py)
+samples/
+
+# Local secrets (GEMINI_API_KEY etc.), loaded by run-dev.sh
+.env.local
