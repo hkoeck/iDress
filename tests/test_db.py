@@ -1,7 +1,7 @@
 import sqlite3
 
-from app import db
-from app.main import MAX_ATTEMPTS, process_pending_jobs
+from app import db, jobs
+from app.jobs import MAX_ATTEMPTS, process_pending_jobs
 from tests.conftest import upload
 
 
@@ -57,8 +57,6 @@ def test_running_job_is_requeued_on_startup(isolated_settings, weather_calls):
 
 
 def test_failing_job_stops_after_max_attempts(client, monkeypatch):
-    from app import main
-
     calls = []
 
     class Broken:
@@ -68,7 +66,7 @@ def test_failing_job_stops_after_max_attempts(client, monkeypatch):
             calls.append(1)
             raise RuntimeError("model down")
 
-    monkeypatch.setattr(main, "get_extractor", lambda: Broken())
+    monkeypatch.setattr(jobs, "get_extractor", lambda: Broken())
     upload(client)
     process_pending_jobs()
 

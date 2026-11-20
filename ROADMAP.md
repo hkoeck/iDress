@@ -164,21 +164,21 @@ Goal: two people share one installation, each with their own wardrobe, dress
 code, suggestions and morning notification. No accounts and no permissions:
 whoever holds the phone picks the profile.
 
-### 6.1 Data model
+### 6.1 Data model — done
 - Migration: `person` (id, name, colour, temperature offset, morning time, rest days, language, optional Authelia user name)
-- `garment.owner_id`; NULL means shared (umbrella, scarf, a belt both use). Existing garments go to the first profile
+- `garment.owner_id`, required: every garment belongs to exactly one person, no shared items (your decision, 2026-11-21). Existing garments go to the first profile
 - Per person: `day_context` (date, person) — Herwig's Monday is business, Kerstin's may be casual —, `suggestion`, `suggestion_set`, `push_subscription`
 - Settings that are personal today move from env into `person`: `IDRESS_TEMP_OFFSET`, `IDRESS_MORNING_AT`, `IDRESS_REST_DAYS`, `IDRESS_LANG`. Env stays for server things (keys, location, notifier)
 - **Done when:** the migration turns the current database into one profile without losing anything, and every query that reads garments, context, suggestions or subscriptions is scoped to a person (tests for both profiles side by side)
 
-### 6.2 API and profile switch
+### 6.2 API and profile switch — done
 - Every request carries the person (`X-Person` header, set by the UI); a missing or unknown person is a 400, not a silent default
 - `GET/POST/PATCH /api/persons` to list, add and edit profiles
 - On the homeserver, the Authelia `Remote-User` header pre-selects the matching profile; it stays switchable
 - UI: avatar chip in the top bar, switch in one tap, choice remembered per device; first start asks who you are
 - **Done when:** switching profile changes wardrobe, Today and settings without a reload, and two browsers with different profiles do not see each other's suggestions
 
-### 6.3 Morning notification per person
+### 6.3 Morning notification per person — done
 - The scheduler loops over persons; each gets their outfit at their own time on their own subscribed devices
 - **Done when:** two profiles with different times each receive exactly one notification (test)
 
@@ -193,7 +193,7 @@ whoever holds the phone picks the profile.
 
 Goal: nothing Gemini decided is final, and no setting needs a server restart.
 
-- Garment sheet: colours (swatches with a colour picker and name), materials (chips with add/remove), seasons (four toggles), owner (Herwig / Kerstin / both), status including "retired" (out of suggestions, kept for history)
+- Garment sheet: colours (swatches with a colour picker and name), materials (chips with add/remove), seasons (four toggles), owner (Herwig / Kerstin), status including "retired" (out of suggestions, kept for history)
 - Photo: replace, rotate 90°, crop; re-runs the extraction on request
 - Add a garment by hand when there is no photo yet (placeholder image)
 - Outfit on Today: swap one piece ("another top"), remove an accessory, or add one from the candidates; the edited outfit is what "Wearing it" records

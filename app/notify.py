@@ -28,9 +28,10 @@ class LogNotifier:
     def __init__(self):
         self.sent: list[Notification] = []
 
-    def send(self, notification: Notification) -> None:
+    def send(self, notification: Notification, person: dict | None = None) -> None:
         self.sent.append(notification)
-        log.warning("notification: %s — %s (%s)", notification.title,
+        log.warning("notification for %s: %s — %s (%s)",
+                    person["name"] if person else "everyone", notification.title,
                     notification.message.replace("\n", " / "), notification.click)
 
 
@@ -44,8 +45,10 @@ class NtfyNotifier:
         self.auth = (user, password) if user and password else None
         self.client = client or httpx.Client(timeout=15)
 
-    def send(self, notification: Notification) -> None:
-        body = {"topic": self.topic, "title": notification.title,
+    def send(self, notification: Notification, person: dict | None = None) -> None:
+        # One topic for the household: the title says whom it is for.
+        title = f"{person['name']} · {notification.title}" if person else notification.title
+        body = {"topic": self.topic, "title": title,
                 "message": notification.message, "tags": list(notification.tags)}
         if notification.click:
             body["click"] = notification.click

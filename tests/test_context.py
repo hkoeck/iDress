@@ -100,13 +100,13 @@ def test_offline_first_call_does_not_store_mock_weather(client, monkeypatch):
     ctx = client.get(f"/api/context?date={MONDAY}").json()
     assert ctx["weather_json"]["source"] == "mock"
     with db.connect() as conn:
-        assert conn.execute("SELECT weather_json FROM day_context").fetchone()[0] is None
+        assert conn.execute("SELECT COUNT(*) FROM weather").fetchone()[0] == 0
 
     monkeypatch.setattr(context, "fetch_weather", lambda date: dict(WEATHER))
     ctx = client.get(f"/api/context?date={MONDAY}").json()
     assert ctx["weather_json"]["source"] == "test"
     with db.connect() as conn:
-        assert conn.execute("SELECT weather_json FROM day_context").fetchone()[0] is not None
+        assert conn.execute("SELECT COUNT(*) FROM weather").fetchone()[0] == 1
 
 
 def test_stale_weather_is_refreshed_for_upcoming_days(client, weather_calls):
@@ -118,7 +118,7 @@ def test_stale_weather_is_refreshed_for_upcoming_days(client, weather_calls):
     assert len(weather_calls) == 1
 
     with db.connect() as conn:
-        conn.execute("UPDATE day_context SET weather_fetched_at = datetime('now', '-2 hours')")
+        conn.execute("UPDATE weather SET fetched_at = datetime('now', '-2 hours')")
     client.get(f"/api/context?date={tomorrow}")
     assert len(weather_calls) == 2
 
@@ -128,7 +128,7 @@ def test_past_days_keep_their_weather_snapshot(client, weather_calls):
 
     client.get("/api/context?date=2026-01-05")
     with db.connect() as conn:
-        conn.execute("UPDATE day_context SET weather_fetched_at = datetime('now', '-2 days')")
+        conn.execute("UPDATE weather SET fetched_at = datetime('now', '-2 days')")
     client.get("/api/context?date=2026-01-05")
     assert len(weather_calls) == 1
 
@@ -139,7 +139,7 @@ def test_stale_weather_survives_an_offline_refresh(client, monkeypatch):
     tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
     client.get(f"/api/context?date={tomorrow}")
     with db.connect() as conn:
-        conn.execute("UPDATE day_context SET weather_fetched_at = datetime('now', '-2 hours')")
+        conn.execute("UPDATE weather SET fetched_at = datetime('now', '-2 hours')")
 
     def offline(date):
         raise httpx.ConnectError("no network")

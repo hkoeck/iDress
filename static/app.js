@@ -23,6 +23,8 @@ const state = {
   searchTimer: null,
   health: null,
   review: null,  // {ids, index} while walking the review queue
+  persons: [],
+  person: null,  // the chosen profile
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -41,7 +43,11 @@ function garmentName(garment) {
 
 async function api(path, options = {}) {
   const response = await fetch(path, {
-    headers: options.body instanceof FormData ? {} : { "Content-Type": "application/json" },
+    headers: {
+      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      // Every request is made for the chosen profile.
+      ...(state.person ? { "X-Person": String(state.person.id) } : {}),
+    },
     ...options,
   });
   if (!response.ok) {
@@ -728,7 +734,15 @@ function renderLangSwitch() {
     $("#lang-switch"),
     AVAILABLE_LANGS.map((code) => ({ value: code, label: code.toUpperCase() })),
     lang,
-    (next) => { setLang(next); relocalize(); },
+    (next) => {
+      setLang(next);
+      relocalize();
+      // The morning notification follows the profile's language.
+      if (state.person && state.person.lang !== next) {
+        api(`/api/persons/${state.person.id}`, { method: "PATCH", body: JSON.stringify({ lang: next }) })
+          .then((saved) => { state.person = saved; }).catch(() => {});
+      }
+    },
   );
 }
 
@@ -775,7 +789,7 @@ async function currentSubscription() {
 async function renderPush() {
   const actions = $("#push-actions");
   const hint = $("#push-hint");
-  const morning = state.health?.morning_at;
+  const morning = state.person?.morning_at;
   hint.textContent = morning ? t("push.at", { time: morning }) : t("push.no_time");
 
   if (!pushSupported()) {
@@ -789,10 +803,22 @@ async function renderPush() {
     return;
   }
   const subscription = await currentSubscription().catch(() => null);
-  actions.innerHTML = subscription
+  let owner = null;
+  if (subscription) {
+    owner = (await api("/api/push/status", {
+      method: "POST", body: JSON.stringify({ endpoint: subscription.endpoint }),
+    }).catch(() => ({}))).person_id;
+  }
+  const mine = subscription && owner === state.person?.id;
+  if (subscription && owner && !mine) {
+    const other = state.persons.find((p) => p.id === owner);
+    hint.textContent = t("push.other", { name: other?.name || "?" });
+  }
+  actions.innerHTML = mine
     ? `<button class="btn btn-tinted btn-compact" id="push-test">${t("push.test")}</button>
        <button class="btn btn-plain btn-compact" id="push-off">${t("push.off")}</button>`
-    : `<button class="btn btn-filled btn-compact" id="push-on">${t("push.on")}</button>`;
+    : `<button class="btn btn-filled btn-compact" id="push-on">${
+        subscription ? t("push.take_over") : t("push.on")}</button>`;
   $("#push-on")?.addEventListener("click", enablePush);
   $("#push-off")?.addEventListener("click", disablePush);
   $("#push-test")?.addEventListener("click", testPush);
@@ -805,9 +831,10 @@ async function enablePush() {
     if (permission !== "granted") { renderPush(); return; }
     const { public_key: key } = await api("/api/push/key");
     const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key),
-    });
+    const subscription = await registration.pushManager.getSubscription()
+      || await registration.pushManager.subscribe({
+        userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key),
+      });
     await api("/api/push/subscriptions", {
       method: "POST", body: JSON.stringify(subscription.toJSON()),
     });
@@ -831,11 +858,92 @@ async function disablePush() {
 
 async function testPush() {
   try {
-    const result = await api("/api/push/test", { method: "POST", body: JSON.stringify({ lang }) });
+    const result = await api("/api/push/test", { method: "POST", body: "{}" });
     toast(t("push.test_sent", { count: result.sent }));
   } catch (error) {
     toast(t("push.error", { error: error.message }));
   }
+}
+
+/* ---------------------------------------------------------------- Profiles */
+
+const initial = (name) => (name || "?").trim().charAt(0).toUpperCase();
+
+function renderAvatar() {
+  const person = state.person;
+  $$(".avatar-button").forEach((button) => {
+    button.hidden = !person;
+    if (!person) return;
+    button.innerHTML = `<span class="avatar" style="background:${escapeHtml(person.color)}">${
+      escapeHtml(initial(person.name))}</span><span class="avatar-name">${escapeHtml(person.name)}</span>`;
+  });
+}
+
+function openPersonPicker({ firstStart = false } = {}) {
+  const host = $("#person-picker");
+  host.innerHTML = `
+    <div class="picker">
+      <h2 class="picker-title">${t(firstStart ? "persons.who" : "persons.switch")}</h2>
+      <div class="picker-list">
+        ${state.persons.map((p) => `
+          <button class="picker-person ${p.id === state.person?.id ? "is-active" : ""}" data-id="${p.id}">
+            <span class="avatar avatar-lg" style="background:${escapeHtml(p.color)}">${escapeHtml(initial(p.name))}</span>
+            <span>${escapeHtml(p.name)}</span>
+          </button>`).join("")}
+      </div>
+      <form class="picker-add" id="person-add">
+        <input class="decision-comment" name="name" placeholder="${t("persons.add")}" maxlength="40">
+        <button class="btn btn-tinted btn-compact">${t("persons.add_button")}</button>
+      </form>
+      ${firstStart ? "" : `<button class="btn btn-plain" id="picker-close">${t("sheet.done")}</button>`}
+    </div>`;
+  host.hidden = false;
+  host.querySelectorAll(".picker-person").forEach((button) => {
+    button.onclick = () => {
+      choosePerson(state.persons.find((p) => p.id === Number(button.dataset.id)));
+      host.hidden = true;
+    };
+  });
+  $("#person-add").onsubmit = async (event) => {
+    event.preventDefault();
+    const name = event.target.name.value.trim();
+    if (!name) return;
+    try {
+      const created = await api("/api/persons", { method: "POST", body: JSON.stringify({ name }) });
+      state.persons.push(created);
+      openPersonPicker({ firstStart });
+    } catch (error) { toast(error.message); }
+  };
+  $("#picker-close")?.addEventListener("click", () => { host.hidden = true; });
+}
+
+function choosePerson(person) {
+  if (!person) return;
+  const changed = state.person?.id !== person.id;
+  state.person = person;
+  try { localStorage.setItem("idress.person", String(person.id)); } catch { /* private mode */ }
+  renderAvatar();
+  renderPush();
+  if (!changed) return;
+  // Another wardrobe: forget everything that belonged to the previous profile.
+  Object.assign(state, { context: null, garments: [], queue: [], review: null, filter: "all" });
+  closeSheet();
+  renderQueue();
+  setTab(state.tab, { pushHash: false });
+  loadGarments();
+}
+
+async function loadPersons() {
+  const { persons, suggested } = await api("/api/persons");
+  state.persons = persons;
+  let stored = null;
+  try { stored = Number(localStorage.getItem("idress.person")); } catch { /* private mode */ }
+  const pick = persons.find((p) => p.id === stored)
+    || persons.find((p) => p.id === suggested)
+    || (persons.length === 1 ? persons[0] : null);
+  if (pick) choosePerson(pick);
+  else openPersonPicker({ firstStart: true });
+  return pick;
 }
 
 /* ------------------------------------------------------------------- Setup */
@@ -902,8 +1010,11 @@ function init() {
     });
   }).catch(() => {});
 
-  setTab(tabFromHash(), { pushHash: false });
-  loadGarments();
+  $$(".avatar-button").forEach((button) => {
+    button.onclick = () => openPersonPicker();
+  });
+  state.tab = tabFromHash();
+  loadPersons().catch((error) => toast(error.message));
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});

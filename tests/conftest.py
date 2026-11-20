@@ -13,6 +13,8 @@ WEATHER = {
     "source": "test",
 }
 
+HERWIG, KERSTIN = 1, 2
+
 # A Monday, so the mocked work calendar applies.
 MONDAY = "2026-11-23"
 
@@ -24,9 +26,9 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("IDRESS_EXTRACTOR", "fake")
     monkeypatch.setenv("IDRESS_WORKER", "0")
     monkeypatch.setenv("IDRESS_RETRY_BASE_S", "0")
+    monkeypatch.setenv("IDRESS_PERSONS", "Herwig,Kerstin")
     for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_COMPOSE_MODEL", "IDRESS_COMPOSER",
-                 "IDRESS_NOTIFIER", "IDRESS_MORNING_AT", "IDRESS_PUBLIC_URL", "IDRESS_LANG",
-                 "IDRESS_TEMP_OFFSET", "IDRESS_REST_DAYS", "IDRESS_VAPID_SUBJECT",
+                 "IDRESS_NOTIFIER", "IDRESS_PUBLIC_URL", "IDRESS_VAPID_SUBJECT",
                  "NTFY_URL", "NTFY_TOPIC", "NTFY_USER", "NTFY_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
@@ -51,7 +53,8 @@ def weather_calls(monkeypatch):
 def client(weather_calls):
     from app.main import app
 
-    with TestClient(app) as test_client:
+    # Requests are made as Herwig (person 1) unless a test says otherwise.
+    with TestClient(app, headers={"X-Person": str(HERWIG)}) as test_client:
         yield test_client
 
 
@@ -61,10 +64,11 @@ def jpeg_bytes(color=(30, 60, 160), size=(64, 48)) -> bytes:
     return buffer.getvalue()
 
 
-def upload(client, color=(30, 60, 160), name="photo.jpg", lang="de"):
+def upload(client, color=(30, 60, 160), name="photo.jpg", lang="de", person=None):
     response = client.post(
         f"/api/garments?lang={lang}",
         files={"photo": (name, jpeg_bytes(color), "image/jpeg")},
+        headers={"X-Person": str(person)} if person else None,
     )
     assert response.status_code == 202, response.text
     return response.json()["id"]
@@ -77,6 +81,7 @@ def seed_garment(**fields) -> int:
         "warmth": 3, "formality": 3, "status": "active", "extract_state": "done",
         "colors": db.dumps([{"name": "blue", "hex": "#2040a0"}]),
         "season_tags": db.dumps([]), "photo_path": "x.jpg", "thumb_path": "x_thumb.jpg",
+        "owner_id": HERWIG,
     }
     row.update(fields)
     for key in ("colors", "season_tags", "materials"):

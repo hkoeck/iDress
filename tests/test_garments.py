@@ -1,12 +1,12 @@
-from app import db
-from app.main import process_pending_jobs
+from app import db, jobs
+from app.jobs import process_pending_jobs
 from tests.conftest import jpeg_bytes, seed_garment, upload
 
 
 def test_health(client):
     body = client.get("/api/health").json()
     assert body == {"status": "ok", "garments": 0, "extractor": "fake",
-                    "notifier": "log", "morning_at": None}
+                    "composer": "heuristic", "notifier": "log"}
 
 
 def test_upload_is_pending_until_the_job_runs(client):
@@ -124,15 +124,13 @@ def test_reprocess_queues_a_new_extraction(client):
 
 
 def test_failing_extraction_marks_the_garment_as_error(client, monkeypatch):
-    from app import main
-
     class Broken:
         name = "broken"
 
         def extract(self, *args):
             raise RuntimeError("model down")
 
-    monkeypatch.setattr(main, "get_extractor", lambda: Broken())
+    monkeypatch.setattr(jobs, "get_extractor", lambda: Broken())
     garment_id = upload(client)
     process_pending_jobs()
 

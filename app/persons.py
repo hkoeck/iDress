@@ -1,0 +1,144 @@
+"""Profiles: who is using the app right now.
+
+No accounts and no permissions: the UI sends the chosen person with every
+request (`X-Person`). On the homeserver, Authelia's `Remote-User` header
+selects the matching person when the UI has not chosen one yet.
+"""
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+
+from . import db
+from .config import get_settings
+
+PLACEHOLDER = "Me"
+COLORS = ["#9c6b4e", "#5b7a6a", "#7a5b8a", "#4e6f9c", "#a0784a"]
+
+Name = Annotated[str, Field(min_length=1, max_length=40)]
+Time = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+
+
+class PersonCreate(BaseModel):
+    name: Name
+    color: Color | None = None
+
+
+class PersonPatch(BaseModel):
+    name: Name | None = None
+    color: Color | None = None
+    temp_offset: Annotated[float, Field(ge=-5, le=5)] | None = None
+    morning_at: Time | None = None
+    rest_days: Annotated[int, Field(ge=0, le=14)] | None = None
+    lang: Literal["de", "en"] | None = None
+    remote_user: str | None = None
+
+
+def all_persons() -> list[dict]:
+    with db.connect() as conn:
+        return [dict(row) for row in conn.execute("SELECT * FROM person ORDER BY id")]
+
+
+def get_person(person_id: int) -> dict | None:
+    with db.connect() as conn:
+        row = conn.execute("SELECT * FROM person WHERE id = ?", (person_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def create_person(name: str, color: str | None = None) -> dict:
+    with db.connect() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM person").fetchone()[0]
+        try:
+            person_id = conn.execute(
+                "INSERT INTO person (name, color) VALUES (?, ?)",
+                (name, color or COLORS[count % len(COLORS)]),
+            ).lastrowid
+        except db.IntegrityError as exc:
+            raise HTTPException(409, f"a person named {name!r} exists") from exc
+    return get_person(person_id)
+
+
+def ensure_persons(names: list[str]) -> None:
+    """Startup: make sure the configured profiles exist.
+
+    The placeholder created by migration 008 for existing data takes the
+    first name. Nothing is ever deleted here.
+    """
+    existing = all_persons()
+    if not names:
+        if not existing:
+            create_person(PLACEHOLDER)
+        return
+    by_name = {p["name"] for p in existing}
+    if len(existing) == 1 and existing[0]["name"] == PLACEHOLDER and names[0] not in by_name:
+        with db.connect() as conn:
+            conn.execute("UPDATE person SET name = ? WHERE id = ?", (names[0], existing[0]["id"]))
+        by_name = {names[0]}
+    for name in names:
+        if name not in by_name:
+            create_person(name)
+
+
+def current_person(
+    x_person: Annotated[str | None, Header()] = None,
+    remote_user: Annotated[str | None, Header()] = None,
+) -> dict:
+    """FastAPI dependency: the person a request is made for."""
+    person = None
+    if x_person:
+        person = get_person(int(x_person)) if x_person.isdigit() else None
+        if person is None:
+            raise HTTPException(400, f"unknown person {x_person!r}")
+    elif remote_user:
+        with db.connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM person WHERE remote_user = ?", (remote_user,)
+            ).fetchone()
+        person = dict(row) if row else None
+    if person is None:
+        raise HTTPException(400, "no person selected (X-Person header)")
+    return person
+
+
+Person = Annotated[dict, Depends(current_person)]
+
+router = APIRouter(prefix="/api/persons", tags=["persons"])
+
+
+@router.get("")
+def list_persons(
+    remote_user: Annotated[str | None, Header()] = None,
+) -> dict:
+    """All profiles, plus which one Authelia's user maps to (if any)."""
+    persons = all_persons()
+    suggested = next((p["id"] for p in persons if remote_user and p["remote_user"] == remote_user),
+                     None)
+    return {"persons": persons, "suggested": suggested}
+
+
+@router.post("", status_code=201)
+def add_person(body: PersonCreate) -> dict:
+    return create_person(body.name, body.color)
+
+
+@router.patch("/{person_id}")
+def update_person(person_id: int, patch: PersonPatch) -> dict:
+    values = patch.model_dump(exclude_unset=True)
+    if not values:
+        raise HTTPException(400, "nothing to change")
+    if get_person(person_id) is None:
+        raise HTTPException(404, "unknown person")
+    assignments = ", ".join(f"{field} = ?" for field in values)
+    with db.connect() as conn:
+        try:
+            conn.execute(f"UPDATE person SET {assignments} WHERE id = ?",
+                         [*values.values(), person_id])
+        except db.IntegrityError as exc:
+            raise HTTPException(409, "name or Authelia user already taken") from exc
+    return get_person(person_id)
+
+
+def configured_names() -> list[str]:
+    return get_settings().persons

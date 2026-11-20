@@ -6,10 +6,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app import db, main
+from app import db, jobs
 from app.config import get_settings
 from app.extract import ExtractionError, GeminiExtractor, get_extractor
-from app.main import process_pending_jobs
+from app.jobs import process_pending_jobs
 from tests.conftest import upload
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -74,7 +74,7 @@ def test_get_extractor_requires_a_key(monkeypatch):
 def test_rate_limit_is_retried_later(client, monkeypatch):
     monkeypatch.setenv("IDRESS_RETRY_BASE_S", "60")
     get_settings.cache_clear()
-    monkeypatch.setattr(main, "get_extractor", lambda: extractor(
+    monkeypatch.setattr(jobs, "get_extractor", lambda: extractor(
         lambda r: httpx.Response(429, json={"error": {"message": "quota"}})))
 
     garment_id = upload(client)
@@ -89,7 +89,7 @@ def test_rate_limit_is_retried_later(client, monkeypatch):
 
 
 def test_client_errors_fail_without_retry(client, monkeypatch):
-    monkeypatch.setattr(main, "get_extractor", lambda: extractor(
+    monkeypatch.setattr(jobs, "get_extractor", lambda: extractor(
         lambda r: httpx.Response(403, json={"error": {"message": "bad key"}})))
 
     garment_id = upload(client)
@@ -98,7 +98,7 @@ def test_client_errors_fail_without_retry(client, monkeypatch):
 
 
 def test_recorded_answer_end_to_end(client, monkeypatch):
-    monkeypatch.setattr(main, "get_extractor", lambda: extractor(
+    monkeypatch.setattr(jobs, "get_extractor", lambda: extractor(
         lambda r: httpx.Response(200, json=RECORDED)))
     garment_id = upload(client)
     process_pending_jobs()
@@ -117,7 +117,7 @@ def test_rate_limit_never_exhausts_the_attempts(client, monkeypatch):
             return httpx.Response(429, json={"error": {"message": "quota"}})
         return httpx.Response(200, json=RECORDED)
 
-    monkeypatch.setattr(main, "get_extractor", lambda: extractor(handler))
+    monkeypatch.setattr(jobs, "get_extractor", lambda: extractor(handler))
     garment_id = upload(client)
     process_pending_jobs()  # retry delay is 0 in tests, so all runs happen now
     assert len(calls) == 6

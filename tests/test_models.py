@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from app import db
-from app.main import process_pending_jobs
+from app import db, jobs
+from app.jobs import process_pending_jobs
 from app.models import GarmentAttributes, gemini_schema
 from tests.conftest import seed_garment, upload
 
@@ -50,15 +50,13 @@ def test_gemini_schema_is_self_contained():
 
 
 def test_out_of_range_extractor_output_marks_the_garment_as_error(client, monkeypatch):
-    from app import main
-
     class OutOfRange:
         name = "test"
 
         def extract(self, *args):
             return {**VALID, "warmth": 9, "_provider": "test"}
 
-    monkeypatch.setattr(main, "get_extractor", lambda: OutOfRange())
+    monkeypatch.setattr(jobs, "get_extractor", lambda: OutOfRange())
     garment_id = upload(client)
     process_pending_jobs()
 

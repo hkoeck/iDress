@@ -29,22 +29,23 @@ IDRESS_EXTRACTOR=gemini
 IDRESS_COMPOSER=gemini
 ```
 
+Personal settings (temperature offset, morning time, rest days, language) belong
+to each profile and are edited in the app.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `IDRESS_DATA_DIR` | `./data` | SQLite file and photos |
+| `IDRESS_PERSONS` | – | profiles created at startup, e.g. `Herwig,Kerstin` |
 | `IDRESS_EXTRACTOR` | `fake` | `fake` or `gemini` |
 | `GEMINI_API_KEY` | – | AI Studio key |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | model for extraction |
 | `IDRESS_COMPOSER` | `heuristic` | `heuristic` or `gemini` for outfit composition |
 | `GEMINI_COMPOSE_MODEL` | `GEMINI_MODEL` | model for composition |
 | `IDRESS_LAT` / `IDRESS_LON` | Vienna | weather location |
-| `IDRESS_MORNING_AT` | – | local time `HH:MM` of the morning suggestion; unset = off |
 | `IDRESS_NOTIFIER` | `log` | `webpush`, `ntfy` or `log` |
 | `IDRESS_VAPID_SUBJECT` | `IDRESS_PUBLIC_URL` | contact claim for Web Push (`mailto:` or https URL) |
 | `NTFY_URL` / `NTFY_TOPIC` / `NTFY_USER` / `NTFY_PASSWORD` | – | only for `IDRESS_NOTIFIER=ntfy` |
 | `IDRESS_PUBLIC_URL` | – | base URL the notification opens |
-| `IDRESS_REST_DAYS` | `2` | days a worn top, bottom or one-piece is left out |
-| `IDRESS_TEMP_OFFSET` | `0` | > 0 if you get cold easily: the day counts as that many °C colder |
 
 ## Test
 

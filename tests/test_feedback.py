@@ -124,7 +124,7 @@ def test_recent_decisions_go_into_the_prompt(client, monkeypatch):
 
 def counting_composer(monkeypatch):
     """The heuristic composer, counting how often it is asked."""
-    from app import main
+    from app import outfits
 
     calls = []
 
@@ -133,7 +133,7 @@ def counting_composer(monkeypatch):
             calls.append(kwargs.get("refresh"))
             return super().compose(*args, **kwargs)
 
-    monkeypatch.setattr(main, "get_composer", lambda: Counting())
+    monkeypatch.setattr(outfits, "get_composer", lambda: Counting())
     return calls
 
 

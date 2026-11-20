@@ -81,6 +81,7 @@ class GarmentPatch(BaseModel):
     season_tags: list[Season] | None = None
     status: Status | None = None
     user_notes: str | None = None
+    owner_id: int | None = None
     confirm: bool = False
 
 

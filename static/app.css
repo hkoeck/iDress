@@ -554,3 +554,29 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
                     border: none; background: var(--fill); color: var(--label); font: inherit;
                     font-size: 15px; }
 .push-actions { display: flex; gap: 6px; flex: none; }
+
+/* --------------------------------------------------------------- Profiles */
+.avatar-button { display: inline-flex; align-items: center; gap: 8px; }
+.avatar { width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center;
+          color: #fff; font-weight: 600; font-size: 14px; flex: none; }
+.avatar-lg { width: 64px; height: 64px; font-size: 26px; }
+.avatar-name { font-size: 15px; color: var(--label); }
+.navbar-avatar { position: absolute; right: 12px; }
+.navbar-avatar .avatar-name { display: none; }
+.sidebar-avatar { margin: 0 12px 18px; padding: 6px 8px; border-radius: 10px; }
+.sidebar-avatar:hover { background: var(--fill); }
+.person-picker { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+                 background: rgba(0, 0, 0, 0.35); padding: 20px; }
+.picker { background: var(--bg); border-radius: 16px; padding: 22px; width: min(420px, 100%);
+          display: grid; gap: 18px; text-align: center; }
+.picker-title { font-size: 22px; font-weight: 700; }
+.picker-list { display: flex; justify-content: center; flex-wrap: wrap; gap: 18px; }
+.picker-person { display: grid; justify-items: center; gap: 8px; font-size: 16px; padding: 8px;
+                 border-radius: 14px; }
+.picker-person.is-active { background: var(--fill); }
+.picker-add { display: flex; gap: 8px; align-items: center; }
+.picker-add .decision-comment { margin: 0; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.title-avatar .avatar { width: 36px; height: 36px; font-size: 16px; }
+.title-avatar .avatar-name { display: none; }
+@media (min-width: 900px) { .title-avatar { display: none !important; } }

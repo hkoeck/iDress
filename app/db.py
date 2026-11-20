@@ -16,6 +16,8 @@ JSON_COLUMNS = {
     "weather_json", "payload", "derived_reason_args",
 }
 
+IntegrityError = sqlite3.IntegrityError
+
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 

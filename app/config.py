@@ -23,9 +23,8 @@ class Settings:
     lat: float
     lon: float
     run_worker: bool
+    persons: list[str]
     retry_base_s: float
-    temp_offset: float
-    rest_days: int
     notifier: str
     ntfy_url: str | None
     ntfy_topic: str | None
@@ -33,8 +32,6 @@ class Settings:
     ntfy_password: str | None
     public_url: str | None
     vapid_subject: str | None
-    morning_at: str | None
-    lang: str
 
     @property
     def db_path(self) -> Path:
@@ -62,11 +59,12 @@ def get_settings() -> Settings:
         lon=float(env.get("IDRESS_LON", "16.37")),
         # Tests switch the background worker off and run jobs synchronously.
         run_worker=env.get("IDRESS_WORKER", "1") != "0",
+        # Profiles created at startup, e.g. "Herwig,Kerstin". Personal settings
+        # (temperature offset, morning time, rest days, language) live in the
+        # profile and are edited in the app.
+        persons=[name.strip() for name in env.get("IDRESS_PERSONS", "").split(",")
+                 if name.strip()],
         retry_base_s=float(env.get("IDRESS_RETRY_BASE_S", "10")),
-        # > 0: "I get cold easily"; the day is treated as that many degrees colder.
-        temp_offset=float(env.get("IDRESS_TEMP_OFFSET", "0")),
-        # Tops, bottoms and one-pieces rest this many days after being worn.
-        rest_days=int(env.get("IDRESS_REST_DAYS", "2")),
         notifier=env.get("IDRESS_NOTIFIER", "log").lower(),
         ntfy_url=env.get("NTFY_URL") or None,
         ntfy_topic=env.get("NTFY_TOPIC") or None,
@@ -77,8 +75,4 @@ def get_settings() -> Settings:
         # Contact claim in Web Push requests ("mailto:..." or an https URL);
         # defaults to IDRESS_PUBLIC_URL.
         vapid_subject=env.get("IDRESS_VAPID_SUBJECT") or None,
-        # Local time of the morning suggestion, "HH:MM"; unset = no scheduler.
-        morning_at=env.get("IDRESS_MORNING_AT") or None,
-        # Language of server-side texts (the notification).
-        lang=env.get("IDRESS_LANG", "de"),
     )
