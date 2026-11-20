@@ -91,10 +91,11 @@ Goal: photos produce attributes good enough that the correction screen is a quic
 - HTTP 429/5xx → job retry with backoff; responses recorded as fixtures so the test suite never calls the API
 - **Done when:** uploading a sample with `IDRESS_EXTRACTOR=gemini` fills all fields; tests run against the recorded fixtures
 
-### 2.3 Evaluation script
+### 2.3 Evaluation script — done
 - `scripts/eval_extraction.py`: runs all samples through the extractor, compares with the expected file, writes a per-field score table to `docs/eval/extraction-<date>.md`
 - Iterate on the prompt until the scores stop improving
 - **Done when:** a report exists with category ≥ 90 %, main color ≥ 80 %, and warmth/formality within range ≥ 70 %. If lite misses that, run the same eval with a bigger model and decide with numbers
+- **Result (2026-11-20, `gemini-flash-lite-latest` = `gemini-3.5-flash-lite`):** category 100 %, main colour 90 %, pattern 98 %, warmth 98 %, formality 100 %, median 1.3 s per photo. The first prompt already meets every target, so no bigger model. The remaining colour misses are borderline cases of the hex→colour-key mapping (olive → yellow, dark oxblood → red), not wrong answers. Report: `docs/eval/`
 
 ### 2.4 Review queue
 - A screen that walks all unconfirmed items one by one: attributes as editable chips, one tap confirms and moves on, edits are saved with the confirmation
