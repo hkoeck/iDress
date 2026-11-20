@@ -325,32 +325,54 @@ def garment_photo(garment_id: int, size: str = Query("thumb", pattern="^(thumb|f
 
 # ---------------------------------------------------------------- day context
 
+WEATHER_MAX_AGE = "-1 hour"
+
+
+def _refresh_weather(conn, date: dt.date, row) -> None:
+    """Fetch weather when none is stored, or when it is stale and the day is not over.
+
+    Past days keep their snapshot. A failed fetch stores nothing.
+    """
+    if row["weather_json"] is not None:
+        if date < dt.date.today():
+            return
+        stale = conn.execute(
+            "SELECT weather_fetched_at IS NULL OR weather_fetched_at < datetime('now', ?)"
+            " FROM day_context WHERE date = ?",
+            (WEATHER_MAX_AGE, date.isoformat()),
+        ).fetchone()[0]
+        if not stale:
+            return
+    try:
+        weather = context.fetch_weather(date)
+    except Exception:  # noqa: BLE001 - offline: keep what is stored, if anything
+        return
+    conn.execute(
+        "UPDATE day_context SET weather_json = ?, weather_fetched_at = datetime('now')"
+        " WHERE date = ?",
+        (db.dumps(weather), date.isoformat()),
+    )
+
+
 def _load_context(date: dt.date) -> dict:
     events = context.MOCK_EVENTS if date.weekday() < 5 else []
     derived, reason_key, reason_args = context.derive_formality(date, events)
 
     with db.connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM day_context WHERE date = ?", (date.isoformat(),)
-        ).fetchone()
-
-        if row is None:
-            weather = context.fetch_weather(date)
-            conn.execute(
-                "INSERT INTO day_context (date, weather_json, derived_formality,"
-                " derived_reason, derived_reason_args, chosen_formality)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                (date.isoformat(), db.dumps(weather), derived, reason_key,
-                 db.dumps(reason_args), derived),
-            )
-            row = conn.execute(
-                "SELECT * FROM day_context WHERE date = ?", (date.isoformat(),)
-            ).fetchone()
+        conn.execute(
+            "INSERT OR IGNORE INTO day_context (date, derived_formality, derived_reason,"
+            " derived_reason_args, chosen_formality) VALUES (?, ?, ?, ?, ?)",
+            (date.isoformat(), derived, reason_key, db.dumps(reason_args), derived),
+        )
+        query = "SELECT * FROM day_context WHERE date = ?"
+        _refresh_weather(conn, date, conn.execute(query, (date.isoformat(),)).fetchone())
+        row = conn.execute(query, (date.isoformat(),)).fetchone()
 
     stored = db.row_to_dict(row)
-    stored["weather_json"]["icon"] = context.weather_icon(
-        stored["weather_json"]["weather_code"]
-    )
+    weather = stored["weather_json"] or dict(context.MOCK_WEATHER)
+    weather["icon"] = context.weather_icon(weather["weather_code"])
+    stored["weather_json"] = weather
+    stored.pop("weather_fetched_at", None)
     stored["season"] = context.season_for(date)
     stored["events"] = events
     stored["formality_levels"] = context.FORMALITY_LEVELS

@@ -2,13 +2,17 @@
    Photos and API responses bypass the cache on purpose: the wardrobe changes,
    and a stale suggestion is worse than none. */
 
-const SHELL = "idress-shell-v1";
+// Bump the version whenever the shell files change; old caches are dropped
+// on activation.
+const SHELL = "idress-shell-v2";
 const ASSETS = [
   "/",
   "/static/app.css",
   "/static/app.js",
+  "/static/i18n.js",
   "/static/manifest.webmanifest",
   "/static/icon-192.png",
+  "/static/icon-512.png",
 ];
 
 self.addEventListener("install", (event) => {

@@ -54,7 +54,16 @@ WEATHER_ICONS = {
 }
 
 
+# Shown when Open-Meteo is unreachable and nothing is stored yet. Never stored.
+MOCK_WEATHER = {
+    "temp_min": 8.0, "temp_max": 16.0, "precipitation": 1.2,
+    "precip_probability": 55, "wind_max": 18.0, "weather_code": 61,
+    "source": "mock",
+}
+
+
 def fetch_weather(date: dt.date) -> dict:
+    """Daily forecast from Open-Meteo. Raises httpx.HTTPError when unreachable."""
     params = {
         "latitude": get_settings().lat,
         "longitude": get_settings().lon,
@@ -64,27 +73,18 @@ def fetch_weather(date: dt.date) -> dict:
         "start_date": date.isoformat(),
         "end_date": date.isoformat(),
     }
-    try:
-        response = httpx.get(
-            "https://api.open-meteo.com/v1/forecast", params=params, timeout=10
-        )
-        response.raise_for_status()
-        daily = response.json()["daily"]
-        return {
-            "temp_min": daily["temperature_2m_min"][0],
-            "temp_max": daily["temperature_2m_max"][0],
-            "precipitation": daily["precipitation_sum"][0],
-            "precip_probability": daily["precipitation_probability_max"][0],
-            "wind_max": daily["wind_speed_10m_max"][0],
-            "weather_code": daily["weather_code"][0],
-            "source": "open-meteo",
-        }
-    except Exception as exc:  # noqa: BLE001 - must work offline
-        return {
-            "temp_min": 8.0, "temp_max": 16.0, "precipitation": 1.2,
-            "precip_probability": 55, "wind_max": 18.0, "weather_code": 61,
-            "source": f"mock ({type(exc).__name__})",
-        }
+    response = httpx.get("https://api.open-meteo.com/v1/forecast", params=params, timeout=10)
+    response.raise_for_status()
+    daily = response.json()["daily"]
+    return {
+        "temp_min": daily["temperature_2m_min"][0],
+        "temp_max": daily["temperature_2m_max"][0],
+        "precipitation": daily["precipitation_sum"][0],
+        "precip_probability": daily["precipitation_probability_max"][0],
+        "wind_max": daily["wind_speed_10m_max"][0],
+        "weather_code": daily["weather_code"][0],
+        "source": "open-meteo",
+    }
 
 
 def weather_icon(code: int) -> str:

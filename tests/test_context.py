@@ -1,7 +1,9 @@
 import datetime as dt
 
+import httpx
+
 from app import context
-from tests.conftest import MONDAY, seed_garment
+from tests.conftest import MONDAY, WEATHER, seed_garment
 
 
 def test_context_is_created_once_per_day(client, weather_calls):
@@ -86,3 +88,69 @@ def test_suggestions_compose_outfits_from_candidates(client):
     assert len(body["outfits"]) == 2
     roles = [item["role"] for item in body["outfits"][0]["items"]]
     assert roles == ["top", "bottom", "shoes"]
+
+
+def test_offline_first_call_does_not_store_mock_weather(client, monkeypatch):
+    from app import db
+
+    def offline(date):
+        raise httpx.ConnectError("no network")
+
+    monkeypatch.setattr(context, "fetch_weather", offline)
+    ctx = client.get(f"/api/context?date={MONDAY}").json()
+    assert ctx["weather_json"]["source"] == "mock"
+    with db.connect() as conn:
+        assert conn.execute("SELECT weather_json FROM day_context").fetchone()[0] is None
+
+    monkeypatch.setattr(context, "fetch_weather", lambda date: dict(WEATHER))
+    ctx = client.get(f"/api/context?date={MONDAY}").json()
+    assert ctx["weather_json"]["source"] == "test"
+    with db.connect() as conn:
+        assert conn.execute("SELECT weather_json FROM day_context").fetchone()[0] is not None
+
+
+def test_stale_weather_is_refreshed_for_upcoming_days(client, weather_calls):
+    from app import db
+
+    tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+    client.get(f"/api/context?date={tomorrow}")
+    client.get(f"/api/context?date={tomorrow}")
+    assert len(weather_calls) == 1
+
+    with db.connect() as conn:
+        conn.execute("UPDATE day_context SET weather_fetched_at = datetime('now', '-2 hours')")
+    client.get(f"/api/context?date={tomorrow}")
+    assert len(weather_calls) == 2
+
+
+def test_past_days_keep_their_weather_snapshot(client, weather_calls):
+    from app import db
+
+    client.get("/api/context?date=2026-01-05")
+    with db.connect() as conn:
+        conn.execute("UPDATE day_context SET weather_fetched_at = datetime('now', '-2 days')")
+    client.get("/api/context?date=2026-01-05")
+    assert len(weather_calls) == 1
+
+
+def test_stale_weather_survives_an_offline_refresh(client, monkeypatch):
+    from app import db
+
+    tomorrow = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+    client.get(f"/api/context?date={tomorrow}")
+    with db.connect() as conn:
+        conn.execute("UPDATE day_context SET weather_fetched_at = datetime('now', '-2 hours')")
+
+    def offline(date):
+        raise httpx.ConnectError("no network")
+
+    monkeypatch.setattr(context, "fetch_weather", offline)
+    assert client.get(f"/api/context?date={tomorrow}").json()["weather_json"]["source"] == "test"
+
+
+def test_service_worker_caches_every_shell_module():
+    from pathlib import Path
+
+    sw = Path("static/sw.js").read_text()
+    for name in ("app.js", "i18n.js", "app.css"):
+        assert f"/static/{name}" in sw

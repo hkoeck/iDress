@@ -69,7 +69,7 @@ Goal: the draft becomes a codebase we can change safely.
 - Retry limit: exactly 3 attempts (currently 4)
 - **Done when:** tests prove a fresh DB and an existing draft DB both end at the latest version, a `running` job is requeued on startup, and a failing job stops after 3 attempts
 
-### 1.6 Weather and offline fixes
+### 1.6 Weather and offline fixes — done
 - Mock weather is never stored in `day_context`; stored weather older than one hour is refreshed (Open-Meteo call behind a function the tests replace)
 - `sw.js` caches `i18n.js` and versions the shell cache
 - **Done when:** tests prove an offline first call does not persist mock weather and a later online call stores the real one; the app loads with the network disabled in the browser's dev tools
