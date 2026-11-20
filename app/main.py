@@ -13,18 +13,16 @@ from pathlib import Path
 from fastapi import Body, FastAPI, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
 from . import context, db
 from .config import get_settings
 from .extract import get_extractor
 from .images import process_upload
+from .models import ContextPatch, GarmentAttributes, GarmentPatch
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
-EDITABLE_FIELDS = {
-    "category", "subcategory", "pattern", "warmth", "formality",
-    "water_resistant", "layerable", "status", "user_notes",
-}
 JSON_FIELDS = {"colors", "materials", "season_tags"}
 
 app = FastAPI(title="iDress", docs_url="/api/docs")
@@ -44,6 +42,19 @@ def _run_extraction(job_id: int, garment_id: int, lang: str = "de") -> None:
     path = db.photo_dir() / row["photo_path"]
     result = extractor.extract(path, path.read_bytes(), lang)
 
+    try:
+        attrs = GarmentAttributes.model_validate(result).model_dump(mode="json")
+    except ValidationError as exc:
+        # Keep the raw output for debugging; the attributes stay untouched.
+        with db.connect() as conn:
+            conn.execute(
+                "UPDATE garment SET gemini_raw = ? WHERE id = ?", (db.dumps(result), garment_id)
+            )
+        problems = "; ".join(
+            f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in exc.errors()
+        )
+        raise ValueError(f"invalid extractor output: {problems}") from None
+
     with db.connect() as conn:
         conn.execute(
             """UPDATE garment SET
@@ -53,12 +64,10 @@ def _run_extraction(job_id: int, garment_id: int, lang: str = "de") -> None:
                  updated_at = datetime('now')
                WHERE id = ?""",
             (
-                result.get("category"), result.get("subcategory"),
-                db.dumps(result.get("colors")), result.get("pattern"),
-                db.dumps(result.get("materials")), result.get("warmth"),
-                result.get("formality"), int(bool(result.get("water_resistant"))),
-                int(bool(result.get("layerable"))), db.dumps(result.get("season_tags")),
-                db.dumps(result), garment_id,
+                attrs["category"], attrs["subcategory"], db.dumps(attrs["colors"]),
+                attrs["pattern"], db.dumps(attrs["materials"]), attrs["warmth"],
+                attrs["formality"], int(attrs["water_resistant"]), int(attrs["layerable"]),
+                db.dumps(attrs["season_tags"]), db.dumps(result), garment_id,
             ),
         )
         conn.execute(
@@ -229,17 +238,18 @@ def get_garment(garment_id: int) -> dict:
 
 
 @app.patch("/api/garments/{garment_id}")
-def update_garment(garment_id: int, patch: dict = Body(...)) -> dict:
+def update_garment(garment_id: int, patch: GarmentPatch) -> dict:
     assignments, params = [], []
-    for field, value in patch.items():
-        if field in EDITABLE_FIELDS:
-            assignments.append(f"{field} = ?")
-            params.append(int(value) if isinstance(value, bool) else value)
-        elif field in JSON_FIELDS:
-            assignments.append(f"{field} = ?")
+    for field, value in patch.model_dump(mode="json", exclude_unset=True).items():
+        if field == "confirm":
+            continue
+        assignments.append(f"{field} = ?")
+        if field in JSON_FIELDS:
             params.append(db.dumps(value))
+        else:
+            params.append(int(value) if isinstance(value, bool) else value)
 
-    if patch.get("confirm"):
+    if patch.confirm:
         assignments.append("confirmed_at = datetime('now')")
 
     if not assignments:
@@ -345,11 +355,9 @@ def get_context(date: str | None = None) -> dict:
 
 
 @app.patch("/api/context")
-def override_context(patch: dict = Body(...)) -> dict:
-    target = dt.date.fromisoformat(patch["date"]) if patch.get("date") else dt.date.today()
-    level = int(patch["chosen_formality"])
-    if level not in context.FORMALITY_LEVELS:
-        raise HTTPException(400, "chosen_formality must be between 1 and 5")
+def override_context(patch: ContextPatch) -> dict:
+    target = patch.date or dt.date.today()
+    level = patch.chosen_formality
 
     _load_context(target)  # makes sure the row exists
     with db.connect() as conn:

@@ -18,8 +18,9 @@ import httpx
 
 from .config import get_settings
 from .images import dominant_colors
+from .models import Category, GarmentAttributes, gemini_schema
 
-CATEGORIES = ["top", "bottom", "outer", "shoes", "accessory", "onepiece"]
+CATEGORIES = [category.value for category in Category]
 
 # Canonical keys, not display texts: the frontend translates them (i18n.js).
 # Gemini returns free text in the requested language instead; the display then
@@ -51,35 +52,6 @@ MATERIALS = [
 SEASON_SETS = [["spring", "autumn"], ["summer"], ["winter"], ["spring", "summer", "autumn"]]
 
 PATTERNS = ["solid", "solid", "solid", "striped", "checked", "printed"]
-
-# JSON schema for the Gemini call. Maintained twice (here and in SQLite) until
-# it is generated from a Pydantic model (roadmap step 1.4).
-RESPONSE_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "category": {"type": "string", "enum": CATEGORIES},
-        "subcategory": {"type": "string"},
-        "colors": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {"name": {"type": "string"}, "hex": {"type": "string"}},
-                "required": ["name", "hex"],
-            },
-        },
-        "pattern": {"type": "string", "enum": ["solid", "striped", "checked", "printed"]},
-        "materials": {"type": "array", "items": {"type": "string"}},
-        "warmth": {"type": "integer"},
-        "formality": {"type": "integer"},
-        "water_resistant": {"type": "boolean"},
-        "layerable": {"type": "boolean"},
-        "season_tags": {
-            "type": "array",
-            "items": {"type": "string", "enum": ["spring", "summer", "autumn", "winter"]},
-        },
-    },
-    "required": ["category", "subcategory", "colors", "pattern", "warmth", "formality"],
-}
 
 PROMPT = """You analyse a photo of a single garment for a wardrobe app.
 
@@ -161,7 +133,7 @@ class GeminiExtractor:
             ],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseSchema": RESPONSE_SCHEMA,
+                "responseSchema": gemini_schema(GarmentAttributes),
             },
         }
         response = httpx.post(

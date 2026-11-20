@@ -44,7 +44,13 @@ async function api(path, options = {}) {
   });
   if (!response.ok) {
     let detail = response.statusText;
-    try { detail = (await response.json()).detail || detail; } catch { /* keep statusText */ }
+    try {
+      const body = await response.json();
+      // FastAPI validation errors (422) carry a list of {loc, msg}.
+      detail = Array.isArray(body.detail)
+        ? body.detail.map((err) => `${err.loc.slice(1).join(".")}: ${err.msg}`).join("; ")
+        : body.detail || detail;
+    } catch { /* keep statusText */ }
     throw new Error(detail);
   }
   return response.status === 204 ? null : response.json();

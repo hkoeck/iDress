@@ -58,7 +58,7 @@ Goal: the draft becomes a codebase we can change safely.
 - Worker runs synchronously in tests (a `process_pending_jobs()` function the thread loop also uses)
 - **Done when:** the suite covers every endpoint and runs in under five seconds without network
 
-### 1.4 Pydantic models and validation
+### 1.4 Pydantic models and validation — done
 - `app/models.py`: `GarmentAttributes` (enums for `category`, `pattern`, season; `warmth`/`formality` 1..5; colors), `GarmentPatch`, `ContextPatch`
 - Gemini response schema generated from `GarmentAttributes`; extractor output validated before it is stored (invalid → job error with a readable message)
 - **Done when:** PATCH with `warmth: 7` or `category: "hat"` returns 422; an out-of-range extractor result marks the garment `error` instead of storing it

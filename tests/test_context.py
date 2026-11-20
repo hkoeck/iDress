@@ -44,8 +44,9 @@ def test_override_keeps_derived_level(client):
 
 
 def test_override_rejects_levels_outside_the_scale(client):
-    response = client.patch("/api/context", json={"date": MONDAY, "chosen_formality": 6})
-    assert response.status_code == 400
+    for level in (0, 6):
+        response = client.patch("/api/context", json={"date": MONDAY, "chosen_formality": level})
+        assert response.status_code == 422
 
 
 def test_derive_formality_keywords():
