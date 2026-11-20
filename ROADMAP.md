@@ -80,7 +80,7 @@ Goal: the draft becomes a codebase we can change safely.
 
 Goal: photos produce attributes good enough that the correction screen is a quick check, not a rewrite.
 
-### 2.1 Expected attributes for the sample set
+### 2.1 Expected attributes for the sample set — done, waiting for your review
 - `scripts/fetch_samples.py` (done) downloads 42 hand-picked Commons photos into `samples/`
 - `scripts/samples_expected.json`: per photo the expected `category`, main color, `pattern`, and acceptable ranges for `warmth` and `formality`
 - **Done when:** every sample has an entry and the file is reviewed once by you

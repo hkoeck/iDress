@@ -1,0 +1,875 @@
+{
+ "_doc": "Expected attributes per sample photo (scripts/fetch_samples.py). Lists hold every acceptable value; main_color uses the colour keys of app/images.py, matched against the extractor's first colour hex; warmth and formality are inclusive ranges.",
+ "beanie-knit": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "green",
+   "brown",
+   "yellow",
+   "multi"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   4,
+   5
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "beanie-striped": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "navy",
+   "black",
+   "blue"
+  ],
+  "pattern": [
+   "striped"
+  ],
+  "warmth": [
+   4,
+   5
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "belt-black": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "belt-brown": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "black",
+   "brown"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "blazer-navy": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "blue",
+   "navy"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "chelsea-boot-black": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "chelsea-boot-suede": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "brown",
+   "orange"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "chelsea-boots-pair": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "chino-shorts-green-tag": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "green",
+   "gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "chinos-beige": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "white",
+   "yellow",
+   "light_gray",
+   "brown",
+   "orange"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "chinos-red-tag": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "red",
+   "pink",
+   "orange"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "down-jacket-patterned": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "navy",
+   "blue",
+   "black",
+   "multi"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   4,
+   5
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "down-jacket-worn": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "black",
+   "navy"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   4,
+   5
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "down-vest-worn": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "black",
+   "navy"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "hoodie-black": {
+  "category": [
+   "top",
+   "outer"
+  ],
+  "main_color": [
+   "black",
+   "navy"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "jacket-dark-hanger": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "gray",
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "jeans-brown-vintage": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "brown",
+   "orange"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "jeans-inside-out": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "blue",
+   "light_gray",
+   "gray",
+   "teal"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "loafers-black": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "loafers-brown": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "brown",
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "loafers-pair": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "brown",
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "overcoat-grey": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "gray",
+   "light_gray",
+   "green"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   4,
+   5
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "overcoat-navy": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "navy",
+   "black",
+   "blue"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   4,
+   5
+  ],
+  "formality": [
+   4,
+   5
+  ]
+ },
+ "raincoat-red": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   1,
+   2
+  ],
+  "water_resistant": true
+ },
+ "scarf-checked": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "black",
+   "gray",
+   "white",
+   "red",
+   "multi",
+   "light_gray"
+  ],
+  "pattern": [
+   "checked"
+  ],
+  "warmth": [
+   3,
+   5
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "scarf-purple": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "violet",
+   "pink"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   4,
+   5
+  ],
+  "formality": [
+   1,
+   3
+  ]
+ },
+ "scarf-striped": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "brown",
+   "white",
+   "multi",
+   "orange"
+  ],
+  "pattern": [
+   "striped"
+  ],
+  "warmth": [
+   3,
+   5
+  ],
+  "formality": [
+   1,
+   3
+  ]
+ },
+ "shirt-green-packaged": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "green"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "shirt-navy-hanging": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "navy",
+   "blue"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "shirt-pink-folded": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "pink",
+   "white",
+   "red"
+  ],
+  "pattern": [
+   "striped"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "shirt-white": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "yellow",
+   "light_gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   4,
+   5
+  ]
+ },
+ "shorts-orange": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "orange",
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "sneakers-pink": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "white",
+   "light_gray",
+   "pink",
+   "gray"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "sneakers-two-pairs": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "black",
+   "white"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   1,
+   3
+  ]
+ },
+ "sneakers-white": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "white",
+   "light_gray"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "suit-plaid-skirt": {
+  "category": [
+   "onepiece",
+   "outer"
+  ],
+  "main_color": [
+   "gray",
+   "multi",
+   "blue",
+   "navy",
+   "light_gray"
+  ],
+  "pattern": [
+   "checked"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "sweater-cream": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "yellow",
+   "light_gray",
+   "brown"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   1,
+   3
+  ]
+ },
+ "sweater-white": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "light_gray",
+   "yellow"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "sweater-worn-model": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "light_gray",
+   "gray"
+  ],
+  "pattern": [
+   "striped",
+   "solid"
+  ],
+  "warmth": [
+   3,
+   5
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "sweater-worn-selfie": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "black",
+   "multi",
+   "green",
+   "gray"
+  ],
+  "pattern": [
+   "printed",
+   "striped"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "tshirt-green": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "green"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "tshirt-white": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ }
+}
