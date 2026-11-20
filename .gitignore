@@ -11,3 +11,4 @@ samples/
 
 # Local secrets (GEMINI_API_KEY etc.), loaded by run-dev.sh
 .env.local
+data-draft/
