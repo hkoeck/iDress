@@ -6,6 +6,7 @@ outfit suggestions. The calendar is mocked; outfit composition is heuristic.
 
 import datetime as dt
 import json
+import logging
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -24,8 +25,10 @@ from .config import get_settings
 from .extract import get_extractor
 from .images import process_upload
 from .models import ContextPatch, Feedback, GarmentAttributes, GarmentPatch
+from .notify import get_notifier, morning_notification
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+log = logging.getLogger(__name__)
 
 JSON_FIELDS = {"colors", "materials", "season_tags"}
 
@@ -169,12 +172,70 @@ def _worker_loop() -> None:
             time.sleep(2)
 
 
+# The morning notification is still sent this long after IDRESS_MORNING_AT,
+# e.g. when the app was down at that time; later it is skipped for the day.
+MORNING_GRACE = dt.timedelta(hours=3)
+MORNING_RETRY = dt.timedelta(minutes=5)
+_last_morning_failure: dt.datetime | None = None
+
+
+def morning_due(now: dt.datetime, morning_at: str) -> bool:
+    hour, minute = (int(part) for part in morning_at.split(":"))
+    start = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    return start <= now < start + MORNING_GRACE
+
+
+def morning_tick(now: dt.datetime | None = None) -> bool:
+    """Send today's morning suggestion if it is due and not sent yet."""
+    global _last_morning_failure
+    settings = get_settings()
+    now = now or dt.datetime.now()
+    if not settings.morning_at or not morning_due(now, settings.morning_at):
+        return False
+    if _last_morning_failure and now - _last_morning_failure < MORNING_RETRY:
+        return False
+
+    today = now.date()
+    _load_context(today)  # makes sure the row exists
+    with db.connect() as conn:
+        claimed = conn.execute(
+            "UPDATE day_context SET notified_at = datetime('now')"
+            " WHERE date = ? AND notified_at IS NULL", (today.isoformat(),),
+        ).rowcount
+    if not claimed:
+        return False
+    try:
+        result = build_suggestions(today, settings.lang)
+        get_notifier().send(morning_notification(
+            result, result["weather"], settings.lang, settings.public_url))
+    except Exception as exc:  # noqa: BLE001 - retry later instead of losing the day
+        _last_morning_failure = now
+        log.warning("morning notification failed, retrying later: %s", exc)
+        with db.connect() as conn:
+            conn.execute("UPDATE day_context SET notified_at = NULL WHERE date = ?",
+                         (today.isoformat(),))
+        return False
+    _last_morning_failure = None
+    return True
+
+
+def _morning_loop() -> None:
+    while True:
+        try:
+            morning_tick()
+        except Exception:  # noqa: BLE001 - the loop must never die
+            log.exception("morning loop")
+        time.sleep(30)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db.init()
     db.requeue_interrupted_jobs()
     if get_settings().run_worker:
         threading.Thread(target=_worker_loop, daemon=True, name="idress-worker").start()
+        if get_settings().morning_at:
+            threading.Thread(target=_morning_loop, daemon=True, name="idress-morning").start()
     yield
 
 
@@ -435,29 +496,40 @@ def override_context(patch: ContextPatch) -> dict:
 def suggest(payload: dict = Body(default={})) -> dict:
     target = dt.date.fromisoformat(payload["date"]) if payload.get("date") else dt.date.today()
     lang = payload.get("lang") if payload.get("lang") in ("de", "en") else "de"
-    ctx = _load_context(target)
-    # The UI sends the level it is saving right now, so the recompose does not
-    # have to wait for the context PATCH.
     level = payload.get("chosen_formality")
-    if isinstance(level, int) and 1 <= level <= 5:
+    return build_suggestions(
+        target, lang, level if isinstance(level, int) and 1 <= level <= 5 else None,
+        refresh=bool(payload.get("refresh")),
+    )
+
+
+def build_suggestions(target: dt.date, lang: str, level: int | None = None,
+                      refresh: bool = False) -> dict:
+    """The day's outfits as the API returns them; also used by the morning job.
+
+    `level` overrides the stored dress-code level: the UI sends the level it is
+    saving right now, so the recompose does not wait for the context PATCH.
+    """
+    ctx = _load_context(target)
+    if level is not None:
         ctx["chosen_formality"] = level
-    cond = suggestions.conditions(ctx, get_settings().temp_offset)
+    settings = get_settings()
+    cond = suggestions.conditions(ctx, settings.temp_offset)
 
     with db.connect() as conn:
         rows = conn.execute("SELECT * FROM garment").fetchall()
     garments = [db.row_to_dict(row) for row in rows]
 
-    settings = get_settings()
     candidates = suggestions.candidate_filter(
         garments, cond, target.isoformat(), settings.rest_days)
     outfits, source = _day_suggestions(
-        target.isoformat(), cond, ctx, lang, garments, candidates,
-        refresh=bool(payload.get("refresh")),
+        target.isoformat(), cond, ctx, lang, garments, candidates, refresh=refresh,
     )
     decisions = _decisions_for(target.isoformat())
     return {
         "date": target.isoformat(),
         "chosen_formality": ctx["chosen_formality"],
+        "weather": ctx["weather_json"],
         "wardrobe_size": len(garments),
         "candidate_count": len(candidates),
         "source": source,

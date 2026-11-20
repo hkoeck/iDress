@@ -145,7 +145,7 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 - Interface with `log` (default) and `ntfy` (URL, topic, publisher user and password from env; click action opens `#today`)
 - **Done when:** the `log` notifier is covered by tests, and one manual send to a test topic on the homeserver's ntfy arrives on the phone
 
-### 4.2 Scheduler
+### 4.2 Scheduler — done
 - In-process daily job at `IDRESS_MORNING_AT` (e.g. `06:45`): build the context, compose, store, notify
 - `notified_at` in `day_context` so a restart does not send twice
 - **Done when:** with the time set a minute ahead, exactly one notification is sent, also across a restart
