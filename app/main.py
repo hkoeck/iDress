@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import context, db
+from .config import get_settings
 from .extract import get_extractor
 from .images import process_upload
 
@@ -95,25 +96,36 @@ def _fail_job(job, exc: Exception, payload: dict) -> None:
             )
 
 
+def _run_job(job) -> None:
+    payload = json.loads(job["payload"] or "{}")
+    try:
+        if job["kind"] == "extract_attributes":
+            _run_extraction(job["id"], payload["garment_id"], payload.get("lang", "de"))
+        else:
+            raise RuntimeError(f"unknown job kind {job['kind']}")
+    except Exception as exc:  # noqa: BLE001
+        _fail_job(job, exc, payload)
+
+
+def process_pending_jobs() -> int:
+    """Run queued jobs until none are left; returns how many ran.
+
+    The worker thread uses this, and tests call it directly instead of
+    starting the thread.
+    """
+    count = 0
+    while (job := _claim_next_job()) is not None:
+        _run_job(job)
+        count += 1
+    return count
+
+
 def _worker_loop() -> None:
     """Poll the job table. One user, jobs of a few seconds: no Celery needed."""
     while True:
         try:
-            job = _claim_next_job()
-            if job is None:
+            if process_pending_jobs() == 0:
                 time.sleep(0.5)
-                continue
-
-            payload = json.loads(job["payload"] or "{}")
-            try:
-                if job["kind"] == "extract_attributes":
-                    _run_extraction(
-                        job["id"], payload["garment_id"], payload.get("lang", "de")
-                    )
-                else:
-                    raise RuntimeError(f"unknown job kind {job['kind']}")
-            except Exception as exc:  # noqa: BLE001
-                _fail_job(job, exc, payload)
         except Exception:  # noqa: BLE001 - the worker must never die
             time.sleep(2)
 
@@ -121,7 +133,8 @@ def _worker_loop() -> None:
 @app.on_event("startup")
 def _startup() -> None:
     db.init()
-    threading.Thread(target=_worker_loop, daemon=True, name="idress-worker").start()
+    if get_settings().run_worker:
+        threading.Thread(target=_worker_loop, daemon=True, name="idress-worker").start()
 
 
 def _enqueue_extraction(garment_id: int, lang: str = "de") -> None:

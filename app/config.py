@@ -20,6 +20,7 @@ class Settings:
     gemini_model: str
     lat: float
     lon: float
+    run_worker: bool
 
     @property
     def db_path(self) -> Path:
@@ -41,4 +42,6 @@ def get_settings() -> Settings:
         # Placeholder location (Vienna) until the real one is known.
         lat=float(env.get("IDRESS_LAT", "48.21")),
         lon=float(env.get("IDRESS_LON", "16.37")),
+        # Tests switch the background worker off and run jobs synchronously.
+        run_worker=env.get("IDRESS_WORKER", "1") != "0",
     )

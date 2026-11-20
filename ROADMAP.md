@@ -53,7 +53,7 @@ Goal: the draft becomes a codebase we can change safely.
 - Pure translation, no behaviour change
 - **Done when:** `grep -rniE '[äöüß]|\b(der|die|das|und|nicht)\b' app/ static/*.js static/*.html README.md IMPLEMENTATION_PLAN.md` finds nothing outside `i18n.js`'s German locale
 
-### 1.3 Safety-net tests for current behaviour
+### 1.3 Safety-net tests for current behaviour — done
 - Before refactoring: upload → job → `done` with the fake extractor; list filters; PATCH and confirm; delete removes both files; reprocess; context is created once per day; override keeps `derived_formality` and sets `overridden_at`; suggestions return outfits for a seeded wardrobe
 - Worker runs synchronously in tests (a `process_pending_jobs()` function the thread loop also uses)
 - **Done when:** the suite covers every endpoint and runs in under five seconds without network

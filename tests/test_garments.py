@@ -1,0 +1,153 @@
+from app import db
+from app.main import process_pending_jobs
+from tests.conftest import jpeg_bytes, seed_garment, upload
+
+
+def test_health(client):
+    body = client.get("/api/health").json()
+    assert body == {"status": "ok", "garments": 0, "extractor": "fake"}
+
+
+def test_upload_is_pending_until_the_job_runs(client):
+    garment_id = upload(client)
+
+    garment = client.get(f"/api/garments/{garment_id}").json()
+    assert garment["extract_state"] == "pending"
+    assert garment["category"] is None
+
+    assert process_pending_jobs() == 1
+
+    garment = client.get(f"/api/garments/{garment_id}").json()
+    assert garment["extract_state"] == "done"
+    assert garment["category"] in {"top", "bottom", "outer", "shoes", "accessory", "onepiece"}
+    assert 1 <= garment["warmth"] <= 5
+    assert garment["colors"][0]["name"] == "blue"
+    assert garment["gemini_raw"]["_provider"] == "fake"
+    assert garment["confirmed_at"] is None
+
+
+def test_upload_stores_full_image_and_thumbnail(client, isolated_settings):
+    garment_id = upload(client)
+    garment = client.get(f"/api/garments/{garment_id}").json()
+    assert (isolated_settings.photo_dir / garment["photo_path"]).is_file()
+    assert (isolated_settings.photo_dir / garment["thumb_path"]).is_file()
+
+    for size in ("thumb", "full"):
+        response = client.get(f"/api/garments/{garment_id}/photo?size={size}")
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/jpeg"
+
+
+def test_empty_upload_is_rejected(client):
+    response = client.post("/api/garments", files={"photo": ("a.jpg", b"", "image/jpeg")})
+    assert response.status_code == 400
+
+
+def test_non_image_upload_is_rejected(client):
+    response = client.post(
+        "/api/garments", files={"photo": ("a.jpg", b"not an image", "image/jpeg")}
+    )
+    assert response.status_code == 415
+
+
+def test_list_filters(client):
+    top = seed_garment(category="top", subcategory="oxford_shirt")
+    shoes = seed_garment(category="shoes", subcategory="loafers", confirmed_at="2026-11-01")
+    laundry = seed_garment(category="bottom", status="laundry", user_notes="favourite")
+
+    def ids(query=""):
+        return [item["id"] for item in client.get(f"/api/garments{query}").json()["items"]]
+
+    assert ids() == [laundry, shoes, top]
+    assert ids("?category=shoes") == [shoes]
+    assert ids("?status=laundry") == [laundry]
+    assert ids("?unconfirmed=true") == [laundry, top]
+    assert ids("?q=oxford") == [top]
+    assert ids("?q=favourite") == [laundry]
+
+    body = client.get("/api/garments").json()
+    assert body["unreviewed"] == 2
+    assert body["pending"] == 0
+
+
+def test_get_unknown_garment(client):
+    assert client.get("/api/garments/999").status_code == 404
+
+
+def test_patch_updates_fields_and_confirms(client):
+    garment_id = seed_garment()
+    response = client.patch(
+        f"/api/garments/{garment_id}",
+        json={"warmth": 5, "water_resistant": True, "colors": [{"name": "red", "hex": "#f00"}],
+              "confirm": True},
+    )
+    assert response.status_code == 200
+    garment = response.json()
+    assert garment["warmth"] == 5
+    assert garment["water_resistant"] is True
+    assert garment["colors"] == [{"name": "red", "hex": "#f00"}]
+    assert garment["confirmed_at"] is not None
+
+
+def test_patch_without_editable_fields(client):
+    garment_id = seed_garment()
+    assert client.patch(f"/api/garments/{garment_id}", json={"id": 7}).status_code == 400
+
+
+def test_patch_unknown_garment(client):
+    assert client.patch("/api/garments/999", json={"warmth": 2}).status_code == 404
+
+
+def test_delete_removes_row_and_files(client, isolated_settings):
+    garment_id = upload(client)
+    garment = client.get(f"/api/garments/{garment_id}").json()
+
+    assert client.delete(f"/api/garments/{garment_id}").status_code == 204
+    assert client.get(f"/api/garments/{garment_id}").status_code == 404
+    assert not (isolated_settings.photo_dir / garment["photo_path"]).exists()
+    assert not (isolated_settings.photo_dir / garment["thumb_path"]).exists()
+    assert client.delete(f"/api/garments/{garment_id}").status_code == 404
+
+
+def test_reprocess_queues_a_new_extraction(client):
+    garment_id = upload(client)
+    process_pending_jobs()
+
+    response = client.post(f"/api/garments/{garment_id}/reprocess?lang=en")
+    assert response.status_code == 202
+    assert client.get(f"/api/garments/{garment_id}").json()["extract_state"] == "pending"
+
+    assert process_pending_jobs() == 1
+    assert client.get(f"/api/garments/{garment_id}").json()["extract_state"] == "done"
+    assert client.post("/api/garments/999/reprocess").status_code == 404
+
+
+def test_failing_extraction_marks_the_garment_as_error(client, monkeypatch):
+    from app import main
+
+    class Broken:
+        name = "broken"
+
+        def extract(self, *args):
+            raise RuntimeError("model down")
+
+    monkeypatch.setattr(main, "get_extractor", lambda: Broken())
+    garment_id = upload(client)
+    process_pending_jobs()
+
+    assert client.get(f"/api/garments/{garment_id}").json()["extract_state"] == "error"
+    with db.connect() as conn:
+        job = conn.execute("SELECT * FROM job").fetchone()
+    assert job["status"] == "error"
+    assert "model down" in job["last_error"]
+
+
+def test_index_and_service_worker_are_served(client):
+    assert "iDress" in client.get("/").text
+    response = client.get("/sw.js")
+    assert response.status_code == 200
+    assert "javascript" in response.headers["content-type"]
+
+
+def test_jpeg_helper_produces_an_image():
+    assert jpeg_bytes().startswith(b"\xff\xd8")
