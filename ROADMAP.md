@@ -4,7 +4,7 @@ Working plan. `IMPLEMENTATION_PLAN.md` holds the design rationale; this file
 holds what gets done, in order. When a decision changes, edit it here instead
 of appending.
 
-**As of:** 2026-11-20
+**As of:** 2026-11-21
 
 ## How we work through it
 
@@ -158,7 +158,86 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 - `IDRESS_NOTIFIER=webpush` sends the morning suggestion this way
 - **Done when:** in Chrome on `localhost`, enabling creates a subscription and the test push is accepted by the push service (checked with headless Chrome against FCM). On the iPhone it waits for HTTPS (M5)
 
-## M5 — Homeserver (plan in detail once M1–M4 run locally)
+## M6 — Profiles: Herwig and Kerstin
+
+Goal: two people share one installation, each with their own wardrobe, dress
+code, suggestions and morning notification. No accounts and no permissions:
+whoever holds the phone picks the profile.
+
+### 6.1 Data model
+- Migration: `person` (id, name, colour, temperature offset, morning time, rest days, language, optional Authelia user name)
+- `garment.owner_id`; NULL means shared (umbrella, scarf, a belt both use). Existing garments go to the first profile
+- Per person: `day_context` (date, person) — Herwig's Monday is business, Kerstin's may be casual —, `suggestion`, `suggestion_set`, `push_subscription`
+- Settings that are personal today move from env into `person`: `IDRESS_TEMP_OFFSET`, `IDRESS_MORNING_AT`, `IDRESS_REST_DAYS`, `IDRESS_LANG`. Env stays for server things (keys, location, notifier)
+- **Done when:** the migration turns the current database into one profile without losing anything, and every query that reads garments, context, suggestions or subscriptions is scoped to a person (tests for both profiles side by side)
+
+### 6.2 API and profile switch
+- Every request carries the person (`X-Person` header, set by the UI); a missing or unknown person is a 400, not a silent default
+- `GET/POST/PATCH /api/persons` to list, add and edit profiles
+- On the homeserver, the Authelia `Remote-User` header pre-selects the matching profile; it stays switchable
+- UI: avatar chip in the top bar, switch in one tap, choice remembered per device; first start asks who you are
+- **Done when:** switching profile changes wardrobe, Today and settings without a reload, and two browsers with different profiles do not see each other's suggestions
+
+### 6.3 Morning notification per person
+- The scheduler loops over persons; each gets their outfit at their own time on their own subscribed devices
+- **Done when:** two profiles with different times each receive exactly one notification (test)
+
+### 6.4 Clothes beyond a men's wardrobe
+- Extraction prompt and anchors cover skirts, dresses, heels, ballet flats, blouses, tights, bags and jewellery
+- New category `legwear` (tights, leggings): warmth matters under skirts and dresses in winter; the composer may add it to a skirt or dress outfit
+- Composition shapes: top + bottom, dress (+ legwear), and optional outer layer; up to three accessories
+- Sample set gets women's garments; eval thresholds as in 2.3
+- **Done when:** the eval passes for the extended sample set and a dress outfit with tights is composed at 5 °C
+
+## M7 — Edit everything
+
+Goal: nothing Gemini decided is final, and no setting needs a server restart.
+
+- Garment sheet: colours (swatches with a colour picker and name), materials (chips with add/remove), seasons (four toggles), owner (Herwig / Kerstin / both), status including "retired" (out of suggestions, kept for history)
+- Photo: replace, rotate 90°, crop; re-runs the extraction on request
+- Add a garment by hand when there is no photo yet (placeholder image)
+- Outfit on Today: swap one piece ("another top"), remove an accessory, or add one from the candidates; the edited outfit is what "Wearing it" records
+- Profile settings in the UI: name, colour, temperature offset, morning time, rest days, language
+- Wear history per garment: list of days worn, with undo of a wrong "Wearing it"
+- **Done when:** every attribute shown in the sheet can be changed and is validated by the same Pydantic models, and swapping a piece is checked by the composition rules
+
+## M8 — Visual redesign
+
+Goal: from "iOS settings screen" to a calm, image-led wardrobe app.
+
+### Findings
+- **The photos carry the look, and ours are messy:** hangers, beds, shop shelves, people. wardrowbe shows every garment on the same light neutral background; Libre Closet removes the background and arranges cut-outs as a flat-lay. With mixed backgrounds no styling saves the grid
+- **Today has no hierarchy:** weather card, segmented control and five 60 px thumbnails per outfit carry the same weight; the rationale is small grey text. In wardrowbe the outfit is the hero: large item tiles, a headline ("Chic black ensemble for a rainy date"), two or three bullet points, and two clear actions
+- **No identity:** system font, system blue, grouped grey background — it is the look of the iOS Settings app, not of a wardrobe. Neither reference app is special here either (wardrowbe is plain shadcn, Libre Closet a dark admin theme); this is where iDress can be better than both
+- **Settings sit at the bottom of Today**, the dress-code reason is a sentence of grey text, and there is no personal greeting
+
+### 8.1 Background removal
+- Cut-outs as transparent WebP next to the original; the original stays for re-extraction
+- Candidates, measured on the sample set (quality of edges, hangers and hands removed, time per photo, image size): `rembg` with a small model (`u2netp` or `isnet`, CPU, adds onnxruntime), and a Gemini image model (`gemini-*-flash-image`, no new dependency, cost per photo; risk: generative edits change the garment)
+- **Done when:** a comparison sheet of both on all samples exists and the decision is written here
+
+### 8.2 Design direction
+- Two static mockups of Today and Wardrobe, rendered as screenshots for you to choose from:
+  - **A "Atelier":** warm off-white background, one deep accent colour, a serif display face for headings (self-hosted, no font CDN), cut-outs on soft tinted tiles
+  - **B "Studio":** cool neutral greys, near-black text and buttons, a geometric sans, high contrast, large imagery — closer to wardrowbe, more restrained
+- Both: light and dark, phone and desktop
+- **Done when:** you have picked one (or a mix)
+
+### 8.3 Implementation
+- Design tokens (colours, type scale, radii, spacing) in one place in `app.css`; fonts self-hosted
+- Today: greeting with name and weather in one line ("Good morning, Kerstin · 5–11° · rain"), dress code as compact pills with the reason on tap, outfits as a swipeable carousel of large flat-lay collages with a Gemini headline, bullets and the three actions
+- Wardrobe: cut-outs on uniform tiles, category tabs, colour filter, badges for "to review", "in the laundry", "never worn"
+- Settings move into a profile sheet behind the avatar
+- Empty states and loading skeletons in the new style; the detail sheet as a full page on desktop
+- **Done when:** screenshots of every screen in light and dark, phone and desktop, match the chosen mockup, and no screen still uses the old grouped-list look
+
+### 8.4 Ideas from the reference apps (after 8.3, pick what you want)
+- History calendar of worn outfits (Libre Closet, wardrowbe)
+- Statistics: most, least and never worn; colour distribution (wardrowbe)
+- Pairings: "what goes with this piece?" from the garment sheet (wardrowbe)
+- Plan an outfit for a later day, e.g. a trip (Libre Closet)
+
+## M5 — Homeserver (plan in detail once M1–M8 run locally)
 
 Starting point, not yet a plan:
 
