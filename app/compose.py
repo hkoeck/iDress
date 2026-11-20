@@ -175,7 +175,7 @@ class GeminiComposer:
             try:
                 items = validate_outfit(proposed.garment_ids, by_id, cond)
             except ValueError as exc:
-                log.info("dropped a proposed outfit: %s", exc)
+                log.warning("dropped a proposed outfit: %s", exc)
                 continue
             ids = frozenset(proposed.garment_ids)
             if ids not in seen:

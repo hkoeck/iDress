@@ -548,3 +548,8 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .outfit-foot .footnote { margin: 0; }
 .outfit-foot .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .outfit-item-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.outfit-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.outfit-actions .chip { padding: 5px 12px; font-size: 14px; }
+.decision-comment { flex: 1 1 100%; margin-top: 4px; padding: 8px 12px; border-radius: 10px;
+                    border: none; background: var(--fill); color: var(--label); font: inherit;
+                    font-size: 15px; }

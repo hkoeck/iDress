@@ -232,7 +232,7 @@ async function loadSuggestions({ refresh = false } = {}) {
     return;
   }
 
-  host.innerHTML = result.outfits.map((outfit) => `
+  host.innerHTML = result.outfits.map((outfit, index) => `
     <div class="outfit">
       <div class="outfit-items">
         ${outfit.items.map((item) => `
@@ -243,6 +243,7 @@ async function loadSuggestions({ refresh = false } = {}) {
           </button>`).join("")}
       </div>
       <div class="outfit-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</div>
+      <div class="outfit-actions" data-index="${index}">${renderDecision(outfit)}</div>
     </div>`).join("")
     + `<div class="outfit-foot">
         <p class="footnote">${escapeHtml(t("outfit.candidates", {
@@ -256,6 +257,58 @@ async function loadSuggestions({ refresh = false } = {}) {
     el.onclick = () => openSheet(Number(el.dataset.id));
   });
   $("#btn-refresh").onclick = () => loadSuggestions({ refresh: true });
+  host.querySelectorAll(".outfit-actions").forEach((el) => {
+    wireDecision(el, result.outfits[Number(el.dataset.index)], result);
+  });
+}
+
+const DECISIONS = ["worn", "accepted", "rejected"];
+
+function renderDecision(outfit) {
+  return DECISIONS.map((decision) => `
+    <button class="chip ${outfit.decision === decision ? "is-active" : ""}"
+            data-decision="${decision}">${t(`decision.${decision}`)}</button>`).join("")
+    + (outfit.decision === "rejected"
+      ? `<input class="decision-comment" placeholder="${t("decision.why")}"
+                value="${escapeHtml(outfit.comment || "")}">`
+      : "");
+}
+
+function wireDecision(el, outfit, result) {
+  const send = async (decision, comment) => {
+    await api("/api/suggestions/feedback", {
+      method: "POST",
+      body: JSON.stringify({
+        date: result.date,
+        garment_ids: outfit.items.map((item) => item.id),
+        decision,
+        comment: comment || null,
+        rationale: outfit.rationale || null,
+        source: result.source,
+      }),
+    });
+  };
+  el.querySelectorAll("[data-decision]").forEach((button) => {
+    button.onclick = async () => {
+      const decision = button.dataset.decision;
+      try {
+        await send(decision);
+      } catch (error) { toast(error.message); return; }
+      outfit.decision = decision;
+      el.innerHTML = renderDecision(outfit);
+      wireDecision(el, outfit, result);
+      if (decision === "worn") toast(t("toast.worn"));
+      if (decision === "rejected") el.querySelector(".decision-comment").focus();
+    };
+  });
+  const comment = el.querySelector(".decision-comment");
+  if (comment) {
+    comment.onchange = async () => {
+      outfit.comment = comment.value.trim();
+      try { await send("rejected", outfit.comment); toast(t("toast.noted")); }
+      catch (error) { toast(error.message); }
+    };
+  }
 }
 
 /* --------------------------------------------------------------- Wardrobe */

@@ -130,11 +130,12 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 - Changing the dress-code level recomposes without a page reload, with a loading state; the rationale is shown per outfit
 - **Done when:** tapping through all five levels in the browser gives different outfits each time
 
-### 3.4 Feedback and wear tracking
+### 3.4 Feedback and wear tracking — done
 - Migration: `suggestion` table (date, garment IDs, rationale, decision `accepted` / `rejected` / `worn`, comment)
 - Buttons on each outfit; "worn" updates `wear_count` and `last_worn_at`; items worn in the last N days (`IDRESS_REST_DAYS`) are excluded
 - The last decisions go into the composition prompt as few-shot examples
 - **Done when:** marking an outfit as worn removes its items from tomorrow's candidates, and the prompt sent to Gemini contains the recent decisions (checked in a test against the recorded request)
+- **Added on the way:** the day's suggestions are stored per level and language (migration 005) and shown again until "New" is tapped; otherwise every piece of feedback changed the input and reopening the app showed different outfits. Worn outfits stay pinned on top. Only tops, bottoms and one-pieces rest after being worn (`IDRESS_REST_DAYS`, default 2).
 
 ---
 

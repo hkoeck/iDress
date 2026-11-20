@@ -84,6 +84,15 @@ class GarmentPatch(BaseModel):
     confirm: bool = False
 
 
+class Feedback(BaseModel):
+    date: dt.date
+    garment_ids: list[int] = Field(min_length=1)
+    decision: Literal["accepted", "rejected", "worn"]
+    rationale: str | None = None
+    source: str | None = None
+    comment: str | None = None
+
+
 class ContextPatch(BaseModel):
     date: dt.date | None = None
     chosen_formality: Level

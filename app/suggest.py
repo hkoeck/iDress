@@ -5,6 +5,7 @@ dress-code level, status. Stage 2 composes outfits from the candidates; the
 heuristic here is the fallback for the Gemini composer.
 """
 
+import datetime as dt
 from dataclasses import dataclass
 
 # Warmth windows per role, by effective temperature (°C, lower bound of the
@@ -22,6 +23,10 @@ BANDS: list[tuple[float, dict[str, set[int]]]] = [
     (float("-inf"), {"top": {2, 3, 4, 5}, "bottom": {2, 3, 4, 5}, "onepiece": {2, 3, 4, 5},
                      "shoes": {3, 4, 5}, "outer": {4, 5}, "accessory": {1, 2, 3, 4, 5}}),
 ]
+
+# Worn items of these roles rest for a few days; coats, shoes and belts are
+# often worn several days in a row.
+RESTING_ROLES = {"top", "bottom", "onepiece"}
 
 # Below this an outer layer belongs to a complete outfit; in rain always.
 OUTER_BELOW = 17
@@ -63,12 +68,24 @@ def warmth_windows(temperature: float) -> dict[str, set[int]]:
     raise AssertionError("the last band has no lower bound")
 
 
-def candidate_filter(garments: list[dict], cond: Conditions) -> list[dict]:
-    """Stage 1: everything that may be worn today, with `_season_fit` set."""
+def resting(garment: dict, date: str | None, rest_days: int) -> bool:
+    """Worn within `rest_days` before `date` (ISO dates compare as strings)."""
+    worn = garment.get("last_worn_at")
+    if not date or not worn or rest_days <= 0 or garment["category"] not in RESTING_ROLES:
+        return False
+    earliest = (dt.date.fromisoformat(date) - dt.timedelta(days=rest_days)).isoformat()
+    return earliest <= worn < date
+
+
+def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = None,
+                     rest_days: int = 0) -> list[dict]:
+    """Stage 1: everything that may be worn on `date`, with `_season_fit` set."""
     windows = warmth_windows(cond.temperature)
     out = []
     for garment in garments:
         if garment["status"] != "active" or garment["extract_state"] != "done":
+            continue
+        if resting(garment, date, rest_days):
             continue
         category, warmth = garment["category"], garment["warmth"]
         if garment["formality"] is None or abs(garment["formality"] - cond.level) > 1:

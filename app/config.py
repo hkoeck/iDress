@@ -25,6 +25,7 @@ class Settings:
     run_worker: bool
     retry_base_s: float
     temp_offset: float
+    rest_days: int
 
     @property
     def db_path(self) -> Path:
@@ -55,4 +56,6 @@ def get_settings() -> Settings:
         retry_base_s=float(env.get("IDRESS_RETRY_BASE_S", "10")),
         # > 0: "I get cold easily"; the day is treated as that many degrees colder.
         temp_offset=float(env.get("IDRESS_TEMP_OFFSET", "0")),
+        # Tops, bottoms and one-pieces rest this many days after being worn.
+        rest_days=int(env.get("IDRESS_REST_DAYS", "2")),
     )

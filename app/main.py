@@ -23,7 +23,7 @@ from .compose import get_composer
 from .config import get_settings
 from .extract import get_extractor
 from .images import process_upload
-from .models import ContextPatch, GarmentAttributes, GarmentPatch
+from .models import ContextPatch, Feedback, GarmentAttributes, GarmentPatch
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -447,18 +447,175 @@ def suggest(payload: dict = Body(default={})) -> dict:
         rows = conn.execute("SELECT * FROM garment").fetchall()
     garments = [db.row_to_dict(row) for row in rows]
 
-    candidates = suggestions.candidate_filter(garments, cond)
-    outfits, source = get_composer().compose(
-        candidates, cond, ctx["weather_json"], lang, refresh=bool(payload.get("refresh")),
+    settings = get_settings()
+    candidates = suggestions.candidate_filter(
+        garments, cond, target.isoformat(), settings.rest_days)
+    outfits, source = _day_suggestions(
+        target.isoformat(), cond, ctx, lang, garments, candidates,
+        refresh=bool(payload.get("refresh")),
     )
+    decisions = _decisions_for(target.isoformat())
     return {
         "date": target.isoformat(),
         "chosen_formality": ctx["chosen_formality"],
         "wardrobe_size": len(garments),
         "candidate_count": len(candidates),
         "source": source,
-        "outfits": [_public_outfit(outfit) for outfit in outfits],
+        "outfits": [
+            {**_public_outfit(outfit),
+             **decisions.get(_outfit_key(i["id"] for i in outfit["items"]),
+                             {"decision": None, "comment": None})}
+            for outfit in outfits
+        ],
     }
+
+
+def _hydrate(stored: list[dict], by_id: dict[int, dict]) -> list[dict] | None:
+    """Stored outfits with their current garments, or None if one is gone."""
+    outfits = []
+    for entry in stored:
+        if not all(i in by_id for i in entry["garment_ids"]):
+            return None
+        items = [{"role": by_id[i]["category"], **by_id[i]} for i in entry["garment_ids"]]
+        outfits.append({**{k: v for k, v in entry.items() if k != "garment_ids"},
+                        "items": items})
+    return outfits
+
+
+def _dehydrate(outfits: list[dict]) -> list[dict]:
+    return [{**{k: v for k, v in o.items() if k != "items"},
+             "garment_ids": [item["id"] for item in o["items"]]} for o in outfits]
+
+
+def _day_suggestions(date: str, cond, ctx: dict, lang: str, garments: list[dict],
+                     candidates: list[dict], refresh: bool) -> tuple[list[dict], str]:
+    """The day's outfits: stored ones if still valid, otherwise freshly composed.
+
+    Outfits marked as worn that day always come first.
+    """
+    level = ctx["chosen_formality"]
+    candidate_ids = {g["id"]: g for g in candidates}
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT source, outfits FROM suggestion_set WHERE date = ? AND level = ?"
+            " AND lang = ?", (date, level, lang),
+        ).fetchone()
+        worn_rows = conn.execute(
+            "SELECT garment_ids, rationale FROM suggestion WHERE date = ? AND decision = 'worn'"
+            " ORDER BY created_at", (date,),
+        ).fetchall()
+
+    outfits = None
+    source = "heuristic"
+    if row is not None and not refresh:
+        outfits = _hydrate(json.loads(row["outfits"]), candidate_ids)
+        source = row["source"]
+    if outfits is None:
+        outfits, source = get_composer().compose(
+            candidates, cond, ctx["weather_json"], lang, history=_recent_decisions(),
+            refresh=refresh,
+        )
+        with db.connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO suggestion_set (date, level, lang, source, outfits)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (date, level, lang, source, db.dumps(_dehydrate(outfits))),
+            )
+
+    # Worn outfits stay visible, whatever the level or a refresh produced.
+    all_by_id = {g["id"]: g for g in garments}
+    pinned = []
+    for worn in worn_rows:
+        entry = {"garment_ids": json.loads(worn["garment_ids"])}
+        entry["rationale" if worn["rationale"] else "rationale_key"] = (
+            worn["rationale"] or "outfit.worn_rationale")
+        hydrated = _hydrate([entry], all_by_id)
+        if hydrated:
+            pinned.extend(hydrated)
+    pinned_keys = {_outfit_key(i["id"] for i in o["items"]) for o in pinned}
+    rest = [o for o in outfits if _outfit_key(i["id"] for i in o["items"]) not in pinned_keys]
+    return pinned + rest, source
+
+
+def _outfit_key(ids) -> str:
+    return ",".join(str(i) for i in sorted(ids))
+
+
+def _decisions_for(date: str) -> dict[str, dict]:
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT outfit_key, decision, comment FROM suggestion WHERE date = ?", (date,)
+        ).fetchall()
+    return {row["outfit_key"]: {"decision": row["decision"], "comment": row["comment"]}
+            for row in rows}
+
+
+HISTORY_SIZE = 8
+
+
+def _recent_decisions() -> list[dict]:
+    """The latest decisions as short summaries, for the composition prompt."""
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT garment_ids, decision, comment FROM suggestion"
+            " ORDER BY created_at DESC, id DESC LIMIT ?", (HISTORY_SIZE,)
+        ).fetchall()
+        history = []
+        for row in rows:
+            ids = json.loads(row["garment_ids"])
+            marks = ",".join("?" for _ in ids)
+            garments = {
+                g["id"]: g for g in conn.execute(
+                    f"SELECT id, subcategory, colors FROM garment WHERE id IN ({marks})", ids)
+            }
+            parts = []
+            for garment_id in ids:
+                garment = garments.get(garment_id)
+                if garment is None:
+                    continue
+                colors = [c["name"] for c in json.loads(garment["colors"] or "[]")]
+                parts.append(f"{garment['subcategory']} ({', '.join(colors)})")
+            summary = " + ".join(parts)
+            if row["comment"]:
+                summary += f' — "{row["comment"]}"'
+            if parts:
+                history.append({"decision": row["decision"], "summary": summary})
+    return history
+
+
+@app.post("/api/suggestions/feedback")
+def suggestion_feedback(feedback: Feedback) -> dict:
+    date = feedback.date.isoformat()
+    key = _outfit_key(feedback.garment_ids)
+    with db.connect() as conn:
+        unique_ids = sorted(set(feedback.garment_ids))
+        marks = ",".join("?" for _ in unique_ids)
+        known = conn.execute(
+            f"SELECT COUNT(*) FROM garment WHERE id IN ({marks})", unique_ids
+        ).fetchone()[0]
+        if known != len(unique_ids):
+            raise HTTPException(404, "unknown garment in outfit")
+        previous = conn.execute(
+            "SELECT decision FROM suggestion WHERE date = ? AND outfit_key = ?", (date, key)
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO suggestion (date, outfit_key, garment_ids, rationale, source,"
+            " decision, comment) VALUES (?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT (date, outfit_key) DO UPDATE SET decision = excluded.decision,"
+            " comment = excluded.comment, created_at = datetime('now')",
+            (date, key, db.dumps(feedback.garment_ids), feedback.rationale, feedback.source,
+             feedback.decision, feedback.comment),
+        )
+        was_worn = previous is not None and previous["decision"] == "worn"
+        if feedback.decision == "worn" and not was_worn:
+            # Count a garment once per day, even if two outfits with it are marked.
+            conn.executemany(
+                "UPDATE garment SET wear_count = wear_count + 1, last_worn_at = ?,"
+                " updated_at = datetime('now') WHERE id = ? AND"
+                " (last_worn_at IS NULL OR last_worn_at <> ?)",
+                [(date, garment_id, date) for garment_id in feedback.garment_ids],
+            )
+    return {"date": date, "outfit_key": key, "decision": feedback.decision}
 
 
 def _public_outfit(outfit: dict) -> dict:
