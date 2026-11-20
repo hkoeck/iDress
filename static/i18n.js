@@ -41,7 +41,7 @@ const STRINGS = {
     "reason.external": "Termin mit externen Teilnehmern um {time}",
     "reason.keyword": "Stichwort im Termin um {time}",
 
-    "outfit.draft_rationale": "Heuristischer Draft-Vorschlag — im Plan komponiert hier Gemini aus derselben Kandidatenmenge.",
+    "outfit.heuristic_rationale": "Automatisch nach Wetter und Dresscode zusammengestellt.",
     "outfit.empty_wardrobe": "Noch keine Kleidung erfasst — scanne zuerst ein paar Teile.",
     "outfit.no_match": "Keine passende Kombination aus {count} Kandidaten. Für diese Stufe fehlen Teile.",
     "outfit.candidates": "{count} von {total} Teilen passen zu Wetter und Stufe.",
@@ -211,7 +211,7 @@ const STRINGS = {
     "reason.external": "event with external attendees at {time}",
     "reason.keyword": "keyword in the event at {time}",
 
-    "outfit.draft_rationale": "Heuristic draft suggestion — in the plan Gemini composes this from the same candidate set.",
+    "outfit.heuristic_rationale": "Put together automatically from weather and dress code.",
     "outfit.empty_wardrobe": "No clothes yet — scan a few items first.",
     "outfit.no_match": "No workable combination among {count} candidates. Items are missing for this level.",
     "outfit.candidates": "{count} of {total} items match the weather and level.",

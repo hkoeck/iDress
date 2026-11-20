@@ -113,11 +113,12 @@ Goal: photos produce attributes good enough that the correction screen is a quic
 
 Goal: three sensible outfits per day, recomposed within seconds when the dress code changes.
 
-### 3.1 Candidate filter rules
+### 3.1 Candidate filter rules — done
 - Formality window: at most one level below and one above the chosen level (currently any level above passes)
 - Rain forces a water-resistant outer layer when one exists (currently only shoes are filtered)
 - Temperature sensitivity (`IDRESS_TEMP_OFFSET`) shifts the warmth window; real location in `IDRESS_LAT`/`IDRESS_LON`
 - **Done when:** a table-driven test covers temperature bands, rain, formality edges, and the offset
+- **Changed on the way:** warmth windows are per role (top, bottom, shoes, outer, accessory) instead of one window for everything; a light shirt under a coat at 5 °C used to be filtered out. Below 17 °C or in rain an outer layer is part of a complete outfit.
 
 ### 3.2 Gemini composition
 - Composer behind the same provider pattern as the extractor: `heuristic` (today's code) and `gemini`

@@ -18,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from . import context, db
+from . import suggest as suggestions
 from .config import get_settings
 from .extract import get_extractor
 from .images import process_upload
@@ -429,93 +430,23 @@ def override_context(patch: ContextPatch) -> dict:
 
 # ---------------------------------------------------------------- suggestions
 
-def _candidate_filter(garments: list[dict], ctx: dict) -> list[dict]:
-    """Stage 1 from plan §7: hard rules in Python, not in the model."""
-    weather = ctx["weather_json"]
-    level = ctx["chosen_formality"]
-    temp = (weather["temp_min"] + weather["temp_max"]) / 2
-    wet = weather["precip_probability"] >= 40 or weather["precipitation"] >= 1.0
-
-    # Target temperature -> warmth window. Coarse but deterministic.
-    if temp >= 24:
-        window = {1, 2}
-    elif temp >= 17:
-        window = {1, 2, 3}
-    elif temp >= 10:
-        window = {2, 3, 4}
-    elif temp >= 3:
-        window = {3, 4, 5}
-    else:
-        window = {4, 5}
-
-    season = ctx["season"]
-    out = []
-    for garment in garments:
-        if garment["status"] != "active" or garment["extract_state"] != "done":
-            continue
-        if garment["warmth"] not in window:
-            continue
-        # Formality: allows one level below and any level above (see roadmap 3.1).
-        if garment["formality"] is None or garment["formality"] < level - 1:
-            continue
-        if wet and garment["category"] == "shoes" and not garment["water_resistant"]:
-            continue
-        # Season is a soft hint, not an exclusion (plan §7): it only lowers the
-        # ranking of items tagged for other seasons.
-        tags = garment["season_tags"] or []
-        garment["_season_fit"] = (not tags) or (season in tags)
-        out.append(garment)
-    return out
-
-
-def _compose(candidates: list[dict], level: int) -> list[dict]:
-    """Heuristic composition. Gemini takes this over in roadmap step 3.2."""
-    by_category: dict[str, list[dict]] = {}
-    for garment in candidates:
-        by_category.setdefault(garment["category"], []).append(garment)
-
-    for items in by_category.values():
-        items.sort(
-            key=lambda g: (
-                not g["_season_fit"],
-                abs((g["formality"] or 3) - level),
-                g["wear_count"],
-            )
-        )
-
-    outfits = []
-    for index in range(min(3, max((len(v) for v in by_category.values()), default=0))):
-        picked = []
-        for role in ("top", "bottom", "outer", "shoes"):
-            options = by_category.get(role, [])
-            if options:
-                picked.append({"role": role, **options[index % len(options)]})
-        if len(picked) >= 2:
-            outfits.append(
-                {
-                    "items": picked,
-                    "rationale_key": "outfit.draft_rationale",
-                }
-            )
-    return outfits
-
-
 @app.post("/api/suggestions")
 def suggest(payload: dict = Body(default={})) -> dict:
     target = dt.date.fromisoformat(payload["date"]) if payload.get("date") else dt.date.today()
     ctx = _load_context(target)
+    cond = suggestions.conditions(ctx, get_settings().temp_offset)
 
     with db.connect() as conn:
         rows = conn.execute("SELECT * FROM garment").fetchall()
     garments = [db.row_to_dict(row) for row in rows]
 
-    candidates = _candidate_filter(garments, ctx)
+    candidates = suggestions.candidate_filter(garments, cond)
     return {
         "date": target.isoformat(),
         "chosen_formality": ctx["chosen_formality"],
         "wardrobe_size": len(garments),
         "candidate_count": len(candidates),
-        "outfits": _compose(candidates, ctx["chosen_formality"]),
+        "outfits": suggestions.compose_heuristic(candidates, cond),
     }
 
 

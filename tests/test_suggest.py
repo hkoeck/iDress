@@ -1,0 +1,131 @@
+import pytest
+
+from app.suggest import Conditions, candidate_filter, compose_heuristic, conditions
+
+_next_id = iter(range(1, 10_000))
+
+
+def garment(category, warmth=3, formality=3, **extra):
+    return {
+        "id": next(_next_id), "category": category, "warmth": warmth, "formality": formality,
+        "status": "active", "extract_state": "done", "water_resistant": False,
+        "season_tags": [], "wear_count": 0, **extra,
+    }
+
+
+def cond(temperature=12.0, wet=False, level=3, season="autumn"):
+    return Conditions(temperature=temperature, wet=wet, level=level, season=season)
+
+
+def passes(item, **kwargs) -> bool:
+    return bool(candidate_filter([item], cond(**kwargs)))
+
+
+@pytest.mark.parametrize(("category", "warmth", "temperature", "expected"), [
+    # A light shirt works under a coat in the cold, a t-shirt alone in heat.
+    ("top", 2, 5, True),
+    ("top", 2, 28, True),
+    ("top", 4, 28, False),
+    ("top", 1, 12, False),
+    # Shorts only when warm.
+    ("bottom", 1, 26, True),
+    ("bottom", 1, 12, False),
+    # Outer layers follow the temperature closely.
+    ("outer", 5, 0, True),
+    ("outer", 5, 12, False),
+    ("outer", 2, 12, True),
+    ("outer", 4, 5, True),
+    ("outer", 2, 5, False),
+    ("outer", 2, 26, False),
+    # Shoes: boots in the cold, sandals in the heat.
+    ("shoes", 4, 0, True),
+    ("shoes", 2, 0, False),
+    ("shoes", 1, 26, True),
+    ("shoes", 1, 12, False),
+    # Accessories: belts always, beanies only in the cold.
+    ("accessory", 2, 26, True),
+    ("accessory", 5, 1, True),
+    ("accessory", 5, 12, False),
+])
+def test_warmth_windows(category, warmth, temperature, expected):
+    assert passes(garment(category, warmth=warmth), temperature=temperature) is expected
+
+
+@pytest.mark.parametrize(("formality", "level", "expected"), [
+    (3, 3, True), (2, 3, True), (4, 3, True), (1, 3, False), (5, 3, False),
+    (5, 4, True), (2, 4, False),
+])
+def test_formality_window(formality, level, expected):
+    assert passes(garment("top", formality=formality), level=level) is expected
+
+
+def test_inactive_and_unanalysed_items_are_skipped():
+    assert not passes(garment("top", status="laundry"))
+    assert not passes(garment("top", extract_state="pending"))
+
+
+def test_rain_prefers_water_resistant_outer_and_shoes():
+    items = [
+        garment("outer", warmth=3), garment("outer", warmth=3, water_resistant=True),
+        garment("shoes", warmth=3), garment("shoes", warmth=3, water_resistant=True),
+        garment("shoes", warmth=1, water_resistant=True),
+    ]
+    result = candidate_filter(items, cond(temperature=12, wet=True))
+    assert [(g["category"], g["water_resistant"], g["warmth"]) for g in result] == [
+        ("outer", True, 3), ("shoes", True, 3),
+    ]
+
+
+def test_rain_keeps_ordinary_items_when_nothing_is_water_resistant():
+    items = [garment("outer", warmth=3), garment("shoes", warmth=3)]
+    assert len(candidate_filter(items, cond(temperature=12, wet=True))) == 2
+
+
+def test_rain_jacket_is_allowed_in_warm_rain():
+    jacket = garment("outer", warmth=2, water_resistant=True)
+    assert passes(jacket, temperature=26, wet=True)
+    assert not passes(jacket, temperature=26, wet=False)
+
+
+def test_season_is_only_a_hint():
+    [item] = candidate_filter([garment("top", season_tags=["summer"])], cond(season="winter"))
+    assert item["_season_fit"] is False
+
+
+def test_temperature_offset_makes_the_day_colder():
+    ctx = {"weather_json": {"temp_min": 10, "temp_max": 16, "precipitation": 0,
+                            "precip_probability": 0},
+           "chosen_formality": 3, "season": "autumn"}
+    assert conditions(ctx).temperature == 13
+    assert conditions(ctx, temp_offset=3).temperature == 10
+    assert not conditions(ctx).wet
+    wet_ctx = {**ctx, "weather_json": {**ctx["weather_json"], "precip_probability": 60}}
+    assert conditions(wet_ctx).wet
+
+
+def test_heuristic_builds_complete_distinct_outfits():
+    items = [garment("top"), garment("top"), garment("bottom"), garment("shoes"),
+             garment("outer"), garment("outer")]
+    candidates = candidate_filter(items, cond(temperature=12))
+    outfits = compose_heuristic(candidates, cond(temperature=12))
+    assert len(outfits) == 2
+    for outfit in outfits:
+        assert [item["role"] for item in outfit["items"]] == ["top", "bottom", "shoes", "outer"]
+    assert len({tuple(i["id"] for i in o["items"]) for o in outfits}) == 2
+
+
+def test_heuristic_needs_shoes_and_an_outer_layer_when_cold():
+    no_shoes = [garment("top"), garment("bottom"), garment("outer")]
+    assert compose_heuristic(candidate_filter(no_shoes, cond()), cond()) == []
+    no_outer = [garment("top"), garment("bottom"), garment("shoes")]
+    assert compose_heuristic(candidate_filter(no_outer, cond()), cond()) == []
+    warm = [garment("top", warmth=2), garment("bottom", warmth=2), garment("shoes", warmth=2)]
+    assert len(compose_heuristic(candidate_filter(warm, cond(temperature=20)),
+                                 cond(temperature=20))) == 1
+
+
+def test_heuristic_uses_one_pieces():
+    items = [garment("onepiece", formality=4), garment("shoes", formality=4)]
+    outfits = compose_heuristic(candidate_filter(items, cond(temperature=20, level=4)),
+                                cond(temperature=20, level=4))
+    assert [item["role"] for item in outfits[0]["items"]] == ["onepiece", "shoes"]

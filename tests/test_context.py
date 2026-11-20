@@ -72,23 +72,23 @@ def test_suggestions_with_an_empty_wardrobe(client):
 
 
 def test_suggestions_compose_outfits_from_candidates(client):
-    # Weather: 8–14 °C (average 11) -> warmth window {2, 3, 4}; level 4 on Monday.
-    seed_garment(category="top", warmth=3, formality=4)
-    seed_garment(category="top", warmth=2, formality=5)
+    # Weather: 8–14 °C (11 effective), dry; level 4 on Monday.
+    seed_garment(category="top", warmth=2, formality=4)
+    seed_garment(category="top", warmth=3, formality=5)
     seed_garment(category="bottom", warmth=3, formality=4)
     seed_garment(category="shoes", warmth=3, formality=4)
-    seed_garment(category="top", warmth=5, formality=4)  # too warm
-    seed_garment(category="bottom", warmth=3, formality=2)  # too casual
+    seed_garment(category="outer", warmth=3, formality=4)
+    seed_garment(category="outer", warmth=5, formality=4)  # too warm for 11 °C
+    seed_garment(category="bottom", warmth=3, formality=2)  # too casual for level 4
     seed_garment(category="bottom", warmth=3, formality=4, status="laundry")
 
     body = client.post("/api/suggestions", json={"date": MONDAY}).json()
     assert body["chosen_formality"] == 4
-    assert body["wardrobe_size"] == 7
-    assert body["candidate_count"] == 4
+    assert body["wardrobe_size"] == 8
+    assert body["candidate_count"] == 5
     assert len(body["outfits"]) == 2
     roles = [item["role"] for item in body["outfits"][0]["items"]]
-    assert roles == ["top", "bottom", "shoes"]
-
+    assert roles == ["top", "bottom", "shoes", "outer"]
 
 def test_offline_first_call_does_not_store_mock_weather(client, monkeypatch):
     from app import db

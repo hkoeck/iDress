@@ -35,6 +35,7 @@ IDRESS_EXTRACTOR=gemini
 | `GEMINI_API_KEY` | – | AI Studio key |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | model for extraction |
 | `IDRESS_LAT` / `IDRESS_LON` | Vienna | weather location |
+| `IDRESS_TEMP_OFFSET` | `0` | > 0 if you get cold easily: the day counts as that many °C colder |
 
 ## Test
 

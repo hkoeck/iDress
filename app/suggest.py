@@ -1,0 +1,137 @@
+"""Outfit suggestions, stage 1 and the heuristic composer.
+
+Stage 1 (plan §7) filters the wardrobe with hard rules in Python: weather,
+dress-code level, status. Stage 2 composes outfits from the candidates; the
+heuristic here is the fallback for the Gemini composer.
+"""
+
+from dataclasses import dataclass
+
+# Warmth windows per role, by effective temperature (°C, lower bound of the
+# band). A shirt under a coat is fine at 5 °C, so each role has its own window
+# instead of one window for everything.
+BANDS: list[tuple[float, dict[str, set[int]]]] = [
+    (24, {"top": {1, 2}, "bottom": {1, 2}, "onepiece": {1, 2}, "shoes": {1, 2, 3},
+          "outer": set(), "accessory": {1, 2}}),
+    (17, {"top": {1, 2, 3}, "bottom": {1, 2, 3}, "onepiece": {1, 2, 3}, "shoes": {1, 2, 3},
+          "outer": {1, 2}, "accessory": {1, 2}}),
+    (10, {"top": {2, 3, 4}, "bottom": {2, 3}, "onepiece": {2, 3, 4}, "shoes": {2, 3, 4},
+          "outer": {2, 3}, "accessory": {1, 2, 3}}),
+    (3, {"top": {2, 3, 4}, "bottom": {2, 3, 4}, "onepiece": {2, 3, 4}, "shoes": {2, 3, 4},
+         "outer": {3, 4}, "accessory": {1, 2, 3, 4}}),
+    (float("-inf"), {"top": {2, 3, 4, 5}, "bottom": {2, 3, 4, 5}, "onepiece": {2, 3, 4, 5},
+                     "shoes": {3, 4, 5}, "outer": {4, 5}, "accessory": {1, 2, 3, 4, 5}}),
+]
+
+# Below this an outer layer belongs to a complete outfit; in rain always.
+OUTER_BELOW = 17
+# Rain jackets are worn in warm rain too, as long as they are not warm themselves.
+RAIN_OUTER_MAX_WARMTH = 3
+
+
+@dataclass(frozen=True)
+class Conditions:
+    temperature: float  # effective, after the personal offset
+    wet: bool
+    level: int  # chosen dress-code level
+    season: str
+
+    @property
+    def needs_outer(self) -> bool:
+        return self.temperature < OUTER_BELOW or self.wet
+
+
+def conditions(ctx: dict, temp_offset: float = 0.0) -> Conditions:
+    """Weather and dress code of a day context.
+
+    `temp_offset` > 0 means "I get cold easily": the day is treated as that
+    many degrees colder.
+    """
+    weather = ctx["weather_json"]
+    return Conditions(
+        temperature=(weather["temp_min"] + weather["temp_max"]) / 2 - temp_offset,
+        wet=weather["precip_probability"] >= 40 or weather["precipitation"] >= 1.0,
+        level=ctx["chosen_formality"],
+        season=ctx["season"],
+    )
+
+
+def warmth_windows(temperature: float) -> dict[str, set[int]]:
+    for lower, windows in BANDS:
+        if temperature >= lower:
+            return windows
+    raise AssertionError("the last band has no lower bound")
+
+
+def candidate_filter(garments: list[dict], cond: Conditions) -> list[dict]:
+    """Stage 1: everything that may be worn today, with `_season_fit` set."""
+    windows = warmth_windows(cond.temperature)
+    out = []
+    for garment in garments:
+        if garment["status"] != "active" or garment["extract_state"] != "done":
+            continue
+        category, warmth = garment["category"], garment["warmth"]
+        if garment["formality"] is None or abs(garment["formality"] - cond.level) > 1:
+            continue
+        rain_jacket = (cond.wet and category == "outer" and garment["water_resistant"]
+                       and warmth <= RAIN_OUTER_MAX_WARMTH)
+        if warmth not in windows.get(category, set()) and not rain_jacket:
+            continue
+        if cond.wet and category == "shoes" and warmth == 1:
+            continue  # sandals and the like
+        # Season is a soft hint (plan §7): it only lowers the ranking.
+        tags = garment["season_tags"] or []
+        out.append({**garment, "_season_fit": (not tags) or (cond.season in tags)})
+
+    if cond.wet:
+        out = _prefer_water_resistant(out, "outer")
+        out = _prefer_water_resistant(out, "shoes")
+    return out
+
+
+def _prefer_water_resistant(garments: list[dict], category: str) -> list[dict]:
+    """In rain, drop the non-water-resistant items of a category if any are left."""
+    if not any(g["category"] == category and g["water_resistant"] for g in garments):
+        return garments
+    return [g for g in garments if g["category"] != category or g["water_resistant"]]
+
+
+def outfit_roles(cond: Conditions, onepiece: bool) -> list[str]:
+    roles = ["onepiece"] if onepiece else ["top", "bottom"]
+    roles.append("shoes")
+    if cond.needs_outer:
+        roles.append("outer")
+    return roles
+
+
+def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3) -> list[dict]:
+    """Up to `count` complete outfits, rotating through the best-ranked items."""
+    by_role: dict[str, list[dict]] = {}
+    for garment in candidates:
+        by_role.setdefault(garment["category"], []).append(garment)
+    for items in by_role.values():
+        items.sort(key=lambda g: (
+            not g["_season_fit"], abs(g["formality"] - cond.level), g["wear_count"], g["id"],
+        ))
+
+    shapes = []
+    if by_role.get("top") and by_role.get("bottom"):
+        shapes.append(outfit_roles(cond, onepiece=False))
+    if by_role.get("onepiece"):
+        shapes.append(outfit_roles(cond, onepiece=True))
+
+    outfits, seen = [], set()
+    for index in range(count * 2):
+        if len(outfits) == count or not shapes:
+            break
+        roles = shapes[index % len(shapes)]
+        if not all(by_role.get(role) for role in roles):
+            continue
+        rank = index // len(shapes)
+        items = [{"role": role, **by_role[role][rank % len(by_role[role])]} for role in roles]
+        key = tuple(sorted(item["id"] for item in items))
+        if key in seen:
+            continue
+        seen.add(key)
+        outfits.append({"items": items, "rationale_key": "outfit.heuristic_rationale"})
+    return outfits
