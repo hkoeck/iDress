@@ -105,15 +105,25 @@ def _retryable(exc: Exception) -> bool:
     return True
 
 
+def _rate_limited(exc: Exception) -> bool:
+    return isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 429
+
+
 def _fail_job(job, exc: Exception, payload: dict) -> None:
-    exhausted = job["attempts"] >= MAX_ATTEMPTS or not _retryable(exc)
-    # Back off 1x, 4x, 16x the base delay (10 s by default).
-    delay = get_settings().retry_base_s * 4 ** (job["attempts"] - 1)
+    base = get_settings().retry_base_s
+    if _rate_limited(exc):
+        # The per-minute quota is full; not the job's fault, so this run does
+        # not count as an attempt. A whole scan session can hit this.
+        exhausted, attempts, delay = False, job["attempts"] - 1, base * 3
+    else:
+        exhausted = job["attempts"] >= MAX_ATTEMPTS or not _retryable(exc)
+        # Back off 1x, 4x, 16x the base delay (10 s by default).
+        attempts, delay = job["attempts"], base * 4 ** (job["attempts"] - 1)
     with db.connect() as conn:
         conn.execute(
-            "UPDATE job SET status = ?, last_error = ?, updated_at = datetime('now'),"
-            " run_after = datetime('now', ?) WHERE id = ?",
-            ("error" if exhausted else "queued", f"{type(exc).__name__}: {exc}",
+            "UPDATE job SET status = ?, attempts = ?, last_error = ?,"
+            " updated_at = datetime('now'), run_after = datetime('now', ?) WHERE id = ?",
+            ("error" if exhausted else "queued", attempts, f"{type(exc).__name__}: {exc}",
              f"+{delay} seconds", job["id"]),
         )
         if exhausted and job["kind"] == "extract_attributes":

@@ -109,6 +109,12 @@ const STRINGS = {
     "sheet.done": "Fertig",
     "sheet.details": "Details",
 
+    "review.banner": "{count} Teile zu prüfen",
+    "review.start": "Prüfen",
+    "review.confirm_next": "Passt, weiter",
+    "review.skip": "Überspringen",
+    "review.done": "Alles geprüft",
+
     "settings.title": "Einstellungen",
     "settings.language": "Sprache",
 
@@ -272,6 +278,12 @@ const STRINGS = {
 
     "sheet.done": "Done",
     "sheet.details": "Details",
+
+    "review.banner": "{count} items to review",
+    "review.start": "Review",
+    "review.confirm_next": "Looks right",
+    "review.skip": "Skip",
+    "review.done": "All reviewed",
 
     "settings.title": "Settings",
     "settings.language": "Language",

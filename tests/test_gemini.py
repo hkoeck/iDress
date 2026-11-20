@@ -83,7 +83,8 @@ def test_rate_limit_is_retried_later(client, monkeypatch):
         job = conn.execute(
             "SELECT status, attempts, run_after > datetime('now') AS later FROM job"
         ).fetchone()
-    assert (job["status"], job["attempts"], job["later"]) == ("queued", 1, 1)
+    # Rate limiting does not use up an attempt.
+    assert (job["status"], job["attempts"], job["later"]) == ("queued", 0, 1)
     assert client.get(f"/api/garments/{garment_id}").json()["extract_state"] == "pending"
 
 
@@ -105,3 +106,19 @@ def test_recorded_answer_end_to_end(client, monkeypatch):
     assert garment["extract_state"] == "done"
     assert (garment["category"], garment["subcategory"]) == ("outer", "blazer")
     assert garment["gemini_raw"]["_provider"] == "gemini:test-model"
+
+
+def test_rate_limit_never_exhausts_the_attempts(client, monkeypatch):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        if len(calls) <= 5:
+            return httpx.Response(429, json={"error": {"message": "quota"}})
+        return httpx.Response(200, json=RECORDED)
+
+    monkeypatch.setattr(main, "get_extractor", lambda: extractor(handler))
+    garment_id = upload(client)
+    process_pending_jobs()  # retry delay is 0 in tests, so all runs happen now
+    assert len(calls) == 6
+    assert client.get(f"/api/garments/{garment_id}").json()["extract_state"] == "done"

@@ -7,6 +7,8 @@ import {
 } from "/static/i18n.js";
 
 const FILTERS = ["all", "unreviewed", "top", "bottom", "outer", "shoes", "laundry"];
+const CATEGORIES = ["top", "bottom", "outer", "shoes", "accessory", "onepiece"];
+const PATTERNS = ["solid", "striped", "checked", "printed"];
 
 const state = {
   tab: "today",
@@ -20,6 +22,7 @@ const state = {
   pollTimer: null,
   searchTimer: null,
   health: null,
+  review: null,  // {ids, index} while walking the review queue
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -219,6 +222,7 @@ async function loadGarments() {
   state.pending = result.pending;
   state.unreviewed = result.unreviewed;
   renderFilters();
+  renderReviewBanner();
   renderGrid();
   renderBadges();
   schedulePoll();
@@ -240,6 +244,15 @@ function renderFilters() {
   $("#filters").querySelectorAll(".chip").forEach((chip) => {
     chip.onclick = () => { state.filter = chip.dataset.filter; loadGarments(); };
   });
+}
+
+function renderReviewBanner() {
+  const banner = $("#review-banner");
+  banner.hidden = state.unreviewed === 0;
+  banner.innerHTML = `
+    <span>${escapeHtml(t("review.banner", { count: state.unreviewed }))}</span>
+    <button class="btn btn-filled btn-compact" id="btn-review">${t("review.start")}</button>`;
+  $("#btn-review").onclick = startReview;
 }
 
 function renderGrid() {
@@ -280,6 +293,30 @@ function schedulePoll() {
   }, 1500);
 }
 
+/* ------------------------------------------------------------------ Review */
+
+async function startReview() {
+  const result = await api("/api/garments?unconfirmed=true");
+  // Oldest first: the order in which the items were scanned.
+  const ids = result.items.map((item) => item.id).reverse();
+  if (!ids.length) return;
+  state.review = { ids, index: 0 };
+  openSheet(ids[0]);
+}
+
+function nextInReview() {
+  const review = state.review;
+  review.index += 1;
+  if (review.index >= review.ids.length) {
+    state.review = null;
+    closeSheet();
+    toast(t("review.done"));
+    loadGarments();
+    return;
+  }
+  openSheet(review.ids[review.index]);
+}
+
 /* ------------------------------------------------------------------- Sheet */
 
 async function openSheet(id) {
@@ -289,14 +326,21 @@ async function openSheet(id) {
   wireDetail(garment);
   $("#sheet-delete").onclick = async () => {
     await api(`/api/garments/${id}`, { method: "DELETE" });
-    closeSheet();
     toast(t("toast.deleted"));
+    if (state.review) { nextInReview(); return; }
+    closeSheet();
     loadGarments();
   };
   $("#sheet-backdrop").hidden = false;
 }
 
-function closeSheet() { $("#sheet-backdrop").hidden = true; }
+function closeSheet() {
+  $("#sheet-backdrop").hidden = true;
+  if (state.review) {
+    state.review = null;
+    loadGarments();
+  }
+}
 
 function renderDetail(g) {
   const pending = g.extract_state !== "done";
@@ -307,6 +351,13 @@ function renderDetail(g) {
       ).join("")}
     </div>`;
 
+  const choice = (field, values, current, prefix) => `
+    <div class="chips chips-wrap" data-choice="${field}">
+      ${values.map((value) => `<button class="chip ${value === current ? "is-active" : ""}"
+        data-v="${value}">${t(`${prefix}.${value}`)}</button>`).join("")}
+    </div>`;
+  const review = state.review;
+
   return `
     <img class="detail-photo" src="/api/garments/${g.id}/photo?size=full" alt="">
 
@@ -316,13 +367,13 @@ function renderDetail(g) {
 
     <h2 class="group-title">${t("detail.kind")}</h2>
     <div class="list-group">
-      <div class="list-row"><span class="list-label">${t("detail.category")}</span>
-        <span class="list-value">${g.category ? t(`category.${g.category}`) : "–"}</span></div>
+      <div class="list-row list-row-stack"><span class="list-label">${t("detail.category")}</span>
+        ${choice("category", CATEGORIES, g.category, "category")}</div>
       <div class="list-row"><span class="list-label">${t("detail.name")}</span>
         <input class="list-input" data-field="subcategory"
                value="${escapeHtml(subLabel(g.subcategory))}"></div>
-      <div class="list-row"><span class="list-label">${t("detail.pattern")}</span>
-        <span class="list-value">${g.pattern ? t(`pattern.${g.pattern}`) : "–"}</span></div>
+      <div class="list-row list-row-stack"><span class="list-label">${t("detail.pattern")}</span>
+        ${choice("pattern", PATTERNS, g.pattern, "pattern")}</div>
       <div class="list-row"><span class="list-label">${t("detail.material")}</span>
         <span class="list-value">${escapeHtml((g.materials || []).join(", ")) || "–"}</span></div>
       <div class="list-row"><span class="list-label">${t("detail.colors")}</span>
@@ -367,7 +418,7 @@ function renderDetail(g) {
                placeholder="${t("detail.note_placeholder")}"></div>
     </div>
 
-    ${g.confirmed_at ? "" : `
+    ${g.confirmed_at || review ? "" : `
       <h2 class="group-title">${t("detail.review")}</h2>
       <button class="btn btn-filled" id="btn-confirm">
         <svg class="icon"><use href="#i-check"/></svg> ${t("detail.confirm")}
@@ -400,6 +451,16 @@ function wireDetail(garment) {
     });
   });
 
+  $("#sheet-body").querySelectorAll("[data-choice]").forEach((group) => {
+    group.querySelectorAll(".chip").forEach((chip) => {
+      chip.onclick = () => {
+        group.querySelectorAll(".chip").forEach((c) => c.classList.remove("is-active"));
+        chip.classList.add("is-active");
+        patch({ [group.dataset.choice]: chip.dataset.v });
+      };
+    });
+  });
+
   $("#sheet-body").querySelectorAll(".switch").forEach((sw) => {
     sw.onclick = () => {
       const on = !sw.classList.contains("is-on");
@@ -419,6 +480,24 @@ function wireDetail(garment) {
       await patch({ confirm: true });
       closeSheet();
       toast(t("toast.confirmed"));
+    };
+  }
+
+  const bar = $("#review-bar");
+  bar.hidden = !state.review;
+  if (state.review) {
+    bar.innerHTML = `
+      <span class="review-progress">${state.review.index + 1}/${state.review.ids.length}</span>
+      <button class="btn btn-tinted" id="btn-skip">${t("review.skip")}</button>
+      <button class="btn btn-filled" id="btn-confirm-next">${t("review.confirm_next")}</button>`;
+    $("#btn-skip").onclick = nextInReview;
+    $("#btn-confirm-next").onclick = async () => {
+      // A name typed but not yet blurred still counts.
+      const name = $("#sheet-body").querySelector('[data-field="subcategory"]');
+      const body = { confirm: true };
+      if (name && name.value !== subLabel(garment.subcategory)) body.subcategory = name.value;
+      await api(`/api/garments/${garment.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      nextInReview();
     };
   }
 

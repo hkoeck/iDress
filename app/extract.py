@@ -103,7 +103,10 @@ Answer only in the given JSON schema."""
 # subcategory, colour names and materials are free text and should come in the
 # UI language; all other fields are enums or numbers.
 LANG_SUFFIX = {
-    "de": "\n\nWrite subcategory, the colour names and materials in German.",
+    "de": (
+        "\n\nWrite subcategory, the colour names and materials in German, each "
+        "capitalised like a noun (e.g. \"Dunkelblau\", \"Baumwolle\", \"Chelsea-Boots\")."
+    ),
     "en": "\n\nWrite subcategory, the colour names and materials in English.",
 }
 
