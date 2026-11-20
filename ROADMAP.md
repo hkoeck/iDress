@@ -63,7 +63,7 @@ Goal: the draft becomes a codebase we can change safely.
 - Gemini response schema generated from `GarmentAttributes`; extractor output validated before it is stored (invalid → job error with a readable message)
 - **Done when:** PATCH with `warmth: 7` or `category: "hat"` returns 422; an out-of-range extractor result marks the garment `error` instead of storing it
 
-### 1.5 Migrations, lifespan, job recovery
+### 1.5 Migrations, lifespan, job recovery — done
 - Schema as `app/migrations/001_initial.sql`, applied in order by `PRAGMA user_version`; existing local DBs are recognised as version 1
 - FastAPI `lifespan` instead of `on_event`; on startup, jobs stuck in `running` go back to `queued`
 - Retry limit: exactly 3 attempts (currently 4)

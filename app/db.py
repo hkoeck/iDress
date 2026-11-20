@@ -16,56 +16,7 @@ JSON_COLUMNS = {
     "weather_json", "payload", "derived_reason_args",
 }
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS garment (
-  id              INTEGER PRIMARY KEY AUTOINCREMENT,
-  created_at      TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at      TEXT NOT NULL DEFAULT (datetime('now')),
-  photo_path      TEXT,
-  thumb_path      TEXT,
-  category        TEXT,
-  subcategory     TEXT,
-  colors          TEXT,
-  pattern         TEXT,
-  materials       TEXT,
-  warmth          INTEGER,
-  formality       INTEGER,
-  water_resistant INTEGER DEFAULT 0,
-  layerable       INTEGER DEFAULT 0,
-  season_tags     TEXT,
-  status          TEXT NOT NULL DEFAULT 'active',
-  last_worn_at    TEXT,
-  wear_count      INTEGER NOT NULL DEFAULT 0,
-  user_notes      TEXT,
-  gemini_raw      TEXT,
-  confirmed_at    TEXT,
-  extract_state   TEXT NOT NULL DEFAULT 'pending'
-);
-
-CREATE TABLE IF NOT EXISTS job (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind       TEXT NOT NULL,
-  payload    TEXT,
-  status     TEXT NOT NULL DEFAULT 'queued',
-  attempts   INTEGER NOT NULL DEFAULT 0,
-  last_error TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS day_context (
-  date              TEXT PRIMARY KEY,
-  weather_json      TEXT,
-  derived_formality INTEGER,
-  derived_reason    TEXT,
-  derived_reason_args TEXT,
-  chosen_formality  INTEGER,
-  overridden_at     TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_job_status ON job(status);
-CREATE INDEX IF NOT EXISTS idx_garment_status ON garment(status);
-"""
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
 def connect() -> sqlite3.Connection:
@@ -84,9 +35,37 @@ def photo_dir() -> Path:
     return get_settings().photo_dir
 
 
-def init() -> None:
+def migrations() -> list[tuple[int, Path]]:
+    """Numbered SQL files (`NNN_name.sql`) in order."""
+    files = sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9]_*.sql"))
+    return [(int(path.name[:3]), path) for path in files]
+
+
+def init() -> int:
+    """Apply pending migrations; returns the resulting schema version."""
+    conn = connect()
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        for number, path in migrations():
+            if number > version:
+                # executescript commits first; each file plus its version bump
+                # runs as one transaction.
+                conn.executescript(
+                    f"BEGIN;\n{path.read_text()}\nPRAGMA user_version = {number};\nCOMMIT;"
+                )
+                version = number
+        return version
+    finally:
+        conn.close()
+
+
+def requeue_interrupted_jobs() -> int:
+    """Jobs left `running` by a restart go back to the queue."""
     with connect() as conn:
-        conn.executescript(SCHEMA)
+        return conn.execute(
+            "UPDATE job SET status = 'queued', updated_at = datetime('now')"
+            " WHERE status = 'running'"
+        ).rowcount
 
 
 def row_to_dict(row: sqlite3.Row | None) -> dict | None:

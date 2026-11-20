@@ -8,6 +8,7 @@ import datetime as dt
 import json
 import threading
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException, Query, UploadFile
@@ -25,8 +26,9 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 JSON_FIELDS = {"colors", "materials", "season_tags"}
 
-app = FastAPI(title="iDress", docs_url="/api/docs")
 
+
+MAX_ATTEMPTS = 3
 
 # ---------------------------------------------------------------- job worker
 
@@ -87,12 +89,14 @@ def _claim_next_job():
                 " updated_at = datetime('now') WHERE id = ?",
                 (job["id"],),
             )
+            # Re-read so `attempts` includes this run.
+            job = conn.execute("SELECT * FROM job WHERE id = ?", (job["id"],)).fetchone()
     return job
 
 
 def _fail_job(job, exc: Exception, payload: dict) -> None:
     with db.connect() as conn:
-        exhausted = job["attempts"] >= 3
+        exhausted = job["attempts"] >= MAX_ATTEMPTS
         conn.execute(
             "UPDATE job SET status = ?, last_error = ?, updated_at = datetime('now')"
             " WHERE id = ?",
@@ -139,11 +143,13 @@ def _worker_loop() -> None:
             time.sleep(2)
 
 
-@app.on_event("startup")
-def _startup() -> None:
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
     db.init()
+    db.requeue_interrupted_jobs()
     if get_settings().run_worker:
         threading.Thread(target=_worker_loop, daemon=True, name="idress-worker").start()
+    yield
 
 
 def _enqueue_extraction(garment_id: int, lang: str = "de") -> None:
@@ -152,6 +158,9 @@ def _enqueue_extraction(garment_id: int, lang: str = "de") -> None:
             "INSERT INTO job (kind, payload) VALUES ('extract_attributes', ?)",
             (db.dumps({"garment_id": garment_id, "lang": lang}),),
         )
+
+
+app = FastAPI(title="iDress", docs_url="/api/docs", lifespan=lifespan)
 
 
 # ------------------------------------------------------------------- wardrobe
