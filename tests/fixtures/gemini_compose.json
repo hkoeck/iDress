@@ -1,0 +1,31 @@
+{
+ "candidates": [
+  {
+   "content": {
+    "parts": [
+     {
+      "text": "{\"outfits\": [{\"garment_ids\": [36, 23, 7, 3], \"rationale\": \"Das karierte Kost\\u00FCm harmoniert perfekt mit dem dunkelblauen Wollmantel und den Chelsea-Boots f\\u00FCr das Wetter.\"}, {\"garment_ids\": [31, 9, 22, 6, 25, 4], \"rationale\": \"Klassisches wei\\u00DFes Hemd mit Beigec chinos, Manteln und schicken Chelsea-Boots halten dich warm.\"}, {\"garment_ids\": [28, 9, 23, 8, 3], \"rationale\": \"Das olivgr\\u00FCne Hemd passt stilvoll zum dunkelblauen Wollmantel und den braunen Boots.\"}]}",
+      "thoughtSignature": "Eo4BCosBAWkUfRML/2qgNL1RoBO9360zrc0+liMjlN1qUV0AwRpat7Wz0v8k6EQxW0bJ9ZV0rn2rbAz4xFcqBYtG5H+VPNXMuoDQ+vlWBwz1DGThBtgrK2PTgGwrAhzV2LPMr9TlvNc83X48lzJQVIBXM5xUu24oVOKUTby/TIw6iiTSlTuaT37E9Fxb5goTJQ=="
+     }
+    ],
+    "role": "model"
+   },
+   "finishReason": "STOP",
+   "index": 0
+  }
+ ],
+ "usageMetadata": {
+  "promptTokenCount": 1400,
+  "candidatesTokenCount": 186,
+  "totalTokenCount": 1586,
+  "promptTokensDetails": [
+   {
+    "modality": "TEXT",
+    "tokenCount": 1400
+   }
+  ],
+  "serviceTier": "standard"
+ },
+ "modelVersion": "gemini-3.5-flash-lite",
+ "responseId": "LtEAa-6xEM-vnsEPs-65qAY"
+}

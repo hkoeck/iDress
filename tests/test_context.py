@@ -154,3 +154,14 @@ def test_service_worker_caches_every_shell_module():
     sw = Path("static/sw.js").read_text()
     for name in ("app.js", "i18n.js", "app.css"):
         assert f"/static/{name}" in sw
+
+
+def test_suggestions_accept_the_level_being_saved(client):
+    for category in ("top", "bottom", "shoes", "outer"):
+        seed_garment(category=category, warmth=3, formality=2)
+    # Monday is derived as business (4): the casual items do not fit ...
+    assert client.post("/api/suggestions", json={"date": MONDAY}).json()["outfits"] == []
+    # ... unless the UI says casual is being chosen.
+    body = client.post("/api/suggestions", json={"date": MONDAY, "chosen_formality": 2}).json()
+    assert body["chosen_formality"] == 2
+    assert len(body["outfits"]) == 1

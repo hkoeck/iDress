@@ -43,6 +43,10 @@ const STRINGS = {
 
     "outfit.heuristic_rationale": "Automatisch nach Wetter und Dresscode zusammengestellt.",
     "outfit.empty_wardrobe": "Noch keine Kleidung erfasst — scanne zuerst ein paar Teile.",
+    "outfit.refresh": "Neu",
+    "outfit.source.gemini": "Zusammengestellt von Gemini.",
+    "outfit.source.mixed": "Teils von Gemini, teils automatisch.",
+    "outfit.source.heuristic": "Automatisch zusammengestellt.",
     "outfit.no_match": "Keine passende Kombination aus {count} Kandidaten. Für diese Stufe fehlen Teile.",
     "outfit.candidates": "{count} von {total} Teilen passen zu Wetter und Stufe.",
 
@@ -213,6 +217,10 @@ const STRINGS = {
 
     "outfit.heuristic_rationale": "Put together automatically from weather and dress code.",
     "outfit.empty_wardrobe": "No clothes yet — scan a few items first.",
+    "outfit.refresh": "New",
+    "outfit.source.gemini": "Put together by Gemini.",
+    "outfit.source.mixed": "Partly by Gemini, partly automatic.",
+    "outfit.source.heuristic": "Put together automatically.",
     "outfit.no_match": "No workable combination among {count} candidates. Items are missing for this level.",
     "outfit.candidates": "{count} of {total} items match the weather and level.",
 

@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from . import context, db
 from . import suggest as suggestions
+from .compose import get_composer
 from .config import get_settings
 from .extract import get_extractor
 from .images import process_upload
@@ -433,7 +434,13 @@ def override_context(patch: ContextPatch) -> dict:
 @app.post("/api/suggestions")
 def suggest(payload: dict = Body(default={})) -> dict:
     target = dt.date.fromisoformat(payload["date"]) if payload.get("date") else dt.date.today()
+    lang = payload.get("lang") if payload.get("lang") in ("de", "en") else "de"
     ctx = _load_context(target)
+    # The UI sends the level it is saving right now, so the recompose does not
+    # have to wait for the context PATCH.
+    level = payload.get("chosen_formality")
+    if isinstance(level, int) and 1 <= level <= 5:
+        ctx["chosen_formality"] = level
     cond = suggestions.conditions(ctx, get_settings().temp_offset)
 
     with db.connect() as conn:
@@ -441,12 +448,25 @@ def suggest(payload: dict = Body(default={})) -> dict:
     garments = [db.row_to_dict(row) for row in rows]
 
     candidates = suggestions.candidate_filter(garments, cond)
+    outfits, source = get_composer().compose(
+        candidates, cond, ctx["weather_json"], lang, refresh=bool(payload.get("refresh")),
+    )
     return {
         "date": target.isoformat(),
         "chosen_formality": ctx["chosen_formality"],
         "wardrobe_size": len(garments),
         "candidate_count": len(candidates),
-        "outfits": suggestions.compose_heuristic(candidates, cond),
+        "source": source,
+        "outfits": [_public_outfit(outfit) for outfit in outfits],
+    }
+
+
+def _public_outfit(outfit: dict) -> dict:
+    """Only what the UI needs; no raw model output."""
+    keep = ("id", "role", "category", "subcategory", "colors", "warmth", "formality")
+    return {
+        **{k: v for k, v in outfit.items() if k != "items"},
+        "items": [{k: item[k] for k in keep if k in item} for item in outfit["items"]],
     }
 
 

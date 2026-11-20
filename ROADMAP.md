@@ -120,13 +120,13 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 - **Done when:** a table-driven test covers temperature bands, rain, formality edges, and the offset
 - **Changed on the way:** warmth windows are per role (top, bottom, shoes, outer, accessory) instead of one window for everything; a light shirt under a coat at 5 °C used to be filtered out. Below 17 °C or in rain an outer layer is part of a complete outfit.
 
-### 3.2 Gemini composition
+### 3.2 Gemini composition — done
 - Composer behind the same provider pattern as the extractor: `heuristic` (today's code) and `gemini`
 - Input: candidate IDs with their attributes plus the abstracted context (temperatures, rain, dress-code level, season — no event titles); output: 3 outfits, each a list of garment IDs plus a short rationale in the UI language
 - Validate the answer: unknown or non-candidate IDs, missing top/bottom/shoes → fall back to the heuristic
 - **Done when:** with the sample wardrobe, the API returns three valid outfits from Gemini, and a broken response falls back without an error in the UI
 
-### 3.3 Today screen
+### 3.3 Today screen — done
 - Changing the dress-code level recomposes without a page reload, with a loading state; the rationale is shown per outfit
 - **Done when:** tapping through all five levels in the browser gives different outfits each time
 

@@ -26,6 +26,7 @@ For the real path, put the key into `.env.local` (gitignored, sourced by
 ```bash
 GEMINI_API_KEY=...
 IDRESS_EXTRACTOR=gemini
+IDRESS_COMPOSER=gemini
 ```
 
 | Variable | Default | Meaning |
@@ -34,6 +35,8 @@ IDRESS_EXTRACTOR=gemini
 | `IDRESS_EXTRACTOR` | `fake` | `fake` or `gemini` |
 | `GEMINI_API_KEY` | – | AI Studio key |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | model for extraction |
+| `IDRESS_COMPOSER` | `heuristic` | `heuristic` or `gemini` for outfit composition |
+| `GEMINI_COMPOSE_MODEL` | `GEMINI_MODEL` | model for composition |
 | `IDRESS_LAT` / `IDRESS_LON` | Vienna | weather location |
 | `IDRESS_TEMP_OFFSET` | `0` | > 0 if you get cold easily: the day counts as that many °C colder |
 

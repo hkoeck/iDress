@@ -1,0 +1,587 @@
+[
+ {
+  "id": 1,
+  "category": "accessory",
+  "subcategory": "Beanie",
+  "colors": [
+   {
+    "name": "Olivgrün",
+    "hex": "#4d5138"
+   },
+   {
+    "name": "Senfgelb",
+    "hex": "#b39c4a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 4,
+  "formality": 5,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 3,
+  "category": "accessory",
+  "subcategory": "Gürtel",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#232426"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 4,
+  "category": "accessory",
+  "subcategory": "Gürtel",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 6,
+  "category": "shoes",
+  "subcategory": "Chelsea-Boots",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1b1b1d"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 7,
+  "category": "shoes",
+  "subcategory": "Chelsea-Boots",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 8,
+  "category": "shoes",
+  "subcategory": "Chelsea-Boots",
+  "colors": [
+   {
+    "name": "Dunkelbraun",
+    "hex": "#4a2810"
+   },
+   {
+    "name": "Schwarz",
+    "hex": "#2b2b2b"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wildleder",
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 9,
+  "category": "bottom",
+  "subcategory": "Chinos",
+  "colors": [
+   {
+    "name": "Beige",
+    "hex": "#c4beaa"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 20,
+  "category": "shoes",
+  "subcategory": "Loafer",
+  "colors": [
+   {
+    "name": "Dunkelbraun",
+    "hex": "#3d2319"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 21,
+  "category": "shoes",
+  "subcategory": "Loafer",
+  "colors": [
+   {
+    "name": "Dunkelbraun",
+    "hex": "#422825"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 22,
+  "category": "outer",
+  "subcategory": "Mantel",
+  "colors": [
+   {
+    "name": "Grau",
+    "hex": "#8C978D"
+   },
+   {
+    "name": "Beige",
+    "hex": "#C8BA89"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle",
+   "Samt"
+  ],
+  "warmth": 4,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 23,
+  "category": "outer",
+  "subcategory": "Wollmantel",
+  "colors": [
+   {
+    "name": "Dunkelblau",
+    "hex": "#1a1c26"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle",
+   "Polyester"
+  ],
+  "warmth": 4,
+  "formality": 4,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 25,
+  "category": "accessory",
+  "subcategory": "Schal",
+  "colors": [
+   {
+    "name": "Beige",
+    "hex": "#d3bcab"
+   },
+   {
+    "name": "Schwarz",
+    "hex": "#1c1c1c"
+   },
+   {
+    "name": "Rot",
+    "hex": "#c82b3c"
+   }
+  ],
+  "pattern": "checked",
+  "materials": [
+   "Kaschmir"
+  ],
+  "warmth": 4,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 28,
+  "category": "top",
+  "subcategory": "Hemd",
+  "colors": [
+   {
+    "name": "Olivgrün",
+    "hex": "#556b2f"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 29,
+  "category": "top",
+  "subcategory": "Hemd",
+  "colors": [
+   {
+    "name": "Dunkelblau",
+    "hex": "#273d61"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 30,
+  "category": "top",
+  "subcategory": "Hemd",
+  "colors": [
+   {
+    "name": "Rosa",
+    "hex": "#f6a8b7"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 31,
+  "category": "top",
+  "subcategory": "Businesshemd",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#f5f3ed"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 36,
+  "category": "onepiece",
+  "subcategory": "Kostüm",
+  "colors": [
+   {
+    "name": "Braun",
+    "hex": "#8c7b6f"
+   },
+   {
+    "name": "Grau",
+    "hex": "#5e6363"
+   },
+   {
+    "name": "Beige",
+    "hex": "#bfae9c"
+   }
+  ],
+  "pattern": "checked",
+  "materials": [
+   "Wolle"
+  ],
+  "warmth": 3,
+  "formality": 4,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "autumn",
+   "winter",
+   "spring"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 38,
+  "category": "top",
+  "subcategory": "Kurzarm-Pullover",
+  "colors": [
+   {
+    "name": "Creme",
+    "hex": "#f7f5ef"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 39,
+  "category": "top",
+  "subcategory": "Rollkragenpullover",
+  "colors": [
+   {
+    "name": "Hellgrau",
+    "hex": "#d3d3d3"
+   },
+   {
+    "name": "Dunkelgrau",
+    "hex": "#505050"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ },
+ {
+  "id": 40,
+  "category": "top",
+  "subcategory": "Strickpullover",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a191c"
+   },
+   {
+    "name": "Olivgrün",
+    "hex": "#5e6945"
+   }
+  ],
+  "pattern": "checked",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 4,
+  "formality": 3,
+  "water_resistant": false,
+  "status": "active",
+  "extract_state": "done",
+  "season_tags": [
+   "autumn",
+   "winter"
+  ],
+  "wear_count": 0,
+  "_season_fit": true
+ }
+]

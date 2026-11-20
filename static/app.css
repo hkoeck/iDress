@@ -538,3 +538,13 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
                    min-width: 3.2em; }
 .chips-wrap { flex-wrap: wrap; overflow: visible; margin: 6px 0 0; }
 .list-row-stack { flex-direction: column; align-items: flex-start; }
+
+/* ------------------------------------------------------------ Suggestions */
+.outfit.is-loading .outfit-item-photo { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+.outfit-item { flex: 1 1 0; min-width: 0; max-width: 88px; text-align: left; }
+.outfit-foot { display: flex; align-items: center; justify-content: space-between;
+               gap: 12px; margin-top: 4px; }
+.outfit-foot .footnote { margin: 0; }
+.outfit-foot .btn { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.outfit-item-role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

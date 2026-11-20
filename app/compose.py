@@ -1,0 +1,225 @@
+"""Stage 2: Gemini composes outfits from the stage-1 candidates.
+
+Gemini gets the candidates as structured attributes plus an abstracted day
+context (temperatures, rain, dress-code level, season); no event titles leave
+the house. Its answer is checked against the same composition rules as the
+heuristic; whatever does not pass is replaced by heuristic outfits, and any
+failure falls back to the heuristic completely.
+"""
+
+import json
+import logging
+from collections import OrderedDict
+from typing import Any
+
+import httpx
+from pydantic import BaseModel, Field, ValidationError
+
+from .extract import API_BASE, response_text
+from .models import gemini_schema
+from .suggest import Conditions, compose_heuristic, outfit_roles
+
+log = logging.getLogger(__name__)
+
+LEVEL_NAMES = {1: "lounge", 2: "casual", 3: "smart casual", 4: "business", 5: "formal"}
+LANGUAGES = {"de": "German", "en": "English"}
+MAX_ACCESSORIES = 2
+
+PROMPT = """You are a personal stylist. Put together {count} different complete outfits for
+today from the candidate garments below. Every candidate already fits the
+weather and the dress code; your job is taste: colours that go together,
+patterns that do not clash, a consistent style.
+
+Today: {temp_min:.0f}–{temp_max:.0f} °C{feels}, {rain}, wind up to {wind:.0f} km/h,
+{season}. Dress code: {level} (level {level_number} of 5).
+
+Each outfit must contain exactly {shape}.
+Optionally add up to {max_accessories} accessories (category "accessory") if they suit it.
+Use only garment ids from the list. Make the outfits clearly different from
+each other; reuse a garment only if there is no alternative.
+
+rationale: one short sentence in {language} saying why the outfit works
+(colours, style, weather). Address the wearer directly, no more than 20 words.
+{history}
+Candidates (JSON):
+{candidates}"""
+
+
+class ProposedOutfit(BaseModel):
+    garment_ids: list[int] = Field(description="ids of the garments in this outfit")
+    rationale: str
+
+
+class Proposal(BaseModel):
+    outfits: list[ProposedOutfit]
+
+
+def candidate_summary(garment: dict) -> dict[str, Any]:
+    """What the model needs to know about a garment, nothing more."""
+    return {
+        "id": garment["id"],
+        "category": garment["category"],
+        "type": garment["subcategory"],
+        "colors": [color["name"] for color in garment["colors"] or []],
+        "pattern": garment["pattern"],
+        "materials": garment.get("materials") or [],
+        "warmth": garment["warmth"],
+        "formality": garment["formality"],
+    }
+
+
+def shape_text(cond: Conditions) -> str:
+    base = "one top, one bottom"
+    shape = f"{base} (or one onepiece instead of top and bottom), one pair of shoes"
+    if cond.needs_outer:
+        shape += " and one outer layer"
+    return shape
+
+
+def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: str,
+                 count: int, history: list[dict] | None = None) -> str:
+    feels = ""
+    if cond.temperature != (weather["temp_min"] + weather["temp_max"]) / 2:
+        feels = f" (feels like {cond.temperature:.0f} °C for this person)"
+    history_text = ""
+    if history:
+        lines = [f"- {entry['decision']}: {entry['summary']}" for entry in history]
+        history_text = (
+            "\nRecent decisions of the wearer on earlier suggestions (learn their taste "
+            "from these):\n" + "\n".join(lines) + "\n"
+        )
+    return PROMPT.format(
+        count=count,
+        temp_min=weather["temp_min"], temp_max=weather["temp_max"], feels=feels,
+        rain="rain likely" if cond.wet else "dry",
+        wind=weather.get("wind_max") or 0,
+        season=cond.season,
+        level=LEVEL_NAMES[cond.level], level_number=cond.level,
+        shape=shape_text(cond), max_accessories=MAX_ACCESSORIES,
+        language=LANGUAGES.get(lang, "English"),
+        history=history_text,
+        candidates=json.dumps([candidate_summary(g) for g in candidates], ensure_ascii=False),
+    )
+
+
+def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) -> list[dict]:
+    """The outfit's items with roles, or ValueError if it breaks the rules."""
+    if len(set(ids)) != len(ids):
+        raise ValueError("garment used twice")
+    unknown = [i for i in ids if i not in by_id]
+    if unknown:
+        raise ValueError(f"not a candidate: {unknown}")
+    items = [{"role": by_id[i]["category"], **by_id[i]} for i in ids]
+    roles = [item["role"] for item in items]
+    onepiece = "onepiece" in roles
+    required = outfit_roles(cond, onepiece=onepiece)
+    for role in required:
+        if roles.count(role) != 1:
+            raise ValueError(f"needs exactly one {role}")
+    extra = [r for r in roles if r not in required]
+    if any(r != "accessory" for r in extra) or len(extra) > MAX_ACCESSORIES:
+        raise ValueError(f"unexpected items: {extra}")
+    order = {role: n for n, role in enumerate([*required, "accessory"])}
+    return sorted(items, key=lambda item: order[item["role"]])
+
+
+class GeminiComposer:
+    name = "gemini"
+
+    def __init__(self, api_key: str, model: str, client: httpx.Client | None = None):
+        self.api_key = api_key
+        self.model = model
+        self.client = client or httpx.Client(timeout=45)
+        self._cache: OrderedDict[tuple, list[dict]] = OrderedDict()
+
+    def propose(self, prompt: str) -> Proposal:
+        response = self.client.post(
+            f"{API_BASE}/models/{self.model}:generateContent",
+            json={
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "responseMimeType": "application/json",
+                    "responseSchema": gemini_schema(Proposal),
+                    "temperature": 0.7,
+                },
+            },
+            headers={"x-goog-api-key": self.api_key},
+        )
+        response.raise_for_status()
+        return Proposal.model_validate_json(response_text(response.json()))
+
+    def compose(self, candidates: list[dict], cond: Conditions, weather: dict, lang: str,
+                count: int = 3, history: list[dict] | None = None,
+                refresh: bool = False) -> tuple[list[dict], str]:
+        """Outfits and their source: `gemini`, `mixed` or `heuristic`."""
+        fallback = compose_heuristic(candidates, cond, count)
+        if not fallback:
+            return [], "heuristic"  # not even one complete outfit is possible
+
+        key = (cond, lang, count, tuple(sorted(
+            (g["id"], g.get("updated_at"), g["wear_count"]) for g in candidates)),
+            json.dumps(history, sort_keys=True))
+        if not refresh and key in self._cache:
+            return self._cache[key], "gemini"
+
+        by_id = {g["id"]: g for g in candidates}
+        try:
+            proposal = self.propose(
+                build_prompt(candidates, cond, weather, lang, count, history))
+        except (httpx.HTTPError, ValidationError, ValueError, RuntimeError) as exc:
+            log.warning("composition fell back to the heuristic: %s", exc)
+            return fallback, "heuristic"
+
+        outfits, seen = [], set()
+        for proposed in proposal.outfits[:count]:
+            try:
+                items = validate_outfit(proposed.garment_ids, by_id, cond)
+            except ValueError as exc:
+                log.info("dropped a proposed outfit: %s", exc)
+                continue
+            ids = frozenset(proposed.garment_ids)
+            if ids not in seen:
+                seen.add(ids)
+                outfits.append({"items": items, "rationale": proposed.rationale.strip()})
+        from_gemini = len(outfits)
+
+        # Top up with heuristic outfits when Gemini's answer was short or broken.
+        for outfit in fallback:
+            ids = frozenset(item["id"] for item in outfit["items"])
+            if len(outfits) < count and ids not in seen:
+                seen.add(ids)
+                outfits.append(outfit)
+
+        if from_gemini == 0:
+            return outfits, "heuristic"
+        if from_gemini < len(outfits):
+            return outfits, "mixed"
+        self._cache[key] = outfits
+        while len(self._cache) > 64:
+            self._cache.popitem(last=False)
+        return outfits, "gemini"
+
+
+class HeuristicComposer:
+    name = "heuristic"
+
+    def compose(self, candidates, cond, weather, lang, count=3, history=None, refresh=False):
+        return compose_heuristic(candidates, cond, count), "heuristic"
+
+
+_composer: GeminiComposer | HeuristicComposer | None = None
+
+
+def get_composer() -> GeminiComposer | HeuristicComposer:
+    """One composer per process, so the Gemini answer cache survives requests."""
+    global _composer
+    from .config import get_settings
+
+    settings = get_settings()
+    wanted = settings.composer
+    if wanted == "gemini" and not settings.gemini_api_key:
+        raise RuntimeError("IDRESS_COMPOSER=gemini but GEMINI_API_KEY is not set")
+    if _composer is None or _composer.name != wanted:
+        _composer = (GeminiComposer(settings.gemini_api_key, settings.gemini_compose_model)
+                     if wanted == "gemini" else HeuristicComposer())
+    return _composer

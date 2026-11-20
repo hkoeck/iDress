@@ -168,19 +168,60 @@ function renderDresscode() {
   }
 }
 
-async function chooseFormality(level) {
-  state.context = await api("/api/context", {
-    method: "PATCH",
-    body: JSON.stringify({ chosen_formality: level }),
-  });
+// Level changes are sent one after another: parallel requests could reach the
+// server, or come back, in a different order than they were tapped.
+let contextQueue = Promise.resolve();
+let contextVersion = 0;
+
+function chooseFormality(level) {
+  const version = ++contextVersion;
+  const ctx = state.context;
+  // Show the choice at once; the server answer only fills in the details.
+  state.context = {
+    ...ctx,
+    chosen_formality: level,
+    overridden_at: level === ctx.derived_formality ? null : "pending",
+  };
   renderDresscode();
   loadSuggestions();
+  contextQueue = contextQueue
+    .then(() => api("/api/context", {
+      method: "PATCH",
+      body: JSON.stringify({ date: ctx.date, chosen_formality: level }),
+    }))
+    .then((saved) => {
+      if (version === contextVersion) { state.context = saved; renderDresscode(); }
+    })
+    .catch((error) => toast(error.message));
 }
 
-async function loadSuggestions() {
+let suggestionRequest = 0;
+
+async function loadSuggestions({ refresh = false } = {}) {
   const host = $("#outfits");
-  host.innerHTML = `<div class="card"><div class="skeleton-line" style="width:55%"></div></div>`;
-  const result = await api("/api/suggestions", { method: "POST", body: "{}" });
+  // Tapping through the levels quickly: only the latest answer is shown.
+  const request = ++suggestionRequest;
+  host.innerHTML = `
+    <div class="outfit is-loading">
+      <div class="outfit-items">${'<div class="outfit-item"><div class="outfit-item-photo"></div></div>'.repeat(4)}</div>
+      <div class="skeleton-line" style="width:70%"></div>
+    </div>`;
+  let result;
+  try {
+    result = await api("/api/suggestions", {
+      method: "POST",
+      body: JSON.stringify({
+        lang, refresh, date: state.context?.date,
+        chosen_formality: state.context?.chosen_formality,
+      }),
+    });
+  } catch (error) {
+    if (request === suggestionRequest) {
+      host.innerHTML = `<div class="card"><div class="weather-meta">${escapeHtml(error.message)}</div></div>`;
+    }
+    return;
+  }
+  if (request !== suggestionRequest) return;
 
   if (!result.outfits.length) {
     host.innerHTML = `<div class="card"><div class="weather-meta">${
@@ -195,17 +236,26 @@ async function loadSuggestions() {
     <div class="outfit">
       <div class="outfit-items">
         ${outfit.items.map((item) => `
-          <div class="outfit-item">
+          <button class="outfit-item" data-id="${item.id}">
             <div class="outfit-item-photo"
                  style="background-image:url('/api/garments/${item.id}/photo')"></div>
             <div class="outfit-item-role">${escapeHtml(garmentName(item))}</div>
-          </div>`).join("")}
+          </button>`).join("")}
       </div>
-      <div class="outfit-why">${escapeHtml(t(outfit.rationale_key))}</div>
+      <div class="outfit-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</div>
     </div>`).join("")
-    + `<p class="footnote">${escapeHtml(t("outfit.candidates", {
-      count: result.candidate_count, total: result.wardrobe_size,
-    }))}</p>`;
+    + `<div class="outfit-foot">
+        <p class="footnote">${escapeHtml(t("outfit.candidates", {
+          count: result.candidate_count, total: result.wardrobe_size,
+        }))} ${escapeHtml(t(`outfit.source.${result.source}`))}</p>
+        <button class="btn btn-tinted btn-compact" id="btn-refresh">
+          <svg class="icon"><use href="#i-redo"/></svg> ${t("outfit.refresh")}
+        </button>
+      </div>`;
+  host.querySelectorAll(".outfit-item[data-id]").forEach((el) => {
+    el.onclick = () => openSheet(Number(el.dataset.id));
+  });
+  $("#btn-refresh").onclick = () => loadSuggestions({ refresh: true });
 }
 
 /* --------------------------------------------------------------- Wardrobe */

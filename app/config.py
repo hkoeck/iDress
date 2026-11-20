@@ -18,6 +18,8 @@ class Settings:
     extractor: str
     gemini_api_key: str | None
     gemini_model: str
+    gemini_compose_model: str
+    composer: str
     lat: float
     lon: float
     run_worker: bool
@@ -41,6 +43,10 @@ def get_settings() -> Settings:
         extractor=env.get("IDRESS_EXTRACTOR", "fake").lower(),
         gemini_api_key=env.get("GEMINI_API_KEY") or None,
         gemini_model=env.get("GEMINI_MODEL", "gemini-flash-lite-latest"),
+        gemini_compose_model=env.get(
+            "GEMINI_COMPOSE_MODEL", env.get("GEMINI_MODEL", "gemini-flash-lite-latest")
+        ),
+        composer=env.get("IDRESS_COMPOSER", "heuristic").lower(),
         # Placeholder location (Vienna) until the real one is known.
         lat=float(env.get("IDRESS_LAT", "48.21")),
         lon=float(env.get("IDRESS_LON", "16.37")),
