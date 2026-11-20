@@ -12,11 +12,11 @@ Umschalten über ``IDRESS_EXTRACTOR=fake|gemini``.
 
 import base64
 import hashlib
-import os
 from pathlib import Path
 
 import httpx
 
+from .config import get_settings
 from .images import dominant_colors
 
 CATEGORIES = ["top", "bottom", "outer", "shoes", "accessory", "onepiece"]
@@ -47,6 +47,8 @@ MATERIALS = [
     ["Baumwolle"], ["Baumwolle", "Elastan"], ["Wolle"], ["Leinen"],
     ["Polyester"], ["Wolle", "Kaschmir"], ["Leder"],
 ]
+
+SEASON_SETS = [["spring", "autumn"], ["summer"], ["winter"], ["spring", "summer", "autumn"]]
 
 PATTERNS = ["solid", "solid", "solid", "striped", "checked", "printed"]
 
@@ -81,7 +83,8 @@ RESPONSE_SCHEMA = {
 
 PROMPT = """Du analysierst ein Foto eines einzelnen Kleidungsstücks für eine Garderoben-App.
 
-Ignoriere Hintergrund, Kleiderbügel, Beleuchtung und Falten — beschreibe nur das Kleidungsstück selbst.
+Ignoriere Hintergrund, Kleiderbügel, Beleuchtung und Falten —
+beschreibe nur das Kleidungsstück selbst.
 
 Felder:
 - warmth: 1 = für Hitze geeignet, 5 = für strengen Frost
@@ -125,9 +128,7 @@ class FakeExtractor:
             "formality": formality_pool[(seed >> 17) % len(formality_pool)],
             "water_resistant": category == "outer" and bool((seed >> 19) & 1),
             "layerable": category in ("top", "outer"),
-            "season_tags": [["spring", "autumn"], ["summer"], ["winter"], ["spring", "summer", "autumn"]][
-                (seed >> 23) % 4
-            ],
+            "season_tags": SEASON_SETS[(seed >> 23) % len(SEASON_SETS)],
             "_provider": "fake",
         }
 
@@ -178,12 +179,12 @@ class GeminiExtractor:
 
 
 def get_extractor():
-    choice = os.environ.get("IDRESS_EXTRACTOR", "fake").lower()
-    if choice == "gemini":
-        key = os.environ.get("GEMINI_API_KEY")
+    settings = get_settings()
+    if settings.extractor == "gemini":
+        key = settings.gemini_api_key
         if not key:
             raise RuntimeError("IDRESS_EXTRACTOR=gemini, aber GEMINI_API_KEY fehlt")
         # Model-ID bewusst über ENV: die hier hinterlegte Vorgabe ist nicht
         # verifiziert und muss gegen die aktuelle Google-Doku geprüft werden.
-        return GeminiExtractor(key, os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"))
+        return GeminiExtractor(key, settings.gemini_model)
     return FakeExtractor()

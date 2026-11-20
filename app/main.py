@@ -41,7 +41,7 @@ def _run_extraction(job_id: int, garment_id: int, lang: str = "de") -> None:
     if row is None or not row["photo_path"]:
         raise RuntimeError(f"garment {garment_id} ohne Foto")
 
-    path = db.PHOTO_DIR / row["photo_path"]
+    path = db.photo_dir() / row["photo_path"]
     result = extractor.extract(path, path.read_bytes(), lang)
 
     with db.connect() as conn:
@@ -151,7 +151,7 @@ async def create_garment(
         raise HTTPException(400, "leerer Upload")
 
     try:
-        full_name, thumb_name = process_upload(raw, db.PHOTO_DIR)
+        full_name, thumb_name = process_upload(raw, db.photo_dir())
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(415, f"Bild nicht lesbar: {type(exc).__name__}") from exc
 
@@ -258,7 +258,7 @@ def delete_garment(garment_id: int) -> None:
 
     for name in (row["photo_path"], row["thumb_path"]):
         if name:
-            (db.PHOTO_DIR / name).unlink(missing_ok=True)
+            (db.photo_dir() / name).unlink(missing_ok=True)
 
 
 @app.post("/api/garments/{garment_id}/reprocess", status_code=202)
@@ -286,7 +286,7 @@ def garment_photo(garment_id: int, size: str = Query("thumb", pattern="^(thumb|f
         raise HTTPException(404, "unbekanntes Kleidungsstück")
 
     name = row["thumb_path"] if size == "thumb" else row["photo_path"]
-    path = db.PHOTO_DIR / (name or "")
+    path = db.photo_dir() / (name or "")
     if not name or not path.is_file():
         raise HTTPException(404, "Foto fehlt")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})

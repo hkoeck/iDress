@@ -5,13 +5,12 @@ ohne Migrationsschritt laufen. Die Produktivfassung nutzt laut
 IMPLEMENTATION_PLAN.md SQLAlchemy + Alembic.
 """
 
+import contextlib
 import json
 import sqlite3
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-DB_PATH = DATA_DIR / "idress.db"
-PHOTO_DIR = DATA_DIR / "photos"
+from .config import get_settings
 
 JSON_COLUMNS = {
     "colors", "materials", "season_tags", "gemini_raw",
@@ -71,15 +70,19 @@ CREATE INDEX IF NOT EXISTS idx_garment_status ON garment(status);
 
 
 def connect() -> sqlite3.Connection:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    PHOTO_DIR.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH, timeout=10)
+    settings = get_settings()
+    settings.photo_dir.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(settings.db_path, timeout=10)
     conn.row_factory = sqlite3.Row
     # WAL: Leser blockieren den Schreiber nicht — relevant, weil der Job-Worker
     # parallel zu HTTP-Requests schreibt.
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     return conn
+
+
+def photo_dir() -> Path:
+    return get_settings().photo_dir
 
 
 def init() -> None:
@@ -91,13 +94,11 @@ def row_to_dict(row: sqlite3.Row | None) -> dict | None:
     if row is None:
         return None
     out = {}
-    for key in row.keys():
+    for key in row.keys():  # noqa: SIM118 - iterating a sqlite3.Row yields values
         value = row[key]
         if key in JSON_COLUMNS and isinstance(value, str):
-            try:
+            with contextlib.suppress(json.JSONDecodeError):
                 value = json.loads(value)
-            except json.JSONDecodeError:
-                pass
         if key in {"water_resistant", "layerable"}:
             value = bool(value)
         out[key] = value

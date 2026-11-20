@@ -1,0 +1,44 @@
+"""Settings from the environment, in one place.
+
+Read once per process via `get_settings()`. Tests change the environment and
+call `get_settings.cache_clear()`.
+"""
+
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+
+
+@dataclass(frozen=True)
+class Settings:
+    data_dir: Path
+    extractor: str
+    gemini_api_key: str | None
+    gemini_model: str
+    lat: float
+    lon: float
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "idress.db"
+
+    @property
+    def photo_dir(self) -> Path:
+        return self.data_dir / "photos"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    env = os.environ
+    return Settings(
+        data_dir=Path(env.get("IDRESS_DATA_DIR", PROJECT_DIR / "data")),
+        extractor=env.get("IDRESS_EXTRACTOR", "fake").lower(),
+        gemini_api_key=env.get("GEMINI_API_KEY") or None,
+        gemini_model=env.get("GEMINI_MODEL", "gemini-flash-lite-latest"),
+        # Placeholder location (Vienna) until the real one is known.
+        lat=float(env.get("IDRESS_LAT", "48.21")),
+        lon=float(env.get("IDRESS_LON", "16.37")),
+    )

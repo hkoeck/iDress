@@ -10,13 +10,12 @@ Frontend (static/i18n.js).
 """
 
 import datetime as dt
-import os
 
 import httpx
 
+from .config import get_settings
+
 # Platzhalter bis der Standort geklärt ist (offener Punkt §10 im Plan).
-LAT = float(os.environ.get("IDRESS_LAT", "48.21"))
-LON = float(os.environ.get("IDRESS_LON", "16.37"))
 
 FORMALITY_LEVELS = [1, 2, 3, 4, 5]
 
@@ -61,8 +60,8 @@ WEATHER_ICONS = {
 
 def fetch_weather(date: dt.date) -> dict:
     params = {
-        "latitude": LAT,
-        "longitude": LON,
+        "latitude": get_settings().lat,
+        "longitude": get_settings().lon,
         "daily": "temperature_2m_min,temperature_2m_max,precipitation_sum,"
                  "precipitation_probability_max,wind_speed_10m_max,weather_code",
         "timezone": "auto",

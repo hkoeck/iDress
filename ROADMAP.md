@@ -9,7 +9,7 @@ of appending.
 ## How we work through it
 
 - **One step = one commit.** Each step ends with tests green, `ruff` clean, and
-  its box ticked in this file in the same commit.
+  its heading marked `— done` in this file in the same commit.
 - **Done when** is the acceptance check for a step. If it cannot be met, the
   step is not done; change the plan here instead of quietly lowering the bar.
 - Commits carry no AI attribution trailers.
@@ -42,7 +42,7 @@ of appending.
 
 Goal: the draft becomes a codebase we can change safely.
 
-### 1.1 Tooling and configuration
+### 1.1 Tooling and configuration — done
 - `pyproject.toml` with dependencies, `uv.lock`, `requires-python = ">=3.15"`; dev group with `pytest`, `ruff`
 - `app/config.py`: all settings from env in one place (`IDRESS_DATA_DIR`, `IDRESS_EXTRACTOR`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `IDRESS_LAT`/`IDRESS_LON`); `db.py` uses `IDRESS_DATA_DIR` instead of a hard-coded path
 - `run-dev.sh` uses `uv run`; `tests/` with a fixture that gives every test its own temp data dir
