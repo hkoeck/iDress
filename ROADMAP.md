@@ -141,7 +141,7 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 
 ## M4 — Morning routine
 
-### 4.1 Notifier
+### 4.1 Notifier — done, manual ntfy send pending
 - Interface with `log` (default) and `ntfy` (URL, topic, publisher user and password from env; click action opens `#today`)
 - **Done when:** the `log` notifier is covered by tests, and one manual send to a test topic on the homeserver's ntfy arrives on the phone
 

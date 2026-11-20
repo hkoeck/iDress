@@ -1,0 +1,96 @@
+"""Notifications: `log` locally, `ntfy` on the homeserver.
+
+ntfy is published to with JSON (POST to the server root) rather than headers,
+because headers cannot carry umlauts and the message is German by default.
+"""
+
+import logging
+from dataclasses import dataclass
+
+import httpx
+
+from .config import get_settings
+
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Notification:
+    title: str
+    message: str
+    click: str | None = None  # URL opened when the notification is tapped
+    tags: tuple[str, ...] = ()
+
+
+class LogNotifier:
+    name = "log"
+
+    def __init__(self):
+        self.sent: list[Notification] = []
+
+    def send(self, notification: Notification) -> None:
+        self.sent.append(notification)
+        log.warning("notification: %s — %s (%s)", notification.title,
+                    notification.message.replace("\n", " / "), notification.click)
+
+
+class NtfyNotifier:
+    name = "ntfy"
+
+    def __init__(self, url: str, topic: str, user: str | None = None,
+                 password: str | None = None, client: httpx.Client | None = None):
+        self.url = url.rstrip("/")
+        self.topic = topic
+        self.auth = (user, password) if user and password else None
+        self.client = client or httpx.Client(timeout=15)
+
+    def send(self, notification: Notification) -> None:
+        body = {"topic": self.topic, "title": notification.title,
+                "message": notification.message, "tags": list(notification.tags)}
+        if notification.click:
+            body["click"] = notification.click
+        response = self.client.post(self.url, json=body, auth=self.auth)
+        response.raise_for_status()
+
+
+def get_notifier() -> LogNotifier | NtfyNotifier:
+    settings = get_settings()
+    if settings.notifier == "ntfy":
+        if not settings.ntfy_url or not settings.ntfy_topic:
+            raise RuntimeError("IDRESS_NOTIFIER=ntfy needs NTFY_URL and NTFY_TOPIC")
+        return NtfyNotifier(settings.ntfy_url, settings.ntfy_topic,
+                            settings.ntfy_user, settings.ntfy_password)
+    return LogNotifier()
+
+
+# The notification is the one server-side text the user reads; like the UI
+# strings in static/i18n.js, the German texts are locale data.
+TEXTS = {
+    "de": {"title": "Heute: {level}", "rain": "Regen", "dry": "trocken",
+           "levels": {1: "Lounge", 2: "Casual", 3: "Smart Casual", 4: "Business", 5: "Festlich"},
+           "empty": "Kein passendes Outfit — für heute fehlen Teile in der Garderobe."},
+    "en": {"title": "Today: {level}", "rain": "rain", "dry": "dry",
+           "levels": {1: "Lounge", 2: "Casual", 3: "Smart casual", 4: "Business", 5: "Formal"},
+           "empty": "No matching outfit — the wardrobe is missing items for today."},
+}
+
+
+def morning_notification(suggestions: dict, weather: dict, lang: str,
+                         public_url: str | None) -> Notification:
+    """Title with the dress code, weather line, the first outfit and its rationale."""
+    texts = TEXTS.get(lang, TEXTS["en"])
+    level = texts["levels"][suggestions["chosen_formality"]]
+    wet = weather["precip_probability"] >= 40 or weather["precipitation"] >= 1.0
+    lines = [f"{weather['temp_min']:.0f}–{weather['temp_max']:.0f} °C, "
+             f"{texts['rain'] if wet else texts['dry']}"]
+    if suggestions["outfits"]:
+        outfit = suggestions["outfits"][0]
+        lines.append(", ".join(item["subcategory"] or item["category"]
+                               for item in outfit["items"]))
+        if outfit.get("rationale"):
+            lines.append(outfit["rationale"])
+    else:
+        lines.append(texts["empty"])
+    click = f"{public_url.rstrip('/')}/#today" if public_url else None
+    return Notification(title=texts["title"].format(level=level), message="\n".join(lines),
+                        click=click, tags=("shirt",))

@@ -26,6 +26,14 @@ class Settings:
     retry_base_s: float
     temp_offset: float
     rest_days: int
+    notifier: str
+    ntfy_url: str | None
+    ntfy_topic: str | None
+    ntfy_user: str | None
+    ntfy_password: str | None
+    public_url: str | None
+    morning_at: str | None
+    lang: str
 
     @property
     def db_path(self) -> Path:
@@ -58,4 +66,15 @@ def get_settings() -> Settings:
         temp_offset=float(env.get("IDRESS_TEMP_OFFSET", "0")),
         # Tops, bottoms and one-pieces rest this many days after being worn.
         rest_days=int(env.get("IDRESS_REST_DAYS", "2")),
+        notifier=env.get("IDRESS_NOTIFIER", "log").lower(),
+        ntfy_url=env.get("NTFY_URL") or None,
+        ntfy_topic=env.get("NTFY_TOPIC") or None,
+        ntfy_user=env.get("NTFY_USER") or None,
+        ntfy_password=env.get("NTFY_PASSWORD") or None,
+        # Base URL the notification links to, e.g. https://idress.example.org
+        public_url=env.get("IDRESS_PUBLIC_URL") or None,
+        # Local time of the morning suggestion, "HH:MM"; unset = no scheduler.
+        morning_at=env.get("IDRESS_MORNING_AT") or None,
+        # Language of server-side texts (the notification).
+        lang=env.get("IDRESS_LANG", "de"),
     )
