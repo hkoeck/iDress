@@ -23,7 +23,7 @@ of appending.
 | AI | **Gemini via AI Studio**, plain REST with `httpx`, no SDK. Model **`gemini-flash-lite-latest`** for extraction and composition, overridable per task via env | Same setup as the homeserver's Grafana alert enricher. Plain REST keeps the image small. Switch a task to a bigger model only if the evaluation in step 2.3 shows a concrete failure. |
 | API key | **The homeserver key is fine for development** (`.env.local`, gitignored, sourced by `run-dev.sh`) | Using up quota is not a real risk here. |
 | Where it runs first | **Everything locally on the laptop** (M1–M4). Deployment to the homeserver is planned only afterwards (M5) | Fast iteration without a deploy loop. Everything external sits behind a provider interface with a local stand-in. |
-| Notifications | **ntfy** on the homeserver, same as Grafana alerts. Locally a `log` notifier | Already there; much simpler than Web Push/VAPID on iOS. |
+| Notifications | **Web Push from the PWA itself** (VAPID, `pywebpush`); `ntfy` and `log` stay as alternatives | Your choice (2026-11-21): the notification comes from iDress with its own icon and opens the app, no extra app needed. Needs iOS ≥ 16.4, HTTPS and the app added to the home screen; locally testable in Chrome on `localhost`. |
 | Calendar | **Deferred.** Calendar stays mocked; the dress-code slider covers it manually | Not needed to get value from the app. |
 | Database access | **stdlib `sqlite3` + numbered SQL migrations via `PRAGMA user_version`** (replaces SQLAlchemy + Alembic from the plan) | Single user, SQLite forever. A migration is a numbered `.sql` file. |
 | Borrowing code | wardrowbe (MIT): prompts and code may be reused with attribution. Libre Closet (AGPL): ideas only | License compatibility. |
@@ -152,6 +152,12 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 
 ---
 
+### 4.3 Web Push — done
+- VAPID key pair created on first start in the data directory; subscriptions in the database (migration 007); expired ones (404/410) are removed
+- Service worker shows the push and opens `#today` on tap; a settings row enables, tests and disables notifications, with a hint on iPhone when the app is not on the home screen yet
+- `IDRESS_NOTIFIER=webpush` sends the morning suggestion this way
+- **Done when:** in Chrome on `localhost`, enabling creates a subscription and the test push is accepted by the push service (checked with headless Chrome against FCM). On the iPhone it waits for HTTPS (M5)
+
 ## M5 — Homeserver (plan in detail once M1–M4 run locally)
 
 Starting point, not yet a plan:
@@ -161,7 +167,8 @@ Starting point, not yet a plan:
 - SQLite backup script (`sqlite3 .backup`) for restic
 - Ticket in GitLab `hkoeck/homeserver-infra`: role `idress`, `auth_mode: forward`, first self-built image, secrets via `env_file`, backup paths
 - iPhone: home-screen install, service worker and camera over HTTPS, upload POST passes Authelia
-- ntfy publisher user and topic for iDress; longer Authelia session so the notification tap does not land on the login page
+- iPhone: enable Web Push from the home-screen app; set `IDRESS_VAPID_SUBJECT` (Apple wants a real `mailto:` or https URL); the VAPID key in the data directory belongs in the backup
+- Longer Authelia session so the notification tap does not land on the login page
 - Scan the real wardrobe
 
 ## Backlog (ideas, unordered)

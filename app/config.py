@@ -32,6 +32,7 @@ class Settings:
     ntfy_user: str | None
     ntfy_password: str | None
     public_url: str | None
+    vapid_subject: str | None
     morning_at: str | None
     lang: str
 
@@ -73,6 +74,9 @@ def get_settings() -> Settings:
         ntfy_password=env.get("NTFY_PASSWORD") or None,
         # Base URL the notification links to, e.g. https://idress.example.org
         public_url=env.get("IDRESS_PUBLIC_URL") or None,
+        # Contact claim in Web Push requests ("mailto:..." or an https URL);
+        # defaults to IDRESS_PUBLIC_URL.
+        vapid_subject=env.get("IDRESS_VAPID_SUBJECT") or None,
         # Local time of the morning suggestion, "HH:MM"; unset = no scheduler.
         morning_at=env.get("IDRESS_MORNING_AT") or None,
         # Language of server-side texts (the notification).

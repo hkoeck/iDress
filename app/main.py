@@ -13,19 +13,19 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import Body, FastAPI, HTTPException, Query, UploadFile
+from fastapi import Body, FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
-from . import context, db
+from . import context, db, webpush
 from . import suggest as suggestions
 from .compose import get_composer
 from .config import get_settings
 from .extract import get_extractor
 from .images import process_upload
 from .models import ContextPatch, Feedback, GarmentAttributes, GarmentPatch
-from .notify import get_notifier, morning_notification
+from .notify import Notification, get_notifier, morning_notification
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 log = logging.getLogger(__name__)
@@ -256,7 +256,9 @@ app = FastAPI(title="iDress", docs_url="/api/docs", lifespan=lifespan)
 def health() -> dict:
     with db.connect() as conn:
         count = conn.execute("SELECT COUNT(*) AS n FROM garment").fetchone()["n"]
-    return {"status": "ok", "garments": count, "extractor": get_extractor().name}
+    settings = get_settings()
+    return {"status": "ok", "garments": count, "extractor": get_extractor().name,
+            "notifier": settings.notifier, "morning_at": settings.morning_at}
 
 
 @app.post("/api/garments", status_code=202)
@@ -697,6 +699,44 @@ def _public_outfit(outfit: dict) -> dict:
         **{k: v for k, v in outfit.items() if k != "items"},
         "items": [{k: item[k] for k in keep if k in item} for item in outfit["items"]],
     }
+
+
+# ------------------------------------------------------------------ web push
+
+class PushSubscription(BaseModel):
+    endpoint: str = Field(pattern=r"^https://")
+    keys: dict[str, str]
+
+
+@app.get("/api/push/key")
+def push_key() -> dict:
+    return {"public_key": webpush.public_key()}
+
+
+@app.post("/api/push/subscriptions", status_code=201)
+def push_subscribe(subscription: PushSubscription, request: Request) -> dict:
+    if not {"p256dh", "auth"} <= subscription.keys.keys():
+        raise HTTPException(422, "subscription keys need p256dh and auth")
+    webpush.save_subscription(subscription.endpoint, subscription.keys["p256dh"],
+                              subscription.keys["auth"], request.headers.get("user-agent"))
+    return {"subscriptions": len(webpush.subscriptions())}
+
+
+@app.delete("/api/push/subscriptions", status_code=204)
+def push_unsubscribe(payload: dict = Body(...)) -> None:
+    webpush.delete_subscription(str(payload.get("endpoint", "")))
+
+
+@app.post("/api/push/test")
+def push_test(payload: dict = Body(default={})) -> dict:
+    lang = payload.get("lang") if payload.get("lang") in ("de", "en") else "de"
+    text = {"de": ("iDress", "Benachrichtigungen funktionieren."),
+            "en": ("iDress", "Notifications work.")}[lang]
+    try:
+        sent = webpush.WebPushNotifier().send(Notification(*text, click="/#today"))
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return {"sent": sent}
 
 
 # ----------------------------------------------------------------- PWA assets

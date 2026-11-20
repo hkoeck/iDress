@@ -5,7 +5,8 @@ from tests.conftest import jpeg_bytes, seed_garment, upload
 
 def test_health(client):
     body = client.get("/api/health").json()
-    assert body == {"status": "ok", "garments": 0, "extractor": "fake"}
+    assert body == {"status": "ok", "garments": 0, "extractor": "fake",
+                    "notifier": "log", "morning_at": None}
 
 
 def test_upload_is_pending_until_the_job_runs(client):

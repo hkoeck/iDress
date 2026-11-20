@@ -39,7 +39,9 @@ IDRESS_COMPOSER=gemini
 | `GEMINI_COMPOSE_MODEL` | `GEMINI_MODEL` | model for composition |
 | `IDRESS_LAT` / `IDRESS_LON` | Vienna | weather location |
 | `IDRESS_MORNING_AT` | – | local time `HH:MM` of the morning suggestion; unset = off |
-| `IDRESS_NOTIFIER` | `log` | `log`, `ntfy` (or `webpush`, see below) |
+| `IDRESS_NOTIFIER` | `log` | `webpush`, `ntfy` or `log` |
+| `IDRESS_VAPID_SUBJECT` | `IDRESS_PUBLIC_URL` | contact claim for Web Push (`mailto:` or https URL) |
+| `NTFY_URL` / `NTFY_TOPIC` / `NTFY_USER` / `NTFY_PASSWORD` | – | only for `IDRESS_NOTIFIER=ntfy` |
 | `IDRESS_PUBLIC_URL` | – | base URL the notification opens |
 | `IDRESS_REST_DAYS` | `2` | days a worn top, bottom or one-piece is left out |
 | `IDRESS_TEMP_OFFSET` | `0` | > 0 if you get cold easily: the day counts as that many °C colder |

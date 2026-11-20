@@ -4,7 +4,7 @@
 
 // Bump the version whenever the shell files change; old caches are dropped
 // on activation.
-const SHELL = "idress-shell-v2";
+const SHELL = "idress-shell-v3";
 const ASSETS = [
   "/",
   "/static/app.css",
@@ -44,4 +44,33 @@ self.addEventListener("fetch", (event) => {
       })
       .catch(() => caches.match(event.request).then((hit) => hit || caches.match("/")))
   );
+});
+
+/* Web Push: the server sends {title, body, url}. */
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() }; }
+  event.waitUntil(self.registration.showNotification(data.title || "iDress", {
+    body: data.body || "",
+    icon: "/static/icon-192.png",
+    badge: "/static/icon-192.png",
+    tag: "idress-morning",  // a newer suggestion replaces the older one
+    data: { url: data.url || "/#today" },
+  }));
+});
+
+/* Tapping the notification focuses an open window or opens a new one. */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/#today", self.location.origin);
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (new URL(client.url).origin === target.origin) {
+        await client.focus();
+        return client.navigate(target.href);
+      }
+    }
+    return self.clients.openWindow(target.href);
+  })());
 });

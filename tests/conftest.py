@@ -24,8 +24,11 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("IDRESS_EXTRACTOR", "fake")
     monkeypatch.setenv("IDRESS_WORKER", "0")
     monkeypatch.setenv("IDRESS_RETRY_BASE_S", "0")
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_COMPOSE_MODEL", "IDRESS_COMPOSER",
+                 "IDRESS_NOTIFIER", "IDRESS_MORNING_AT", "IDRESS_PUBLIC_URL", "IDRESS_LANG",
+                 "IDRESS_TEMP_OFFSET", "IDRESS_REST_DAYS", "IDRESS_VAPID_SUBJECT",
+                 "NTFY_URL", "NTFY_TOPIC", "NTFY_USER", "NTFY_PASSWORD"):
+        monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
     yield get_settings()
     get_settings.cache_clear()

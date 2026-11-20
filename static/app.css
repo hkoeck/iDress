@@ -553,3 +553,4 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .decision-comment { flex: 1 1 100%; margin-top: 4px; padding: 8px 12px; border-radius: 10px;
                     border: none; background: var(--fill); color: var(--label); font: inherit;
                     font-size: 15px; }
+.push-actions { display: flex; gap: 6px; flex: none; }

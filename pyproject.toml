@@ -12,6 +12,7 @@ dependencies = [
     "pillow-heif",
     "python-multipart",
     "pydantic",
+    "pywebpush>=2.5.0",
 ]
 
 [dependency-groups]

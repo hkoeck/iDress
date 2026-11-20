@@ -53,8 +53,12 @@ class NtfyNotifier:
         response.raise_for_status()
 
 
-def get_notifier() -> LogNotifier | NtfyNotifier:
+def get_notifier():
     settings = get_settings()
+    if settings.notifier == "webpush":
+        from .webpush import WebPushNotifier
+
+        return WebPushNotifier()
     if settings.notifier == "ntfy":
         if not settings.ntfy_url or not settings.ntfy_topic:
             raise RuntimeError("IDRESS_NOTIFIER=ntfy needs NTFY_URL and NTFY_TOPIC")

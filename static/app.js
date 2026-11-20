@@ -739,6 +739,7 @@ function relocalize() {
   $("#nav-title").textContent = t(`tab.${state.tab}`);
   $("#large-title").textContent = t(`tab.${state.tab}`);
   renderLangSwitch();
+  renderPush();
   renderFilters();
   renderGrid();
   renderQueue();
@@ -749,6 +750,92 @@ function relocalize() {
     });
   }
   closeSheet();
+}
+
+/* ------------------------------------------------------------------- Push */
+
+const pushSupported = () =>
+  "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+// iOS only offers Web Push to apps added to the home screen.
+const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const standalone = () =>
+  window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+function urlBase64ToUint8Array(base64) {
+  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4))
+    .replace(/-/g, "+").replace(/_/g, "/");
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+}
+
+async function currentSubscription() {
+  const registration = await navigator.serviceWorker.ready;
+  return registration.pushManager.getSubscription();
+}
+
+async function renderPush() {
+  const actions = $("#push-actions");
+  const hint = $("#push-hint");
+  const morning = state.health?.morning_at;
+  hint.textContent = morning ? t("push.at", { time: morning }) : t("push.no_time");
+
+  if (!pushSupported()) {
+    hint.textContent = isIos() && !standalone() ? t("push.ios_home") : t("push.unsupported");
+    actions.innerHTML = "";
+    return;
+  }
+  if (Notification.permission === "denied") {
+    hint.textContent = t("push.denied");
+    actions.innerHTML = "";
+    return;
+  }
+  const subscription = await currentSubscription().catch(() => null);
+  actions.innerHTML = subscription
+    ? `<button class="btn btn-tinted btn-compact" id="push-test">${t("push.test")}</button>
+       <button class="btn btn-plain btn-compact" id="push-off">${t("push.off")}</button>`
+    : `<button class="btn btn-filled btn-compact" id="push-on">${t("push.on")}</button>`;
+  $("#push-on")?.addEventListener("click", enablePush);
+  $("#push-off")?.addEventListener("click", disablePush);
+  $("#push-test")?.addEventListener("click", testPush);
+}
+
+async function enablePush() {
+  try {
+    // Must run directly from the tap: iOS rejects permission requests otherwise.
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") { renderPush(); return; }
+    const { public_key: key } = await api("/api/push/key");
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key),
+    });
+    await api("/api/push/subscriptions", {
+      method: "POST", body: JSON.stringify(subscription.toJSON()),
+    });
+    toast(t("push.enabled"));
+  } catch (error) {
+    toast(t("push.error", { error: error.message }));
+  }
+  renderPush();
+}
+
+async function disablePush() {
+  const subscription = await currentSubscription();
+  if (subscription) {
+    await api("/api/push/subscriptions", {
+      method: "DELETE", body: JSON.stringify({ endpoint: subscription.endpoint }),
+    }).catch(() => {});
+    await subscription.unsubscribe();
+  }
+  renderPush();
+}
+
+async function testPush() {
+  try {
+    const result = await api("/api/push/test", { method: "POST", body: JSON.stringify({ lang }) });
+    toast(t("push.test_sent", { count: result.sent }));
+  } catch (error) {
+    toast(t("push.error", { error: error.message }));
+  }
 }
 
 /* ------------------------------------------------------------------- Setup */
@@ -809,6 +896,7 @@ function init() {
 
   api("/api/health").then((health) => {
     state.health = health;
+    renderPush();
     $("#sidebar-foot").textContent = t("foot.status", {
       extractor: health.extractor, count: health.garments,
     });
