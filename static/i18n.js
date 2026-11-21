@@ -235,6 +235,7 @@ const STRINGS = {
     "push.enabled": "Benachrichtigungen aktiviert",
     "push.test_sent": "Test an {count} Gerät(e) gesendet",
     "push.error": "Benachrichtigung: {error}",
+    "session.expired": "Sitzung abgelaufen, bitte neu anmelden",
 
     "toast.deleted": "Gelöscht",
     "toast.confirmed": "Bestätigt",
@@ -524,6 +525,7 @@ const STRINGS = {
     "push.enabled": "Notifications enabled",
     "push.test_sent": "Test sent to {count} device(s)",
     "push.error": "Notification: {error}",
+    "session.expired": "Session expired, please log in again",
 
     "toast.deleted": "Deleted",
     "toast.confirmed": "Confirmed",

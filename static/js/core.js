@@ -38,8 +38,25 @@ export function garmentName(garment) {
     || t("detail.unknown");
 }
 
+/* An expired Authelia session answers API calls with a cross-origin redirect.
+   A full page load lets Authelia show its login and return to the app. The
+   guard stops a reload loop if the login does not fix it. */
+const LOGIN_GUARD = "idress.login_redirect";
+const LOGIN_GUARD_MS = 30000;
+
+function goToLogin() {
+  try {
+    const last = Number(sessionStorage.getItem(LOGIN_GUARD));
+    if (Date.now() - last < LOGIN_GUARD_MS) return false;
+    sessionStorage.setItem(LOGIN_GUARD, String(Date.now()));
+  } catch { return false; }
+  location.replace("/");
+  return true;
+}
+
 export async function api(path, options = {}) {
   const response = await fetch(path, {
+    redirect: "manual",
     headers: {
       ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       // Every request is made for the chosen profile.
@@ -48,6 +65,10 @@ export async function api(path, options = {}) {
     },
     ...options,
   });
+  if (response.type === "opaqueredirect") {
+    if (goToLogin()) return new Promise(() => {});  // the page is about to unload
+    throw new Error(t("session.expired"));
+  }
   if (!response.ok) {
     let detail = response.statusText;
     try {
