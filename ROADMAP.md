@@ -298,6 +298,10 @@ with hard rules first. Taken over where it fits:
 - Two new visual styles, Material and iOS, checked against the Material 3 tokens and Apple's Human Interface Guidelines
 - Outfit collages without holes
 
+## Release 0.1.4 — 2026-11-21
+
+- Motto of the day for today or tomorrow (M11, migration 014)
+
 ## CI and releases — done
 
 - Forgejo Actions with a runner on the homeserver (infra#471). The chain: tag `X.Y.Z` → runner tests and builds → registry → `container_sources.yml` picks up the tag like for any upstream image

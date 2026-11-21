@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.4 — 2026-11-21
+
+- **Motto of the day:** set a free-text motto such as "all in blue" on the Today
+  screen. The AI suggestions follow it as far as your wardrobe allows, within
+  the weather and the dress code
+- Today and Tomorrow switch: a motto set in the evening reaches the next
+  morning's notification. Tomorrow's looks can be edited and rated, but not yet
+  marked as worn
+- Each person has their own motto. The text is sent to Gemini with the
+  suggestion request
+- If the looks were made without AI, the app says that the motto was not applied
+
+**Upgrade:** database migration 014 runs on start. No configuration changes. The
+app shell changes, so installed apps update their cached files on the next
+start.
+
 ## 0.1.3 — 2026-11-21
 
 - New style **Material**: Android look with tonal surfaces and six accent
