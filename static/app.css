@@ -637,7 +637,9 @@ h1, h2, h3, p { margin: 0; }
 .fav { color: var(--hint); }
 .fav-toggle.is-on { color: var(--ink); }
 .demo-offer { margin-top: 18px; display: grid; gap: 10px; justify-items: center; }
-.demo-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .notice .demo-offer { justify-items: start; }
-.notice .demo-buttons { justify-content: flex-start; }
 .look-gap { font-size: 13px; color: var(--hint); margin-top: 6px; }
+.demo-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+               gap: 6px 14px; padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
+               background: var(--ink); color: var(--bg); font-size: 13px; font-weight: 600; }
+.demo-banner .link { color: var(--bg); }

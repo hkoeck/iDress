@@ -9,6 +9,7 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from .config import get_settings
@@ -23,12 +24,38 @@ IntegrityError = sqlite3.IntegrityError
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
+# Which data set requests and jobs work on: the real one ("main") or the demo
+# world in <data>/demo. Set per request by the middleware in main.py.
+DATASETS = ("main", "demo")
+_dataset: ContextVar[str] = ContextVar("dataset", default="main")
+
+
+def current_dataset() -> str:
+    return _dataset.get()
+
+
+@contextmanager
+def use_dataset(name: str) -> Iterator[None]:
+    if name not in DATASETS:
+        raise ValueError(name)
+    token = _dataset.set(name)
+    try:
+        yield
+    finally:
+        _dataset.reset(token)
+
+
+def data_root(name: str | None = None) -> Path:
+    base = get_settings().data_dir
+    return base / "demo" if (name or current_dataset()) == "demo" else base
+
+
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     """A connection that commits on success, rolls back on error, and is closed."""
-    settings = get_settings()
-    settings.photo_dir.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(settings.db_path, timeout=10)
+    root = data_root()
+    (root / "photos").mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(root / "idress.db", timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     try:
@@ -42,7 +69,7 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 
 def photo_dir() -> Path:
-    return get_settings().photo_dir
+    return data_root() / "photos"
 
 
 def migrations() -> list[tuple[int, Path]]:

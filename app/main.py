@@ -8,11 +8,13 @@ notification), webpush, persons (profiles).
 import hashlib
 import threading
 from contextlib import asynccontextmanager
+from http.cookies import SimpleCookie
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from . import day, db, demo, garments, outfits, persons, style, webpush
 from .config import get_settings
@@ -34,7 +36,30 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+class DatasetMiddleware:
+    """Point each request at the real data or, with the demo cookie, the demo world.
+
+    Plain ASGI rather than BaseHTTPMiddleware, so the context variable reaches
+    the endpoint (sync endpoints run in a thread pool that copies the context).
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        cookies = SimpleCookie(dict(scope["headers"]).get(b"cookie", b"").decode("latin-1"))
+        name = "demo" if cookies.get(demo.COOKIE) and cookies[demo.COOKIE].value == "1" else "main"
+        if name == "demo":
+            await run_in_threadpool(demo.ensure_demo)
+        with db.use_dataset(name):
+            await self.app(scope, receive, send)
+
+
 app = FastAPI(title="iDress", docs_url="/api/docs", lifespan=lifespan)
+app.add_middleware(DatasetMiddleware)
 for module in (persons, style, garments, demo, day, outfits, webpush):
     app.include_router(module.router)
 
@@ -44,7 +69,8 @@ def health() -> dict:
     with db.connect() as conn:
         count = conn.execute("SELECT COUNT(*) AS n FROM garment").fetchone()["n"]
     settings = get_settings()
-    return {"status": "ok", "version": settings.version, "garments": count,
+    return {"status": "ok", "version": settings.version, "demo": db.current_dataset() == "demo",
+            "garments": count,
             "extractor": get_extractor().name, "composer": settings.composer,
             "notifier": settings.notifier}
 

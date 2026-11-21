@@ -60,8 +60,9 @@ One container serves API and PWA on port 8099; all state (SQLite, photos,
 VAPID key) lives in the `/data` volume. It runs as an unprivileged user, sets
 `TZ=Europe/Vienna` and has a health check on `/api/health`. Behind a reverse
 proxy it trusts the forwarded headers. Web Push and installing the PWA on an
-iPhone need HTTPS. An empty profile can load a demo wardrobe (men's or
-women's) and remove it again later.
+iPhone need HTTPS. Demo mode (profile menu, or the button in an empty
+wardrobe) opens a separate, ready-made demo world in `/data/demo`; the real
+data is never touched, and the demo can be reset.
 
 ## Test
 

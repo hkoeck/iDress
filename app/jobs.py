@@ -143,10 +143,16 @@ def process_pending_jobs() -> int:
 
 
 def worker_loop() -> None:
-    """Poll the job table until the process ends."""
+    """Poll the job tables of the real data and, once it exists, the demo world."""
     while True:
         try:
-            if process_pending_jobs() == 0:
+            ran = 0
+            for name in db.DATASETS:
+                if name == "demo" and not (db.data_root("demo") / "idress.db").exists():
+                    continue
+                with db.use_dataset(name):
+                    ran += process_pending_jobs()
+            if ran == 0:
                 time.sleep(0.5)
         except Exception:  # noqa: BLE001 - the worker must never die
             time.sleep(2)

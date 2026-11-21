@@ -6,7 +6,7 @@ from tests.conftest import jpeg_bytes, seed_garment, upload
 
 def test_health(client):
     body = client.get("/api/health").json()
-    assert body == {"status": "ok", "version": body["version"], "garments": 0,
+    assert body == {"status": "ok", "version": body["version"], "demo": False, "garments": 0,
                     "extractor": "fake", "composer": "heuristic", "notifier": "log"}
 
 

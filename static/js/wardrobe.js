@@ -2,7 +2,7 @@
 
 import { t } from "/static/i18n.js";
 import {
-  $, FILTERS, api, demoOffer, escapeHtml, garmentName, photoUrl, state, toast, wireDemoButtons
+  $, FILTERS, api, demoButton, escapeHtml, garmentName, photoUrl, state, toast, wireDemoButton
 } from "/static/js/core.js";
 import {
   refreshQueue
@@ -63,11 +63,9 @@ export function renderGrid() {
   const empty = state.garments.length === 0 && state.filter === "all" && !state.query;
   $("#wardrobe-empty").hidden = !empty;
   if (empty) {
-    demoOffer().then((html) => {
-      const host = $("#demo-offer");
-      host.innerHTML = html;
-      wireDemoButtons(host, loadGarments);
-    }).catch(() => {});
+    const host = $("#demo-offer");
+    host.innerHTML = demoButton();
+    wireDemoButton(host);
   }
   grid.innerHTML = state.garments.map((garment) => {
     const pending = garment.extract_state === "pending";

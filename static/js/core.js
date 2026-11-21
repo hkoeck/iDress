@@ -94,29 +94,25 @@ export function renderSegmented(el, items, activeValue, onPick) {
 
 /* ------------------------------------------------------------------- Demo */
 
-// An empty profile can load an example wardrobe; the server marks it as demo.
-export async function demoOffer() {
-  const { sets, loaded } = await api("/api/demo");
-  if (loaded || !sets.length) return "";
-  return `
-    <p class="muted">${t("demo.offer")}</p>
-    <div class="demo-buttons">${sets.map((set) => `
-      <button class="btn btn-quiet btn-compact" data-demo="${set.key}">
-        ${t(`demo.set.${set.key}`)} (${set.count})</button>`).join("")}</div>`;
+// Demo mode is a separate, ready-made data set; the server keeps the choice in
+// a cookie (so photos follow it too). Switching reloads the app.
+export const inDemo = () => document.cookie.split("; ").includes("idress_demo=1");
+
+export async function setDemo(on) {
+  await api(`/api/demo/${on ? "on" : "off"}`, { method: "POST" });
+  location.reload();
 }
 
-export function wireDemoButtons(host, onLoaded) {
-  host.querySelectorAll("[data-demo]").forEach((button) => {
-    button.onclick = async () => {
-      button.disabled = true;
-      button.textContent = t("demo.loading");
-      try {
-        const { loaded } = await api(`/api/demo/${button.dataset.demo}`, { method: "POST" });
-        toast(t("demo.loaded", { count: loaded }));
-        onLoaded();
-      } catch (error) { toast(error.message); button.disabled = false; }
-    };
-  });
+export function demoButton() {
+  return inDemo() ? "" : `
+    <div class="demo-offer">
+      <p class="muted">${t("demo.offer")}</p>
+      <button class="btn btn-quiet btn-compact" data-demo-on>${t("demo.try")}</button>
+    </div>`;
+}
+
+export function wireDemoButton(host) {
+  host.querySelector("[data-demo-on]")?.addEventListener("click", () => setDemo(true));
 }
 
 /* ------------------------------------------------------------------ Modal */

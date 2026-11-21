@@ -2,7 +2,7 @@
 
 import { applyStaticStrings, lang, setLang, t } from "/static/i18n.js";
 import {
-  $, $$, api, state, toast
+  $, $$, api, inDemo, setDemo, state, toast
 } from "/static/js/core.js";
 import {
   setTab, tabFromHash, updateNavbar
@@ -100,6 +100,20 @@ export function init() {
   $$(".avatar-button").forEach((button) => {
     button.onclick = () => openPersonPicker();
   });
+  if (inDemo()) {
+    const banner = $("#demo-banner");
+    banner.hidden = false;
+    banner.innerHTML = `
+      <span>${t("demo.banner")}</span>
+      <button class="link" id="demo-reset">${t("demo.reset")}</button>
+      <button class="link" id="demo-exit">${t("demo.exit")}</button>`;
+    $("#demo-exit").onclick = () => setDemo(false);
+    $("#demo-reset").onclick = async () => {
+      if (!confirm(t("demo.reset_confirm"))) return;
+      await api("/api/demo/reset", { method: "POST" });
+      location.reload();
+    };
+  }
   state.tab = tabFromHash();
   loadPersons().catch((error) => toast(error.message));
 

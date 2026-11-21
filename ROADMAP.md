@@ -272,6 +272,11 @@ with hard rules first. Taken over where it fits:
 - Version from `pyproject.toml` in `/api/health` and the sidebar
 - Release: git tag `0.1.0-beta.1` on Forgejo. **The image is not in the Forgejo registry:** `/v2/` sits behind Authelia, so `podman push` from the laptop cannot authenticate. The image is saved as `dist/idress-0.1.0-beta.1.tar` (local only)
 
+## Beta 0.1.0-beta.2 — 2026-11-21
+
+- Demo mode replaces loading example garments into a real profile: a separate data set in `<data>/demo` (own SQLite file and photos), selected per browser by a cookie and a plain ASGI middleware (`db.use_dataset`). Built on first use from the bundle (no model calls) with two demo people, Max and Lena, their style profiles and six worn days; "Reset" rebuilds it. The worker serves both data sets; the morning job only the real one
+- Tested in the browser: enter from an empty wardrobe, banner, 49 garments and three looks, delete stays in the demo, reset restores, exit returns to the untouched real data
+
 ## M5 — Homeserver (plan in detail once M1–M8 run locally)
 
 Starting point, not yet a plan:

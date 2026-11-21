@@ -2,7 +2,7 @@
 
 import { AVAILABLE_LANGS, lang, setLang, t } from "/static/i18n.js";
 import {
-  $, $$, PATTERNS, api, closeModal, escapeHtml, openModal, renderSegmented, state, toast
+  $, $$, PATTERNS, api, closeModal, escapeHtml, inDemo, openModal, renderSegmented, setDemo, state, toast
 } from "/static/js/core.js";
 import {
   relocalize, setTab
@@ -197,23 +197,7 @@ export function openPersonPicker({ firstStart = false } = {}) {
   };
   $("#picker-close")?.addEventListener("click", () => { host.hidden = true; });
   $("#profile-form")?.addEventListener("submit", saveProfile);
-  if (!firstStart && state.person) {
-    api("/api/demo").then(({ loaded }) => {
-      if (!loaded || host.hidden) return;
-      const button = document.createElement("button");
-      button.className = "btn btn-quiet";
-      button.textContent = t("demo.remove", { count: loaded });
-      button.onclick = async () => {
-        if (!confirm(t("demo.remove_confirm", { count: loaded }))) return;
-        await api("/api/demo", { method: "DELETE" });
-        host.hidden = true;
-        toast(t("demo.removed"));
-        loadGarments();
-        if (state.tab === "today") loadSuggestions({ refresh: true });
-      };
-      $("#profile-form")?.after(button);
-    }).catch(() => {});
-  }
+  $("#demo-switch")?.addEventListener("click", () => setDemo(!inDemo()));
   $("#open-style")?.addEventListener("click", () => { host.hidden = true; openStyleEditor(); });
   if (!firstStart && state.person) {
     renderLangSwitch();
@@ -330,6 +314,10 @@ export function renderAppSettings() {
         <div class="segmented segmented-inline" id="lang-switch"></div></div>
       <div class="setting-row"><span>${t("settings.style")}</span>
         <div class="segmented segmented-inline" id="style-switch"></div></div>
+      <div class="setting-row"><span>${t("demo.mode")}<br>
+          <span class="muted">${t("demo.mode_hint")}</span></span>
+        <button class="switch ${inDemo() ? "is-on" : ""}" id="demo-switch"
+                aria-label="${t("demo.mode")}"></button></div>
       <div class="setting-row" id="push-row">
         <span>${t("settings.push")}<br><span class="muted" id="push-hint"></span></span>
         <div class="push-actions" id="push-actions"></div></div>
@@ -410,7 +398,7 @@ export function choosePerson(person) {
   if (!person) return;
   const changed = state.person?.id !== person.id;
   state.person = person;
-  try { localStorage.setItem("idress.person", String(person.id)); } catch { /* private mode */ }
+  try { localStorage.setItem(personKey(), String(person.id)); } catch { /* private mode */ }
   renderAvatar();
   renderPush();
   if (!changed) return;
@@ -422,12 +410,15 @@ export function choosePerson(person) {
   loadGarments();
 }
 
+export // The chosen profile is remembered separately for the real data and the demo.
+const personKey = () => (inDemo() ? "idress.person.demo" : "idress.person");
+
 export async function loadPersons() {
   const { persons, suggested, colors } = await api("/api/persons");
   state.persons = persons;
   state.colors = colors;
   let stored = null;
-  try { stored = Number(localStorage.getItem("idress.person")); } catch { /* private mode */ }
+  try { stored = Number(localStorage.getItem(personKey())); } catch { /* private mode */ }
   const pick = persons.find((p) => p.id === stored)
     || persons.find((p) => p.id === suggested)
     || (persons.length === 1 ? persons[0] : null);

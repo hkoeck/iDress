@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-beta.2 — 2026-11-21
+
+- Demo mode instead of loading example garments into a real profile: a
+  switch in the profile menu (or the button in an empty wardrobe) opens a
+  separate, ready-made demo world with its own database and photos — Max and
+  Lena with 49 analysed garments each, a style profile and a few worn days.
+  A banner shows the mode; "Reset" restores the demo, "Exit" returns to the
+  real data, which stays untouched throughout
+- Uploads in demo mode are analysed like real ones and stay in the demo
+
 ## 0.1.0-beta.1 — 2026-11-21
 
 First beta, for running in a container behind a reverse proxy.
@@ -16,6 +26,7 @@ First beta, for running in a container behind a reverse proxy.
   patterns, own rules, favourites), with a proposal from feedback
 - Morning notification per person via Web Push (or ntfy)
 - Demo wardrobes (men's and women's, 49 pieces each) for empty profiles
+  (replaced by demo mode in beta.2)
 - Two visual styles, Atelier and Studio, light and dark; German and English
 
 Known limits: no calendar connection yet; Web Push and installing the PWA
