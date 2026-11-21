@@ -163,8 +163,11 @@ def test_service_worker_caches_every_shell_module():
     from pathlib import Path
 
     sw = Path("static/sw.js").read_text()
-    for name in ("app.js", "i18n.js", "app.css"):
+    for name in ("i18n.js", "app.css"):
         assert f"/static/{name}" in sw
+    # Every ES module of the app is part of the shell.
+    for module in Path("static/js").glob("*.js"):
+        assert f"/static/js/{module.name}" in sw, module.name
 
 
 def test_suggestions_accept_the_level_being_saved(client):

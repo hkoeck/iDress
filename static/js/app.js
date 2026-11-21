@@ -1,0 +1,111 @@
+/* iDress — PWA entry point. Vanilla ES modules, no build step. */
+
+import { applyStaticStrings, lang, setLang, t } from "/static/i18n.js";
+import {
+  $, $$, api, state, toast
+} from "/static/js/core.js";
+import {
+  setTab, tabFromHash, updateNavbar
+} from "/static/js/nav.js";
+import {
+  shoot, startCamera, stopCamera, uploadFiles
+} from "/static/js/scan.js";
+import {
+  loadPersons, openPersonPicker, renderLangSwitch, renderPush
+} from "/static/js/settings.js";
+import {
+  closeSheet, openSheet
+} from "/static/js/sheet.js";
+import {
+  loadGarments
+} from "/static/js/wardrobe.js";
+
+/* ------------------------------------------------------------------- Setup */
+
+export function init() {
+  setLang(lang);
+  applyStaticStrings();
+  renderLangSwitch();
+
+  $$("[data-tab]").forEach((el) => {
+    el.addEventListener("click", (event) => {
+      event.preventDefault();
+      setTab(el.dataset.tab);
+    });
+  });
+
+  window.addEventListener("hashchange", () => setTab(tabFromHash(), { pushHash: false }));
+
+  $("#scroll").addEventListener("scroll", updateNavbar, { passive: true });
+
+  $("#file-input").onchange = (event) => {
+    uploadFiles(Array.from(event.target.files));
+    event.target.value = "";
+  };
+
+  const dropzone = $("#dropzone");
+  ["dragenter", "dragover"].forEach((type) =>
+    dropzone.addEventListener(type, (event) => {
+      event.preventDefault();
+      dropzone.classList.add("is-over");
+    }));
+  ["dragleave", "drop"].forEach((type) =>
+    dropzone.addEventListener(type, () => dropzone.classList.remove("is-over")));
+  dropzone.addEventListener("drop", (event) => {
+    event.preventDefault();
+    const images = Array.from(event.dataTransfer.files)
+      .filter((file) => file.type.startsWith("image/"));
+    if (images.length) uploadFiles(images);
+  });
+
+  $("#btn-manual").onclick = async () => {
+    try {
+      const created = await api("/api/garments/manual", {
+        method: "POST",
+        body: JSON.stringify({
+          category: "top", subcategory: t("manual.name"), pattern: "solid",
+          colors: [{ name: "", hex: "#888888" }], warmth: 3, formality: 3,
+        }),
+      });
+      openSheet(created.id);
+      loadGarments();
+    } catch (error) { toast(error.message); }
+  };
+  $("#btn-camera").onclick = startCamera;
+  $("#btn-camera-cancel").onclick = stopCamera;
+  $("#btn-shutter").onclick = shoot;
+
+  $("#sheet-close").onclick = closeSheet;
+  $("#sheet-backdrop").addEventListener("click", (event) => {
+    if (event.target.id === "sheet-backdrop") closeSheet();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeSheet();
+  });
+
+  $("#search").addEventListener("input", (event) => {
+    state.query = event.target.value.trim();
+    clearTimeout(state.searchTimer);
+    state.searchTimer = setTimeout(loadGarments, 220);
+  });
+
+  api("/api/health").then((health) => {
+    state.health = health;
+    renderPush();
+    $("#sidebar-foot").textContent = t("foot.status", {
+      extractor: health.extractor, count: health.garments,
+    });
+  }).catch(() => {});
+
+  $$(".avatar-button").forEach((button) => {
+    button.onclick = () => openPersonPicker();
+  });
+  state.tab = tabFromHash();
+  loadPersons().catch((error) => toast(error.message));
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+}
+
+document.addEventListener("DOMContentLoaded", init);

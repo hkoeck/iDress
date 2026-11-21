@@ -1,0 +1,339 @@
+/* The Today screen: greeting, weather, dress code, looks and their editing. */
+
+import { lang, t, weatherLabel } from "/static/i18n.js";
+import {
+  $, api, closeModal, escapeHtml, garmentName, openModal, photoUrl, state, toast
+} from "/static/js/core.js";
+import {
+  openSheet
+} from "/static/js/sheet.js";
+
+/* ------------------------------------------------------------------ Today */
+
+export async function loadToday() {
+  renderGreeting();
+  try {
+    state.context = await api("/api/context");
+    renderWeather();
+    renderDresscode();
+    loadSuggestions();
+  } catch (error) {
+    $("#weather-line").innerHTML =
+      `<span class="muted">${escapeHtml(t("today.context_error", { error: error.message }))}</span>`;
+  }
+}
+
+export function renderGreeting() {
+  const now = new Date();
+  const hour = now.getHours();
+  const part = hour < 11 ? "morning" : hour < 17 ? "day" : "evening";
+  $("#greeting").textContent = t(`greeting.${part}`, { name: state.person?.name || "" });
+  $("#today-date").textContent = now.toLocaleDateString(lang, {
+    weekday: "long", day: "numeric", month: "long",
+  });
+}
+
+export function renderWeather() {
+  const w = state.context.weather_json;
+  const rain = w.precip_probability >= 40 || w.precipitation >= 1;
+  $("#weather-line").innerHTML = `
+    <svg class="weather-icon"><use href="#i-${w.icon}"/></svg>
+    <span class="weather-temps">${Math.round(w.temp_min)}–${Math.round(w.temp_max)}°</span>
+    <span class="weather-chip">${escapeHtml(weatherLabel(w.weather_code))}</span>
+    <span class="weather-chip ${rain ? "is-wet" : ""}">${t("today.rain", { rain: w.precip_probability })}</span>
+    <span class="weather-chip">${t("today.wind", { wind: Math.round(w.wind_max) })}</span>
+    ${w.source === "mock" ? `<span class="weather-chip">${t("today.offline")}</span>` : ""}`;
+}
+
+export function renderDresscode() {
+  const ctx = state.context;
+  const host = $("#dresscode");
+  host.innerHTML = ctx.formality_levels.map((level) => `
+    <button class="pill ${level === ctx.chosen_formality ? "is-active" : ""}
+                   ${level === ctx.derived_formality ? "is-suggested" : ""}"
+            data-level="${level}" role="tab">${t(`formality.short.${level}`)}</button>`).join("");
+  host.querySelectorAll(".pill").forEach((pill) => {
+    pill.onclick = () => chooseFormality(Number(pill.dataset.level));
+  });
+
+  const reason = t(ctx.derived_reason, ctx.derived_reason_args || {});
+  const el = $("#dresscode-reason");
+  if (ctx.overridden_at) {
+    // The reason can carry text from outside (a calendar name later): escape it.
+    el.innerHTML = t("dresscode.overridden", {
+      level: escapeHtml(t(`formality.${ctx.derived_formality}`)), reason: escapeHtml(reason),
+    }) + ` <button class="link" id="reset-dresscode">${t("dresscode.reset")}</button>`;
+    $("#reset-dresscode").onclick = () => chooseFormality(ctx.derived_formality);
+  } else {
+    el.textContent = t("dresscode.suggested", { reason });
+  }
+}
+
+// Level changes are sent one after another: parallel requests could reach the
+// server, or come back, in a different order than they were tapped.
+export let contextQueue = Promise.resolve();
+export let contextVersion = 0;
+
+export function chooseFormality(level) {
+  const version = ++contextVersion;
+  const ctx = state.context;
+  // Show the choice at once; the server answer only fills in the details.
+  state.context = {
+    ...ctx,
+    chosen_formality: level,
+    overridden_at: level === ctx.derived_formality ? null : "pending",
+  };
+  renderDresscode();
+  loadSuggestions();
+  contextQueue = contextQueue
+    .then(() => api("/api/context", {
+      method: "PATCH",
+      body: JSON.stringify({ date: ctx.date, chosen_formality: level }),
+    }))
+    .then((saved) => {
+      if (version === contextVersion) { state.context = saved; renderDresscode(); }
+    })
+    .catch((error) => toast(error.message));
+}
+
+export let suggestionRequest = 0;
+
+// Main pieces get more room in the collage than shoes and accessories.
+export const BIG_ROLES = ["top", "onepiece"];
+export const TALL_ROLES = ["bottom", "outer"];
+
+export function lookItem(item, index) {
+  const size = BIG_ROLES.includes(item.role) ? "is-big" : TALL_ROLES.includes(item.role) ? "is-tall" : "";
+  return `
+    <button class="look-item outfit-item ${size}" data-outfit="${index}" data-id="${item.id}">
+      <span class="look-photo" style="background-image:url('${photoUrl(item)}')"></span>
+      <span class="look-label">${escapeHtml(garmentName(item))}</span>
+    </button>`;
+}
+
+export function renderLook(outfit, index, result) {
+  const headline = outfit.headline
+    || t("outfit.headline", { level: t(`formality.${result.chosen_formality}`) });
+  const order = ["onepiece", "top", "bottom", "outer", "shoes", "legwear", "accessory"];
+  const items = [...outfit.items].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+  return `
+    <article class="look outfit ${outfit.decision === "worn" ? "is-worn" : ""}">
+      <div class="look-collage">
+        ${items.map((item) => lookItem(item, index)).join("")}
+        ${outfit.decision === "worn" ? "" : `
+          <button class="look-add outfit-add" data-outfit="${index}" aria-label="${t("outfit.add_piece")}">
+            <span>+</span></button>`}
+      </div>
+      <div class="look-text">
+        ${outfit.decision === "worn" ? `<span class="badge">${t("outfit.worn_badge")}</span>` : ""}
+        <h3 class="look-title">${escapeHtml(headline)}</h3>
+        <p class="look-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</p>
+      </div>
+      <div class="outfit-actions" data-index="${index}">${renderDecision(outfit)}</div>
+    </article>`;
+}
+
+export function renderLookDots(count) {
+  const dots = $("#look-dots");
+  dots.innerHTML = count > 1
+    ? Array.from({ length: count }, (_, i) => `<span class="${i === 0 ? "is-active" : ""}"></span>`).join("")
+    : "";
+  const host = $("#outfits");
+  host.onscroll = () => {
+    const index = Math.round(host.scrollLeft / (host.firstElementChild?.offsetWidth || 1));
+    dots.querySelectorAll("span").forEach((dot, i) => dot.classList.toggle("is-active", i === index));
+  };
+}
+
+export async function loadSuggestions({ refresh = false } = {}) {
+  const host = $("#outfits");
+  // Tapping through the levels quickly: only the latest answer is shown.
+  const request = ++suggestionRequest;
+  host.innerHTML = `
+    <article class="look is-loading">
+      <div class="look-collage">${'<span class="look-item"><span class="look-photo"></span></span>'.repeat(4)}</div>
+      <div class="look-text"><div class="skeleton-line" style="width:55%"></div>
+        <div class="skeleton-line" style="width:85%"></div></div>
+    </article>`;
+  $("#look-dots").innerHTML = "";
+  $("#looks-foot").innerHTML = "";
+  let result;
+  try {
+    result = await api("/api/suggestions", {
+      method: "POST",
+      body: JSON.stringify({
+        lang, refresh, date: state.context?.date,
+        chosen_formality: state.context?.chosen_formality,
+      }),
+    });
+  } catch (error) {
+    if (request === suggestionRequest) {
+      host.innerHTML = `<div class="notice">${escapeHtml(error.message)}</div>`;
+    }
+    return;
+  }
+  if (request !== suggestionRequest) return;
+
+  if (!result.outfits.length) {
+    host.innerHTML = `<div class="notice">${
+      escapeHtml(result.wardrobe_size === 0
+        ? t("outfit.empty_wardrobe")
+        : t("outfit.no_match", { count: result.candidate_count }))
+    }</div>`;
+    return;
+  }
+
+  host.innerHTML = result.outfits.map((outfit, index) => renderLook(outfit, index, result)).join("");
+  host.scrollLeft = 0;
+  renderLookDots(result.outfits.length);
+  $("#looks-foot").innerHTML = `
+    <p class="muted">${escapeHtml(t("outfit.candidates", {
+      count: result.candidate_count, total: result.wardrobe_size,
+    }))} ${escapeHtml(t(`outfit.source.${result.source}`))}</p>
+    <button class="btn btn-quiet btn-compact" id="btn-refresh">
+      <svg class="icon"><use href="#i-redo"/></svg> ${t("outfit.refresh")}
+    </button>`;
+  host.querySelectorAll(".outfit-item[data-id]").forEach((el) => {
+    el.onclick = () => openItemMenu(result, Number(el.dataset.outfit), Number(el.dataset.id));
+  });
+  host.querySelectorAll(".outfit-add").forEach((el) => {
+    el.onclick = () => openAddMenu(result, Number(el.dataset.outfit));
+  });
+  $("#btn-refresh").onclick = () => loadSuggestions({ refresh: true });
+  host.querySelectorAll(".outfit-actions").forEach((el) => {
+    wireDecision(el, result.outfits[Number(el.dataset.index)], result);
+  });
+}
+
+export const DECISIONS = ["worn", "accepted", "rejected"];
+
+export function renderDecision(outfit) {
+  return DECISIONS.map((decision) => `
+    <button class="action action-${decision} ${outfit.decision === decision ? "is-active" : ""}"
+            data-decision="${decision}">${t(`decision.${decision}`)}</button>`).join("")
+    + (outfit.decision === "rejected"
+      ? `<input class="decision-comment" placeholder="${t("decision.why")}"
+                value="${escapeHtml(outfit.comment || "")}">`
+      : "");
+}
+
+export function wireDecision(el, outfit, result) {
+  const send = async (decision, comment) => {
+    await api("/api/suggestions/feedback", {
+      method: "POST",
+      body: JSON.stringify({
+        date: result.date,
+        garment_ids: outfit.items.map((item) => item.id),
+        decision,
+        comment: comment || null,
+        rationale: outfit.rationale || null,
+        source: result.source,
+      }),
+    });
+  };
+  el.querySelectorAll("[data-decision]").forEach((button) => {
+    button.onclick = async () => {
+      const decision = button.dataset.decision;
+      try {
+        // Tapping "No" again keeps the reason that was already given.
+        await send(decision, decision === "rejected" ? outfit.comment : null);
+      } catch (error) { toast(error.message); return; }
+      outfit.decision = decision;
+      el.innerHTML = renderDecision(outfit);
+      wireDecision(el, outfit, result);
+      if (decision === "worn") toast(t("toast.worn"));
+      if (decision === "rejected") el.querySelector(".decision-comment").focus();
+    };
+  });
+  const comment = el.querySelector(".decision-comment");
+  if (comment) {
+    comment.onchange = async () => {
+      outfit.comment = comment.value.trim();
+      try { await send("rejected", outfit.comment); toast(t("toast.noted")); }
+      catch (error) { toast(error.message); }
+    };
+  }
+}
+
+/* ---------------------------------------------------------- Outfit editing */
+
+export const OPTIONAL_ROLES = ["accessory", "legwear"];
+
+export async function saveOutfit(result, outfit, garmentIds) {
+  try {
+    await api("/api/suggestions/outfit", {
+      method: "PUT",
+      body: JSON.stringify({
+        date: result.date, lang, chosen_formality: result.chosen_formality,
+        old_ids: outfit.items.map((item) => item.id), garment_ids: garmentIds,
+      }),
+    });
+  } catch (error) { toast(error.message); return; }
+  closeModal();
+  loadSuggestions();
+}
+
+export function alternativesGrid(items, currentIds) {
+  if (!items.length) return `<p class="queue-state">${t("outfit.no_alternatives")}</p>`;
+  return `<div class="alt-grid">${items.map((item) => `
+    <button class="alt-item ${currentIds.includes(item.id) ? "is-current" : ""}" data-pick="${item.id}">
+      <span class="outfit-item-photo" style="background-image:url('${photoUrl(item)}')"></span>
+      <span class="outfit-item-role">${escapeHtml(garmentName(item))}</span>
+    </button>`).join("")}</div>`;
+}
+
+export async function fetchAlternatives(result, role) {
+  const params = new URLSearchParams({ role, date: result.date,
+    chosen_formality: result.chosen_formality });
+  return (await api(`/api/suggestions/alternatives?${params}`)).items;
+}
+
+export async function openItemMenu(result, index, garmentId) {
+  const outfit = result.outfits[index];
+  const item = outfit.items.find((i) => i.id === garmentId);
+  const editable = outfit.decision !== "worn";
+  const host = openModal(`
+    <h2 class="picker-title">${escapeHtml(garmentName(item))}</h2>
+    <div class="menu-actions">
+      <button class="btn btn-tinted" data-act="details">${t("outfit.details")}</button>
+      ${editable ? `<button class="btn btn-tinted" data-act="swap">${t("outfit.swap")}</button>` : ""}
+      ${editable && OPTIONAL_ROLES.includes(item.role)
+        ? `<button class="btn btn-tinted btn-destructive" data-act="remove">${t("outfit.remove")}</button>` : ""}
+    </div>
+    <div id="alt-host"></div>`);
+  host.querySelector('[data-act="details"]').onclick = () => { closeModal(); openSheet(garmentId); };
+  host.querySelector('[data-act="remove"]')?.addEventListener("click", () =>
+    saveOutfit(result, outfit, outfit.items.filter((i) => i.id !== garmentId).map((i) => i.id)));
+  host.querySelector('[data-act="swap"]')?.addEventListener("click", async () => {
+    const items = (await fetchAlternatives(result, item.role)).filter((i) => i.id !== garmentId);
+    const altHost = $("#alt-host");
+    altHost.innerHTML = alternativesGrid(items, []);
+    altHost.querySelectorAll("[data-pick]").forEach((button) => {
+      button.onclick = () => saveOutfit(result, outfit, outfit.items.map((i) =>
+        (i.id === garmentId ? Number(button.dataset.pick) : i.id)));
+    });
+  });
+}
+
+export async function openAddMenu(result, index) {
+  const outfit = result.outfits[index];
+  const host = openModal(`
+    <h2 class="picker-title">${t("outfit.add_piece")}</h2>
+    <div class="chips chips-wrap" id="add-roles">
+      ${OPTIONAL_ROLES.map((role) => `<button class="chip" data-role="${role}">${t(`category.${role}`)}</button>`).join("")}
+    </div>
+    <div id="alt-host"></div>`);
+  host.querySelectorAll("[data-role]").forEach((chip) => {
+    chip.onclick = async () => {
+      host.querySelectorAll("[data-role]").forEach((c) => c.classList.toggle("is-active", c === chip));
+      const current = outfit.items.map((i) => i.id);
+      const items = (await fetchAlternatives(result, chip.dataset.role))
+        .filter((i) => !current.includes(i.id));
+      const altHost = $("#alt-host");
+      altHost.innerHTML = alternativesGrid(items, []);
+      altHost.querySelectorAll("[data-pick]").forEach((button) => {
+        button.onclick = () => saveOutfit(result, outfit, [...current, Number(button.dataset.pick)]);
+      });
+    };
+  });
+}

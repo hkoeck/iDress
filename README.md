@@ -75,16 +75,31 @@ follows the system theme. Deep links: `#today`, `#wardrobe`, `#scan`.
 ## Layout
 
 ```
-app/config.py    settings from the environment
-app/main.py      FastAPI: wardrobe API, day context, suggestions, job worker
-app/db.py        SQLite schema and access
-app/images.py    HEIC/EXIF/resize/thumbnail, dominant colours
-app/extract.py   attribute extraction: provider fake | gemini
-app/context.py   Open-Meteo, mocked calendar, dress-code rules
-static/          PWA: index.html, app.css, app.js, i18n.js, sw.js
-scripts/         helper scripts
-tests/           pytest suite
-data/            SQLite file and photos (gitignored)
+app/main.py        app, lifespan, routers, PWA shell (service worker version = hash of files)
+app/config.py      settings from the environment
+app/db.py          SQLite access and numbered migrations (app/migrations/)
+app/models.py      Pydantic models: garment attributes, patches, style profile
+app/persons.py     profiles; every request names the person (X-Person)
+app/garments.py    wardrobe API: upload, edit, photos, history
+app/jobs.py        background extraction worker
+app/extract.py     attribute extraction: provider fake | gemini
+app/images.py      HEIC/EXIF/resize/thumbnail, rotate/crop, colour keys
+app/day.py         household weather and each person's dress code
+app/context.py     Open-Meteo and the dress-code rules
+app/suggest.py     stage 1 (candidate rules) and the heuristic composer
+app/compose.py     stage 2: Gemini composes, checked against the rules
+app/outfits.py     suggestions, stored day sets, feedback, outfit edits
+app/style.py       style profile proposal from feedback
+app/morning.py     daily notification per person
+app/notify.py      notifiers: log, ntfy; app/webpush.py: Web Push
+static/js/         PWA as native ES modules (no build step):
+                   app (entry), core (state, api, helpers), nav, today,
+                   wardrobe, sheet, scan, settings
+static/i18n.js     German and English texts
+static/app.css     two styles (Atelier, Studio) as design tokens
+scripts/           sample photos, expected attributes, extraction eval
+tests/             pytest suite
+data/              SQLite file, photos, VAPID key (gitignored)
 ```
 
 Delete `data/` to reset; it is recreated on the next start.
