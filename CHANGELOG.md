@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0 — 2026-11-21
+
+First release for the homeserver (infra#470). Same feature set as
+0.1.0-beta.2; the betas below describe it. Tags follow `X.Y.Z` from here on.
+
+- One container (python:3.15-slim, uid 1000, port 8099), all state in `/data`
+- Wardrobe capture with Gemini, review queue, everything editable
+- Day screen with weather (feels-like) and an overridable dress code per person
+- Three looks a day composed by Gemini under hard rules, with stopgaps,
+  feedback, wear tracking and rest days
+- Profiles for several people, own style and favourites
+- Morning notification per person via Web Push
+- Demo mode as a separate, ready-made world
+- Two visual styles, German and English
+
+
 ## 0.1.0-beta.2 — 2026-11-21
 
 - Demo mode instead of loading example garments into a real profile: a

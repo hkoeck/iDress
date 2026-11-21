@@ -277,6 +277,10 @@ with hard rules first. Taken over where it fits:
 - Demo mode replaces loading example garments into a real profile: a separate data set in `<data>/demo` (own SQLite file and photos), selected per browser by a cookie and a plain ASGI middleware (`db.use_dataset`). Built on first use from the bundle (no model calls) with two demo people, Max and Lena, their style profiles and six worn days; "Reset" rebuilds it. The worker serves both data sets; the morning job only the real one
 - Tested in the browser: enter from an empty wardrobe, banner, 49 garments and three looks, delete stays in the demo, reset restores, exit returns to the untouched real data
 
+## Release 0.1.0 — 2026-11-21
+
+- Tagged as `0.1.0` because the homeserver roles pin strict `X.Y.Z` tags (decision in infra#470). Image built as `forgejo.home.int.hkoeck.com/hkoeck/idress:0.1.0`; it is pushed from the laptop once infra#470 exempts `/v2/` from Authelia and a Forgejo access token is set up (`podman login` in your own terminal)
+
 ## M5 — Homeserver (planned on the server: infra#470)
 
 Ticket infra#470 in GitLab `hkoeck/homeserver-infra` covers the image path (Forgejo Actions, registry token auth, or building on the host), the role, backup and the iPhone specifics. The list below is the starting point it was written from:
