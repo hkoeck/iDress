@@ -18,6 +18,7 @@ class Category(StrEnum):
     shoes = "shoes"
     accessory = "accessory"
     onepiece = "onepiece"
+    legwear = "legwear"
 
 
 class Pattern(StrEnum):

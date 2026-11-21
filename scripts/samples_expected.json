@@ -871,5 +871,472 @@
    1,
    2
   ]
+ },
+ "dress-evening-corset": {
+  "category": [
+   "onepiece"
+  ],
+  "main_color": [
+   "gray",
+   "light_gray",
+   "brown",
+   "white",
+   "multi"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   5,
+   5
+  ]
+ },
+ "dress-evening-silver": {
+  "category": [
+   "onepiece"
+  ],
+  "main_color": [
+   "gray",
+   "light_gray",
+   "white"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   5,
+   5
+  ]
+ },
+ "dress-black-mannequin": {
+  "category": [
+   "onepiece"
+  ],
+  "main_color": [
+   "black",
+   "gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "dress-black-long": {
+  "category": [
+   "onepiece"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   4,
+   5
+  ]
+ },
+ "skirt-pleated-mint": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "teal",
+   "green",
+   "blue",
+   "light_gray"
+  ],
+  "pattern": [
+   "solid",
+   "printed",
+   "striped"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "skirt-teal": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "teal",
+   "green",
+   "blue",
+   "gray"
+  ],
+  "pattern": [
+   "solid",
+   "striped"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "skirt-denim": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "blue",
+   "navy"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "skirt-denim-form": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "blue",
+   "navy"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "pumps-black": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "pumps-red": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "heels-nude": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "white",
+   "orange",
+   "pink",
+   "brown",
+   "yellow",
+   "light_gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "flats-red": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "flats-polka": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "blue",
+   "light_gray"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "flats-black": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "boots-rubber": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "black",
+   "gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   1,
+   2
+  ],
+  "water_resistant": true
+ },
+ "sandals-wedge-worn": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "white",
+   "light_gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "tights-worn": {
+  "category": [
+   "legwear",
+   "top",
+   "onepiece"
+  ],
+  "main_color": [
+   "black",
+   "gray",
+   "navy",
+   "red",
+   "multi"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   1,
+   3
+  ]
+ },
+ "handbag-green": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "green",
+   "gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "handbag-brown": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "brown",
+   "orange",
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "necklace-beads": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "green",
+   "teal",
+   "yellow",
+   "orange",
+   "brown",
+   "multi",
+   "gray"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   5
+  ]
+ },
+ "coat-red-worn": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "beret-velvet": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "violet",
+   "red",
+   "pink",
+   "navy",
+   "black",
+   "brown"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   2,
+   4
+  ]
  }
 }

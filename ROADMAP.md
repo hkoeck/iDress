@@ -182,12 +182,13 @@ whoever holds the phone picks the profile.
 - The scheduler loops over persons; each gets their outfit at their own time on their own subscribed devices
 - **Done when:** two profiles with different times each receive exactly one notification (test)
 
-### 6.4 Clothes beyond a men's wardrobe
+### 6.4 Clothes beyond a men's wardrobe — done
 - Extraction prompt and anchors cover skirts, dresses, heels, ballet flats, blouses, tights, bags and jewellery
 - New category `legwear` (tights, leggings): warmth matters under skirts and dresses in winter; the composer may add it to a skirt or dress outfit
 - Composition shapes: top + bottom, dress (+ legwear), and optional outer layer; up to three accessories
 - Sample set gets women's garments; eval thresholds as in 2.3
 - **Done when:** the eval passes for the extended sample set and a dress outfit with tights is composed at 5 °C
+- **Result:** 22 women's samples added (Commons has few modern pieces, several are museum objects). Eval over 64 samples: category 100 %, main colour 92 %, pattern 98 %, warmth 98 %, formality 100 %. Whether a bottom or one-piece leaves the legs bare is read from its type (skirt, dress, Rock, Kleid …), not a new field.
 
 ## M7 — Edit everything
 

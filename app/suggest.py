@@ -6,6 +6,7 @@ heuristic here is the fallback for the Gemini composer.
 """
 
 import datetime as dt
+import re
 from dataclasses import dataclass
 
 # Warmth windows per role, by effective temperature (°C, lower bound of the
@@ -13,16 +14,28 @@ from dataclasses import dataclass
 # instead of one window for everything.
 BANDS: list[tuple[float, dict[str, set[int]]]] = [
     (24, {"top": {1, 2}, "bottom": {1, 2}, "onepiece": {1, 2}, "shoes": {1, 2, 3},
-          "outer": set(), "accessory": {1, 2}}),
+          "outer": set(), "accessory": {1, 2}, "legwear": set()}),
     (17, {"top": {1, 2, 3}, "bottom": {1, 2, 3}, "onepiece": {1, 2, 3}, "shoes": {1, 2, 3},
-          "outer": {1, 2}, "accessory": {1, 2}}),
+          "outer": {1, 2}, "accessory": {1, 2}, "legwear": {1, 2}}),
     (10, {"top": {2, 3, 4}, "bottom": {2, 3}, "onepiece": {2, 3, 4}, "shoes": {2, 3, 4},
-          "outer": {2, 3}, "accessory": {1, 2, 3}}),
+          "outer": {2, 3}, "accessory": {1, 2, 3}, "legwear": {2, 3}}),
     (3, {"top": {2, 3, 4}, "bottom": {2, 3, 4}, "onepiece": {2, 3, 4}, "shoes": {2, 3, 4},
-         "outer": {3, 4}, "accessory": {1, 2, 3, 4}}),
+         "outer": {3, 4}, "accessory": {1, 2, 3, 4}, "legwear": {3, 4}}),
     (float("-inf"), {"top": {2, 3, 4, 5}, "bottom": {2, 3, 4, 5}, "onepiece": {2, 3, 4, 5},
-                     "shoes": {3, 4, 5}, "outer": {4, 5}, "accessory": {1, 2, 3, 4, 5}}),
+                     "shoes": {3, 4, 5}, "outer": {4, 5}, "accessory": {1, 2, 3, 4, 5},
+                     "legwear": {3, 4, 5}}),
 ]
+
+# Below this, skirts and dresses get tights when the wardrobe has some.
+LEGWEAR_BELOW = 15
+# Skirts and dresses leave the legs bare; trousers and jumpsuits do not. Known
+# from the garment type, German or English, since there is no field for it.
+BARE_LEGS = re.compile(r"rock|skirt|jupe|kleid|dress|gown|robe|shorts", re.I)
+
+
+def bare_legs(garment: dict) -> bool:
+    return (garment["category"] in ("bottom", "onepiece")
+            and bool(BARE_LEGS.search(garment.get("subcategory") or "")))
 
 # Worn items of these roles rest for a few days; coats, shoes and belts are
 # often worn several days in a row.
@@ -146,6 +159,10 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3) 
             continue
         rank = index // len(shapes)
         items = [{"role": role, **by_role[role][rank % len(by_role[role])]} for role in roles]
+        if (cond.temperature < LEGWEAR_BELOW and by_role.get("legwear")
+                and any(bare_legs(item) for item in items)):
+            legwear = by_role["legwear"]
+            items.append({"role": "legwear", **legwear[rank % len(legwear)]})
         key = tuple(sorted(item["id"] for item in items))
         if key in seen:
             continue

@@ -7,7 +7,7 @@ import {
 } from "/static/i18n.js";
 
 const FILTERS = ["all", "unreviewed", "top", "bottom", "outer", "shoes", "laundry"];
-const CATEGORIES = ["top", "bottom", "outer", "shoes", "accessory", "onepiece"];
+const CATEGORIES = ["top", "bottom", "onepiece", "outer", "shoes", "legwear", "accessory"];
 const PATTERNS = ["solid", "striped", "checked", "printed"];
 
 const state = {

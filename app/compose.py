@@ -17,13 +17,13 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .extract import API_BASE, response_text
 from .models import gemini_schema
-from .suggest import Conditions, compose_heuristic, outfit_roles
+from .suggest import LEGWEAR_BELOW, Conditions, bare_legs, compose_heuristic, outfit_roles
 
 log = logging.getLogger(__name__)
 
 LEVEL_NAMES = {1: "lounge", 2: "casual", 3: "smart casual", 4: "business", 5: "formal"}
 LANGUAGES = {"de": "German", "en": "English"}
-MAX_ACCESSORIES = 2
+MAX_ACCESSORIES = 3
 
 PROMPT = """You are a personal stylist. Put together {count} different complete outfits for
 today from the candidate garments below. Every candidate already fits the
@@ -35,6 +35,8 @@ Today: {temp_min:.0f}–{temp_max:.0f} °C{feels}, {rain}, wind up to {wind:.0f}
 
 Each outfit must contain exactly {shape}.
 Optionally add up to {max_accessories} accessories (category "accessory") if they suit it.
+With a skirt or a dress, add one item of legwear (tights) when it is cold
+({legwear_below} °C or less) and the candidates have some; never with trousers.
 Use only garment ids from the list. Make the outfits clearly different from
 each other; reuse a garment only if there is no alternative.
 
@@ -70,7 +72,7 @@ def candidate_summary(garment: dict) -> dict[str, Any]:
 
 def shape_text(cond: Conditions) -> str:
     base = "one top, one bottom"
-    shape = f"{base} (or one onepiece instead of top and bottom), one pair of shoes"
+    shape = f"{base} (or one onepiece, e.g. a dress, instead of top and bottom), one pair of shoes"
     if cond.needs_outer:
         shape += " and one outer layer"
     return shape
@@ -96,6 +98,7 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
         season=cond.season,
         level=LEVEL_NAMES[cond.level], level_number=cond.level,
         shape=shape_text(cond), max_accessories=MAX_ACCESSORIES,
+        legwear_below=LEGWEAR_BELOW,
         language=LANGUAGES.get(lang, "English"),
         history=history_text,
         candidates=json.dumps([candidate_summary(g) for g in candidates], ensure_ascii=False),
@@ -117,9 +120,14 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
         if roles.count(role) != 1:
             raise ValueError(f"needs exactly one {role}")
     extra = [r for r in roles if r not in required]
-    if any(r != "accessory" for r in extra) or len(extra) > MAX_ACCESSORIES:
+    accessories = extra.count("accessory")
+    legwear = extra.count("legwear")
+    if (any(r not in ("accessory", "legwear") for r in extra)
+            or accessories > MAX_ACCESSORIES or legwear > 1):
         raise ValueError(f"unexpected items: {extra}")
-    order = {role: n for n, role in enumerate([*required, "accessory"])}
+    if legwear and not any(bare_legs(item) for item in items):
+        raise ValueError("legwear without a skirt or dress")
+    order = {role: n for n, role in enumerate([*required, "legwear", "accessory"])}
     return sorted(items, key=lambda item: order[item["role"]])
 
 

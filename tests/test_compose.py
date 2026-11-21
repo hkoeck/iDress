@@ -138,3 +138,19 @@ def test_api_uses_the_configured_composer(client, monkeypatch):
     assert body["source"] == "heuristic"  # the empty answer was topped up
     assert len(body["outfits"]) == 1
     assert "gemini_raw" not in body["outfits"][0]["items"][0]
+
+
+def test_validate_outfit_legwear_rules():
+    by_id = {g["id"]: g for g in [
+        {"id": 1, "category": "onepiece", "subcategory": "Kleid"},
+        {"id": 2, "category": "shoes"}, {"id": 3, "category": "outer"},
+        {"id": 4, "category": "legwear", "subcategory": "Strumpfhose"},
+        {"id": 5, "category": "legwear", "subcategory": "Leggings"},
+        {"id": 6, "category": "top"}, {"id": 7, "category": "bottom", "subcategory": "Jeans"},
+    ]}
+    items = validate_outfit([4, 1, 3, 2], by_id, COND)
+    assert [i["role"] for i in items] == ["onepiece", "shoes", "outer", "legwear"]
+    with pytest.raises(ValueError, match="unexpected"):
+        validate_outfit([1, 2, 3, 4, 5], by_id, COND)
+    with pytest.raises(ValueError, match="without a skirt"):
+        validate_outfit([6, 7, 2, 3, 4], by_id, COND)

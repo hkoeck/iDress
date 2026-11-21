@@ -158,7 +158,8 @@ const STRINGS = {
     "category.outer": "Jacke",
     "category.shoes": "Schuhe",
     "category.accessory": "Accessoire",
-    "category.onepiece": "Einteiler",
+    "category.onepiece": "Kleid/Einteiler",
+    "category.legwear": "Strumpfhose",
 
     "pattern.solid": "Einfarbig",
     "pattern.striped": "Gestreift",
@@ -357,7 +358,8 @@ const STRINGS = {
     "category.outer": "Jacket",
     "category.shoes": "Shoes",
     "category.accessory": "Accessory",
-    "category.onepiece": "One-piece",
+    "category.onepiece": "Dress/one-piece",
+    "category.legwear": "Legwear",
 
     "pattern.solid": "Solid",
     "pattern.striped": "Striped",

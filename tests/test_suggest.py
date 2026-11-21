@@ -129,3 +129,34 @@ def test_heuristic_uses_one_pieces():
     outfits = compose_heuristic(candidate_filter(items, cond(temperature=20, level=4)),
                                 cond(temperature=20, level=4))
     assert [item["role"] for item in outfits[0]["items"]] == ["onepiece", "shoes"]
+
+
+def test_dress_gets_tights_when_cold():
+    items = [garment("onepiece", subcategory="Strickkleid"), garment("shoes"),
+             garment("outer", warmth=4), garment("legwear", subcategory="Strumpfhose")]
+    cold = cond(temperature=5)
+    outfits = compose_heuristic(candidate_filter(items, cold), cold)
+    assert [i["role"] for i in outfits[0]["items"]] == ["onepiece", "shoes", "outer", "legwear"]
+
+
+def test_no_tights_with_trousers_or_when_warm():
+    trousers = [garment("top"), garment("bottom", subcategory="Chino"), garment("shoes"),
+                garment("outer", warmth=4), garment("legwear", warmth=3, subcategory="tights")]
+    cold = cond(temperature=5)
+    outfit = compose_heuristic(candidate_filter(trousers, cold), cold)[0]
+    roles = [i["role"] for i in outfit["items"]]
+    assert "legwear" not in roles
+
+    skirt = [garment("top", warmth=2), garment("bottom", warmth=2, subcategory="pleated skirt"),
+             garment("shoes", warmth=2), garment("legwear", warmth=2, subcategory="tights")]
+    warm = cond(temperature=20)
+    roles = [i["role"] for i in compose_heuristic(candidate_filter(skirt, warm), warm)[0]["items"]]
+    assert "legwear" not in roles
+
+
+def test_bare_legs():
+    from app.suggest import bare_legs
+    assert bare_legs({"category": "bottom", "subcategory": "Jeansrock"})
+    assert bare_legs({"category": "onepiece", "subcategory": "wrap dress"})
+    assert not bare_legs({"category": "onepiece", "subcategory": "Overall"})
+    assert not bare_legs({"category": "bottom", "subcategory": "Jeans"})

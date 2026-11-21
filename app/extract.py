@@ -32,17 +32,18 @@ SUBCATEGORIES = {
     "outer": ["blazer", "puffer_jacket", "rain_jacket", "coat", "fleece"],
     "shoes": ["sneakers", "chelsea_boots", "loafers", "running_shoes", "derby"],
     "accessory": ["scarf", "belt", "beanie", "pocket_square"],
-    "onepiece": ["suit", "jumpsuit"],
+    "onepiece": ["suit", "jumpsuit", "dress"],
+    "legwear": ["tights", "leggings"],
 }
 
 WARMTH_POOLS = {
     "top": [1, 2, 3], "bottom": [2, 3], "outer": [3, 4, 5],
-    "shoes": [2, 3], "accessory": [2, 4], "onepiece": [3],
+    "shoes": [2, 3], "accessory": [2, 4], "onepiece": [3], "legwear": [2, 3],
 }
 
 FORMALITY_POOLS = {
     "top": [2, 2, 3, 4], "bottom": [2, 3, 4], "outer": [2, 3, 4],
-    "shoes": [2, 3, 4], "accessory": [2, 3], "onepiece": [4, 5],
+    "shoes": [2, 3, 4], "accessory": [2, 3], "onepiece": [4, 5], "legwear": [2, 3],
 }
 
 MATERIALS = [
@@ -63,29 +64,36 @@ What to ignore:
 - A pair of shoes is one garment.
 
 category:
-- top: t-shirts, shirts, polos, sweaters, sweatshirts, hoodies, cardigans
+- top: t-shirts, shirts, blouses, polos, sweaters, sweatshirts, hoodies,
+  cardigans, camisoles, bodysuits
 - bottom: trousers, jeans, chinos, shorts, skirts
-- outer: worn over other layers: jackets, blazers, coats, rain jackets, down
-  jackets, gilets and vests
-- shoes: all footwear
-- accessory: scarves, hats, beanies, belts, gloves, ties, bags
-- onepiece: dresses, jumpsuits, and suits shown as a set
+- outer: worn over other layers: jackets, blazers, coats, trench coats, rain
+  jackets, down jackets, gilets and vests
+- shoes: all footwear, including heels, pumps, ballet flats, sandals and boots
+- accessory: scarves, hats, berets, beanies, belts, gloves, ties, bags,
+  handbags, jewellery
+- onepiece: dresses, gowns, jumpsuits, and suits shown as a set
+- legwear: tights, pantyhose, leggings, knee socks worn as part of the outfit
 
 subcategory: the specific garment type in a few words, e.g. "oxford shirt",
-"chinos", "down jacket", "chelsea boots".
+"chinos", "pleated skirt", "wrap dress", "down jacket", "ballet flats".
 
 warmth (1..5), how warm it keeps you; anchors:
-1 shorts, linen shirt, sandals · 2 t-shirt, light shirt, sneakers, chinos ·
-3 sweater, jeans, hoodie, light jacket, leather shoes · 4 wool coat, heavy knit,
-boots, fleece · 5 down parka, thick wool scarf, winter beanie.
-Items without a thermal effect (belts, ties) get 2.
+1 shorts, linen shirt, summer dress, sandals, sheer tights · 2 t-shirt, blouse,
+light shirt, cotton skirt, sneakers, pumps, ballet flats, chinos · 3 sweater,
+jeans, hoodie, light jacket, opaque tights, knit dress, leather shoes ·
+4 wool coat, heavy knit, boots, fleece, wool tights · 5 down parka, thick wool
+scarf, winter beanie.
+Items without a thermal effect (belts, ties, bags, jewellery) get 2.
 
 formality (1..5); anchors:
-1 lounge: sweatpants, gym wear, flip-flops · 2 casual: t-shirts, jeans,
-hoodies, sneakers, down jackets, beanies · 3 smart casual: chinos, polos,
-oxford shirts, knit sweaters, loafers, chelsea boots · 4 business: dress
-shirts, suit trousers, blazers, overcoats, leather dress shoes · 5 formal:
-tuxedo, evening dress, patent shoes.
+1 lounge: sweatpants, gym wear, leggings for sport, flip-flops · 2 casual:
+t-shirts, jeans, denim skirts, hoodies, sneakers, down jackets, beanies ·
+3 smart casual: chinos, polos, oxford shirts, blouses, knit sweaters, midi
+skirts, day dresses, loafers, ballet flats, chelsea boots · 4 business: dress
+shirts, suit trousers, pencil skirts, sheath dresses, blazers, overcoats,
+pumps, leather dress shoes · 5 formal: tuxedo, evening gown, cocktail dress,
+patent shoes, high heels for evening.
 
 pattern: solid (also heathered or mottled single-colour fabric), striped,
 checked (also plaid and tartan), printed (logos, graphics or prints that
