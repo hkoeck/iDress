@@ -46,7 +46,8 @@ async function api(path, options = {}) {
     headers: {
       ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       // Every request is made for the chosen profile.
-      ...(state.person ? { "X-Person": String(state.person.id) } : {}),
+      ...(options.person || state.person
+        ? { "X-Person": String(options.person || state.person.id) } : {}),
     },
     ...options,
   });
@@ -242,11 +243,13 @@ async function loadSuggestions({ refresh = false } = {}) {
     <div class="outfit">
       <div class="outfit-items">
         ${outfit.items.map((item) => `
-          <button class="outfit-item" data-id="${item.id}">
+          <button class="outfit-item" data-outfit="${index}" data-id="${item.id}">
             <div class="outfit-item-photo"
-                 style="background-image:url('/api/garments/${item.id}/photo')"></div>
+                 style="background-image:url('${photoUrl(item)}')"></div>
             <div class="outfit-item-role">${escapeHtml(garmentName(item))}</div>
           </button>`).join("")}
+        ${outfit.decision === "worn" ? "" : `
+          <button class="outfit-add" data-outfit="${index}" aria-label="${t("outfit.add_piece")}">+</button>`}
       </div>
       <div class="outfit-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</div>
       <div class="outfit-actions" data-index="${index}">${renderDecision(outfit)}</div>
@@ -260,7 +263,10 @@ async function loadSuggestions({ refresh = false } = {}) {
         </button>
       </div>`;
   host.querySelectorAll(".outfit-item[data-id]").forEach((el) => {
-    el.onclick = () => openSheet(Number(el.dataset.id));
+    el.onclick = () => openItemMenu(result, Number(el.dataset.outfit), Number(el.dataset.id));
+  });
+  host.querySelectorAll(".outfit-add").forEach((el) => {
+    el.onclick = () => openAddMenu(result, Number(el.dataset.outfit));
   });
   $("#btn-refresh").onclick = () => loadSuggestions({ refresh: true });
   host.querySelectorAll(".outfit-actions").forEach((el) => {
@@ -315,6 +321,101 @@ function wireDecision(el, outfit, result) {
       catch (error) { toast(error.message); }
     };
   }
+}
+
+/* ---------------------------------------------------------- Outfit editing */
+
+function openModal(html) {
+  const host = $("#modal");
+  host.innerHTML = `<div class="picker">${html}
+    <button class="btn btn-plain" id="modal-close">${t("scan.cancel")}</button></div>`;
+  host.hidden = false;
+  $("#modal-close").onclick = closeModal;
+  host.onclick = (event) => { if (event.target === host) closeModal(); };
+  return host;
+}
+
+function closeModal() { $("#modal").hidden = true; }
+
+const OPTIONAL_ROLES = ["accessory", "legwear"];
+
+async function saveOutfit(result, outfit, garmentIds) {
+  try {
+    await api("/api/suggestions/outfit", {
+      method: "PUT",
+      body: JSON.stringify({
+        date: result.date, lang, chosen_formality: result.chosen_formality,
+        old_ids: outfit.items.map((item) => item.id), garment_ids: garmentIds,
+      }),
+    });
+  } catch (error) { toast(error.message); return; }
+  closeModal();
+  loadSuggestions();
+}
+
+function alternativesGrid(items, currentIds) {
+  if (!items.length) return `<p class="queue-state">${t("outfit.no_alternatives")}</p>`;
+  return `<div class="alt-grid">${items.map((item) => `
+    <button class="alt-item ${currentIds.includes(item.id) ? "is-current" : ""}" data-pick="${item.id}">
+      <span class="outfit-item-photo" style="background-image:url('${photoUrl(item)}')"></span>
+      <span class="outfit-item-role">${escapeHtml(garmentName(item))}</span>
+    </button>`).join("")}</div>`;
+}
+
+async function fetchAlternatives(result, role) {
+  const params = new URLSearchParams({ role, date: result.date,
+    chosen_formality: result.chosen_formality });
+  return (await api(`/api/suggestions/alternatives?${params}`)).items;
+}
+
+async function openItemMenu(result, index, garmentId) {
+  const outfit = result.outfits[index];
+  const item = outfit.items.find((i) => i.id === garmentId);
+  const editable = outfit.decision !== "worn";
+  const host = openModal(`
+    <h2 class="picker-title">${escapeHtml(garmentName(item))}</h2>
+    <div class="menu-actions">
+      <button class="btn btn-tinted" data-act="details">${t("outfit.details")}</button>
+      ${editable ? `<button class="btn btn-tinted" data-act="swap">${t("outfit.swap")}</button>` : ""}
+      ${editable && OPTIONAL_ROLES.includes(item.role)
+        ? `<button class="btn btn-tinted btn-destructive" data-act="remove">${t("outfit.remove")}</button>` : ""}
+    </div>
+    <div id="alt-host"></div>`);
+  host.querySelector('[data-act="details"]').onclick = () => { closeModal(); openSheet(garmentId); };
+  host.querySelector('[data-act="remove"]')?.addEventListener("click", () =>
+    saveOutfit(result, outfit, outfit.items.filter((i) => i.id !== garmentId).map((i) => i.id)));
+  host.querySelector('[data-act="swap"]')?.addEventListener("click", async () => {
+    const items = (await fetchAlternatives(result, item.role)).filter((i) => i.id !== garmentId);
+    const altHost = $("#alt-host");
+    altHost.innerHTML = alternativesGrid(items, []);
+    altHost.querySelectorAll("[data-pick]").forEach((button) => {
+      button.onclick = () => saveOutfit(result, outfit, outfit.items.map((i) =>
+        (i.id === garmentId ? Number(button.dataset.pick) : i.id)));
+    });
+  });
+}
+
+async function openAddMenu(result, index) {
+  const outfit = result.outfits[index];
+  const host = openModal(`
+    <h2 class="picker-title">${t("outfit.add_piece")}</h2>
+    <div class="chips chips-wrap" id="add-roles">
+      ${OPTIONAL_ROLES.map((role) => `<button class="chip" data-role="${role}">${t(`category.${role}`)}</button>`).join("")}
+    </div>
+    <div id="alt-host"></div>`);
+  host.querySelectorAll("[data-role]").forEach((chip) => {
+    chip.onclick = async () => {
+      host.querySelectorAll("[data-role]").forEach((c) => c.classList.toggle("is-active", c === chip));
+      const current = outfit.items.map((i) => i.id);
+      const items = (await fetchAlternatives(result, chip.dataset.role))
+        .filter((i) => !current.includes(i.id));
+      const altHost = $("#alt-host");
+      altHost.innerHTML = alternativesGrid(items, []);
+      altHost.querySelectorAll("[data-pick]").forEach((button) => {
+        button.onclick = () => saveOutfit(result, outfit, [...current, Number(button.dataset.pick)]);
+      });
+    };
+  });
 }
 
 /* --------------------------------------------------------------- Wardrobe */
@@ -379,7 +480,7 @@ function renderGrid() {
     return `
       <button class="tile ${pending ? "is-pending" : ""}" data-id="${garment.id}">
         <span class="tile-photo"
-              style="background-image:url('/api/garments/${garment.id}/photo')"></span>
+              style="background-image:url('${photoUrl(garment)}')"></span>
         ${garment.confirmed_at || pending ? "" : `<span class="tile-dot"></span>`}
         <div class="tile-name">${escapeHtml(name)}</div>
         <div class="tile-meta">${meta}</div>
@@ -428,12 +529,30 @@ function nextInReview() {
 
 /* ------------------------------------------------------------------- Sheet */
 
-async function openSheet(id) {
+const STATUSES = ["active", "laundry", "retired"];
+const SEASONS = ["spring", "summer", "autumn", "winter"];
+
+// Photo URLs carry the file name as a version: a rotated or replaced photo gets
+// a new name, so the long browser cache never shows the old one.
+const photoUrl = (g, size = "thumb") =>
+  `/api/garments/${g.id}/photo?size=${size}&v=${encodeURIComponent(g.thumb_path || "none")}`;
+
+const fullHex = (hex) => (/^#[0-9a-f]{3}$/i.test(hex)
+  ? `#${hex.slice(1).split("").map((c) => c + c).join("")}` : hex || "#888888");
+
+let sheetGarment = null;
+
+async function openSheet(id, { keepScroll = false } = {}) {
+  const scroll = keepScroll ? $("#sheet-body").scrollTop : 0;
   const garment = await api(`/api/garments/${id}`);
+  sheetGarment = garment;
   $("#sheet-title").textContent = garmentName(garment) || t("sheet.details");
   $("#sheet-body").innerHTML = renderDetail(garment);
   wireDetail(garment);
+  loadHistory(garment);
+  $("#sheet-body").scrollTop = scroll;
   $("#sheet-delete").onclick = async () => {
+    if (!confirm(t("detail.delete_confirm"))) return;
     await api(`/api/garments/${id}`, { method: "DELETE" });
     toast(t("toast.deleted"));
     if (state.review) { nextInReview(); return; }
@@ -445,6 +564,7 @@ async function openSheet(id) {
 
 function closeSheet() {
   $("#sheet-backdrop").hidden = true;
+  sheetGarment = null;
   if (state.review) {
     state.review = null;
     loadGarments();
@@ -459,16 +579,33 @@ function renderDetail(g) {
         `<button class="level-dot ${n === value ? "is-active" : ""}" data-v="${n}">${n}</button>`
       ).join("")}
     </div>`;
-
-  const choice = (field, values, current, prefix) => `
+  const choice = (field, values, current, label) => `
     <div class="chips chips-wrap" data-choice="${field}">
-      ${values.map((value) => `<button class="chip ${value === current ? "is-active" : ""}"
-        data-v="${value}">${t(`${prefix}.${value}`)}</button>`).join("")}
+      ${values.map((value) => `<button class="chip ${String(value) === String(current) ? "is-active" : ""}"
+        data-v="${value}">${escapeHtml(label(value))}</button>`).join("")}
     </div>`;
   const review = state.review;
+  const seasons = g.season_tags || [];
 
   return `
-    <img class="detail-photo" src="/api/garments/${g.id}/photo?size=full" alt="">
+    <div class="photo-wrap" id="photo-wrap">
+      <img class="detail-photo" id="detail-photo" src="${photoUrl(g, "full")}" alt="">
+      <div class="crop-box" id="crop-box" hidden></div>
+    </div>
+    <div class="photo-tools" id="photo-tools">
+      ${g.photo_path ? `
+        <button class="btn btn-tinted btn-compact" data-tool="rotate">↻ ${t("photo.rotate")}</button>
+        <button class="btn btn-tinted btn-compact" data-tool="crop">✂ ${t("photo.crop")}</button>` : ""}
+      <label class="btn btn-tinted btn-compact">
+        <input type="file" accept="image/*" id="photo-replace" hidden>
+        ${t(g.photo_path ? "photo.replace" : "photo.add")}
+      </label>
+    </div>
+    <div class="photo-tools" id="crop-tools" hidden>
+      <span class="queue-state">${t("photo.crop_hint")}</span>
+      <button class="btn btn-plain btn-compact" data-tool="crop-cancel">${t("scan.cancel")}</button>
+      <button class="btn btn-filled btn-compact" data-tool="crop-apply">${t("photo.crop_apply")}</button>
+    </div>
 
     ${pending ? `<div class="card"><div class="weather-meta">${
       g.extract_state === "error" ? t("detail.failed") : t("detail.pending")
@@ -477,18 +614,30 @@ function renderDetail(g) {
     <h2 class="group-title">${t("detail.kind")}</h2>
     <div class="list-group">
       <div class="list-row list-row-stack"><span class="list-label">${t("detail.category")}</span>
-        ${choice("category", CATEGORIES, g.category, "category")}</div>
+        ${choice("category", CATEGORIES, g.category, (v) => t(`category.${v}`))}</div>
       <div class="list-row"><span class="list-label">${t("detail.name")}</span>
         <input class="list-input" data-field="subcategory"
                value="${escapeHtml(subLabel(g.subcategory))}"></div>
       <div class="list-row list-row-stack"><span class="list-label">${t("detail.pattern")}</span>
-        ${choice("pattern", PATTERNS, g.pattern, "pattern")}</div>
-      <div class="list-row"><span class="list-label">${t("detail.material")}</span>
-        <span class="list-value">${escapeHtml((g.materials || []).join(", ")) || "–"}</span></div>
-      <div class="list-row"><span class="list-label">${t("detail.colors")}</span>
-        <span class="list-value">${
-          (g.colors || []).map((c) => escapeHtml(colorLabel(c.name))).join(", ") || "–"
-        }</span></div>
+        ${choice("pattern", PATTERNS, g.pattern, (v) => t(`pattern.${v}`))}</div>
+      <div class="list-row list-row-stack"><span class="list-label">${t("detail.colors")}</span>
+        <div class="color-list" id="color-list">
+          ${(g.colors || []).map((c, i) => `
+            <div class="color-row" data-index="${i}">
+              <input type="color" value="${escapeHtml(fullHex(c.hex))}">
+              <input class="list-input color-name" value="${escapeHtml(colorLabel(c.name))}">
+              <button class="chip-x" data-remove-color="${i}" aria-label="×">×</button>
+            </div>`).join("")}
+          ${(g.colors || []).length < 3
+            ? `<button class="btn btn-plain btn-compact" id="color-add">+ ${t("detail.add_color")}</button>` : ""}
+        </div></div>
+      <div class="list-row list-row-stack"><span class="list-label">${t("detail.material")}</span>
+        <div class="chips chips-wrap" id="material-list">
+          ${(g.materials || []).map((m, i) => `
+            <span class="chip chip-removable">${escapeHtml(m)}
+              <button class="chip-x" data-remove-material="${i}">×</button></span>`).join("")}
+          <input class="chip-input" id="material-add" placeholder="+ ${t("detail.add_material")}">
+        </div></div>
     </div>
 
     <h2 class="group-title">${t("detail.classification")}</h2>
@@ -508,24 +657,30 @@ function renderDetail(g) {
                 data-field="water_resistant"></button></div>
       <div class="list-row"><span class="list-label">${t("detail.layerable")}</span>
         <button class="switch ${g.layerable ? "is-on" : ""}" data-field="layerable"></button></div>
-      <div class="list-row"><span class="list-label">${t("detail.seasons")}</span>
-        <span class="list-value">${
-          (g.season_tags || []).map((s) => t(`season.${s}`)).join(", ") || t("detail.seasons_all")
-        }</span></div>
+      <div class="list-row list-row-stack"><span class="list-label">${t("detail.seasons")}
+          <span class="queue-state">${seasons.length ? "" : t("detail.seasons_all")}</span></span>
+        <div class="chips chips-wrap" id="season-list">
+          ${SEASONS.map((v) => `<button class="chip ${seasons.includes(v) ? "is-active" : ""}"
+            data-season="${v}">${t(`season.${v}`)}</button>`).join("")}
+        </div></div>
     </div>
 
     <h2 class="group-title">${t("detail.state")}</h2>
     <div class="list-group">
-      <div class="list-row"><span class="list-label">${t("detail.laundry")}</span>
-        <button class="switch ${g.status === "laundry" ? "is-on" : ""}"
-                data-field="laundry"></button></div>
-      <div class="list-row"><span class="list-label">${t("detail.worn")}</span>
-        <span class="list-value">${t("detail.worn_times", { count: g.wear_count })}</span></div>
+      <div class="list-row list-row-stack"><span class="list-label">${t("detail.status")}</span>
+        ${choice("status", STATUSES, g.status, (v) => t(`status.${v}`))}</div>
+      ${state.persons.length > 1 ? `
+        <div class="list-row list-row-stack"><span class="list-label">${t("detail.owner")}</span>
+          ${choice("owner_id", state.persons.map((p) => p.id), g.owner_id,
+            (id) => state.persons.find((p) => p.id === id)?.name || "?")}</div>` : ""}
       <div class="list-row"><span class="list-label">${t("detail.note")}</span>
         <input class="list-input" data-field="user_notes"
                value="${escapeHtml(g.user_notes || "")}"
                placeholder="${t("detail.note_placeholder")}"></div>
     </div>
+
+    <h2 class="group-title">${t("detail.worn")} · ${t("detail.worn_times", { count: g.wear_count })}</h2>
+    <div class="list-group" id="history"><div class="list-row"><span class="queue-state">…</span></div></div>
 
     ${g.confirmed_at || review ? "" : `
       <h2 class="group-title">${t("detail.review")}</h2>
@@ -535,22 +690,131 @@ function renderDetail(g) {
       <p class="footnote">${t("detail.confirm_hint")}</p>`}
 
     <h2 class="group-title">${t("detail.technical")}</h2>
-    <button class="btn btn-tinted" id="btn-reprocess" style="width:100%">
-      <svg class="icon"><use href="#i-redo"/></svg> ${t("detail.reprocess")}
-    </button>
+    ${g.photo_path ? `
+      <button class="btn btn-tinted" id="btn-reprocess" style="width:100%">
+        <svg class="icon"><use href="#i-redo"/></svg> ${t("detail.reprocess")}
+      </button>` : ""}
     <p class="footnote">${escapeHtml(t("detail.provider", {
-      provider: g.gemini_raw?._provider || "–", date: g.created_at,
+      provider: g.gemini_raw?._provider || t("detail.manual"), date: g.created_at,
     }))}</p>
   `;
 }
 
+async function loadHistory(garment) {
+  const host = $("#history");
+  if (!host) return;
+  const { worn } = await api(`/api/garments/${garment.id}/history`).catch(() => ({ worn: [] }));
+  if (sheetGarment?.id !== garment.id) return;
+  host.innerHTML = worn.length
+    ? worn.map((entry, i) => `
+        <div class="list-row">
+          <span class="list-label">${escapeHtml(new Date(`${entry.date}T12:00`).toLocaleDateString(lang, {
+            weekday: "short", day: "numeric", month: "short", year: "numeric" }))}</span>
+          <button class="btn btn-plain btn-compact" data-undo="${i}">${t("detail.undo_worn")}</button>
+        </div>`).join("")
+    : `<div class="list-row"><span class="queue-state">${t("detail.never_worn")}</span></div>`;
+  host.querySelectorAll("[data-undo]").forEach((button) => {
+    button.onclick = async () => {
+      const entry = worn[Number(button.dataset.undo)];
+      await api("/api/suggestions/feedback", {
+        method: "DELETE",
+        body: JSON.stringify({ date: entry.date, garment_ids: entry.garment_ids }),
+        person: entry.person_id,
+      });
+      toast(t("toast.undone"));
+      openSheet(garment.id, { keepScroll: true });
+      if (state.tab === "today") loadSuggestions();
+    };
+  });
+}
+
+function contentRect(img) {
+  // The photo uses object-fit: contain; this is the box the pixels fill.
+  const box = img.getBoundingClientRect();
+  const scale = Math.min(box.width / img.naturalWidth, box.height / img.naturalHeight);
+  const width = img.naturalWidth * scale;
+  const height = img.naturalHeight * scale;
+  return { left: box.left + (box.width - width) / 2, top: box.top + (box.height - height) / 2,
+           width, height };
+}
+
+function startCrop(garment) {
+  const img = $("#detail-photo");
+  const box = $("#crop-box");
+  const wrap = $("#photo-wrap");
+  let rect = null;
+  let start = null;
+  $("#photo-tools").hidden = true;
+  $("#crop-tools").hidden = false;
+  wrap.classList.add("is-cropping");
+
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const draw = () => {
+    const content = contentRect(img);
+    const wrapBox = wrap.getBoundingClientRect();
+    box.hidden = !rect;
+    if (!rect) return;
+    Object.assign(box.style, {
+      left: `${content.left - wrapBox.left + rect.x * content.width}px`,
+      top: `${content.top - wrapBox.top + rect.y * content.height}px`,
+      width: `${rect.w * content.width}px`, height: `${rect.h * content.height}px`,
+    });
+  };
+  const point = (event) => {
+    const content = contentRect(img);
+    return { x: clamp((event.clientX - content.left) / content.width, 0, 1),
+             y: clamp((event.clientY - content.top) / content.height, 0, 1) };
+  };
+  wrap.onpointerdown = (event) => {
+    event.preventDefault();
+    wrap.setPointerCapture(event.pointerId);
+    start = point(event);
+    rect = null;
+  };
+  wrap.onpointermove = (event) => {
+    if (!start) return;
+    const p = point(event);
+    rect = { x: Math.min(start.x, p.x), y: Math.min(start.y, p.y),
+             w: Math.abs(p.x - start.x), h: Math.abs(p.y - start.y) };
+    draw();
+  };
+  wrap.onpointerup = () => { start = null; };
+
+  const stop = () => {
+    wrap.onpointerdown = wrap.onpointermove = wrap.onpointerup = null;
+    wrap.classList.remove("is-cropping");
+    box.hidden = true;
+    $("#photo-tools").hidden = false;
+    $("#crop-tools").hidden = true;
+  };
+  $('[data-tool="crop-cancel"]').onclick = stop;
+  $('[data-tool="crop-apply"]').onclick = async () => {
+    if (!rect || rect.w < 0.05 || rect.h < 0.05) { toast(t("photo.crop_hint")); return; }
+    try {
+      await api(`/api/garments/${garment.id}/photo/edit`, {
+        method: "POST", body: JSON.stringify({ crop: [rect.x, rect.y, rect.w, rect.h] }),
+      });
+    } catch (error) { toast(error.message); return; }
+    stop();
+    openSheet(garment.id, { keepScroll: true });
+    loadGarments();
+  };
+}
+
 function wireDetail(garment) {
-  const patch = async (body) => {
-    await api(`/api/garments/${garment.id}`, { method: "PATCH", body: JSON.stringify(body) });
+  const body = $("#sheet-body");
+  const patch = async (changes, { rerender = false } = {}) => {
+    try {
+      const saved = await api(`/api/garments/${garment.id}`, {
+        method: "PATCH", body: JSON.stringify(changes),
+      });
+      Object.assign(garment, saved);
+    } catch (error) { toast(error.message); }
+    if (rerender) openSheet(garment.id, { keepScroll: true });
     loadGarments();
   };
 
-  $("#sheet-body").querySelectorAll(".level-picker").forEach((picker) => {
+  body.querySelectorAll(".level-picker").forEach((picker) => {
     picker.querySelectorAll(".level-dot").forEach((dot) => {
       dot.onclick = () => {
         picker.querySelectorAll(".level-dot").forEach((d) => d.classList.remove("is-active"));
@@ -560,28 +824,97 @@ function wireDetail(garment) {
     });
   });
 
-  $("#sheet-body").querySelectorAll("[data-choice]").forEach((group) => {
+  body.querySelectorAll("[data-choice]").forEach((group) => {
     group.querySelectorAll(".chip").forEach((chip) => {
-      chip.onclick = () => {
+      chip.onclick = async () => {
         group.querySelectorAll(".chip").forEach((c) => c.classList.remove("is-active"));
         chip.classList.add("is-active");
-        patch({ [group.dataset.choice]: chip.dataset.v });
+        const field = group.dataset.choice;
+        const value = field === "owner_id" ? Number(chip.dataset.v) : chip.dataset.v;
+        await patch({ [field]: value });
+        if (field === "owner_id" && value !== state.person.id) {
+          const owner = state.persons.find((p) => p.id === value);
+          toast(t("toast.moved", { name: owner?.name || "" }));
+          if (!state.review) closeSheet();
+        }
       };
     });
   });
 
-  $("#sheet-body").querySelectorAll(".switch").forEach((sw) => {
+  body.querySelectorAll(".switch").forEach((sw) => {
     sw.onclick = () => {
       const on = !sw.classList.contains("is-on");
       sw.classList.toggle("is-on", on);
-      if (sw.dataset.field === "laundry") patch({ status: on ? "laundry" : "active" });
-      else patch({ [sw.dataset.field]: on });
+      patch({ [sw.dataset.field]: on });
     };
   });
 
-  $("#sheet-body").querySelectorAll(".list-input").forEach((input) => {
+  body.querySelectorAll(".list-input[data-field]").forEach((input) => {
     input.onchange = () => patch({ [input.dataset.field]: input.value });
   });
+
+  // Colours: any change saves the whole list.
+  const colors = () => Array.from(body.querySelectorAll(".color-row")).map((row) => ({
+    hex: row.querySelector('input[type="color"]').value,
+    name: row.querySelector(".color-name").value.trim(),
+  }));
+  body.querySelectorAll(".color-row input").forEach((input) => {
+    input.onchange = () => patch({ colors: colors() }, { rerender: input.type === "color" });
+  });
+  body.querySelectorAll("[data-remove-color]").forEach((button) => {
+    button.onclick = () => {
+      const list = colors();
+      if (list.length <= 1) { toast(t("detail.one_color")); return; }
+      list.splice(Number(button.dataset.removeColor), 1);
+      patch({ colors: list }, { rerender: true });
+    };
+  });
+  $("#color-add")?.addEventListener("click", () =>
+    patch({ colors: [...colors(), { hex: "#888888", name: "" }] }, { rerender: true }));
+
+  body.querySelectorAll("[data-remove-material]").forEach((button) => {
+    button.onclick = () => {
+      const list = [...(garment.materials || [])];
+      list.splice(Number(button.dataset.removeMaterial), 1);
+      patch({ materials: list }, { rerender: true });
+    };
+  });
+  $("#material-add").onkeydown = (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const value = event.target.value.trim();
+    if (value) patch({ materials: [...(garment.materials || []), value] }, { rerender: true });
+  };
+
+  body.querySelectorAll("[data-season]").forEach((chip) => {
+    chip.onclick = () => {
+      chip.classList.toggle("is-active");
+      const list = Array.from(body.querySelectorAll("[data-season].is-active"))
+        .map((c) => c.dataset.season);
+      patch({ season_tags: list });
+    };
+  });
+
+  body.querySelector('[data-tool="rotate"]')?.addEventListener("click", async () => {
+    await api(`/api/garments/${garment.id}/photo/edit`, {
+      method: "POST", body: JSON.stringify({ rotate: 90 }),
+    }).catch((error) => toast(error.message));
+    openSheet(garment.id, { keepScroll: true });
+    loadGarments();
+  });
+  body.querySelector('[data-tool="crop"]')?.addEventListener("click", () => startCrop(garment));
+  $("#photo-replace").onchange = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append("photo", file, file.name || "photo.jpg");
+    try {
+      await api(`/api/garments/${garment.id}/photo`, { method: "PUT", body: form });
+      toast(t("toast.photo_replaced"));
+    } catch (error) { toast(error.message); }
+    openSheet(garment.id, { keepScroll: true });
+    loadGarments();
+  };
 
   const confirmButton = $("#btn-confirm");
   if (confirmButton) {
@@ -602,20 +935,20 @@ function wireDetail(garment) {
     $("#btn-skip").onclick = nextInReview;
     $("#btn-confirm-next").onclick = async () => {
       // A name typed but not yet blurred still counts.
-      const name = $("#sheet-body").querySelector('[data-field="subcategory"]');
-      const body = { confirm: true };
-      if (name && name.value !== subLabel(garment.subcategory)) body.subcategory = name.value;
-      await api(`/api/garments/${garment.id}`, { method: "PATCH", body: JSON.stringify(body) });
+      const name = body.querySelector('[data-field="subcategory"]');
+      const changes = { confirm: true };
+      if (name && name.value !== subLabel(garment.subcategory)) changes.subcategory = name.value;
+      await api(`/api/garments/${garment.id}`, { method: "PATCH", body: JSON.stringify(changes) });
       nextInReview();
     };
   }
 
-  $("#btn-reprocess").onclick = async () => {
+  $("#btn-reprocess")?.addEventListener("click", async () => {
     await api(`/api/garments/${garment.id}/reprocess?lang=${lang}`, { method: "POST" });
     closeSheet();
     toast(t("toast.reprocessing"));
     loadGarments();
-  };
+  });
 }
 
 /* ------------------------------------------------------------------- Scan */
@@ -895,6 +1228,7 @@ function openPersonPicker({ firstStart = false } = {}) {
         <input class="decision-comment" name="name" placeholder="${t("persons.add")}" maxlength="40">
         <button class="btn btn-tinted btn-compact">${t("persons.add_button")}</button>
       </form>
+      ${firstStart || !state.person ? "" : renderProfileSettings(state.person)}
       ${firstStart ? "" : `<button class="btn btn-plain" id="picker-close">${t("sheet.done")}</button>`}
     </div>`;
   host.hidden = false;
@@ -915,6 +1249,59 @@ function openPersonPicker({ firstStart = false } = {}) {
     } catch (error) { toast(error.message); }
   };
   $("#picker-close")?.addEventListener("click", () => { host.hidden = true; });
+  $("#profile-form")?.addEventListener("submit", saveProfile);
+}
+
+const OFFSETS = [-3, -2, -1, 0, 1, 2, 3];
+
+function renderProfileSettings(person) {
+  return `
+    <form class="profile-form" id="profile-form">
+      <h3 class="group-title">${t("profile.settings", { name: escapeHtml(person.name) })}</h3>
+      <label class="form-row"><span>${t("profile.name")}</span>
+        <input class="list-input" name="name" value="${escapeHtml(person.name)}" maxlength="40" required></label>
+      <label class="form-row"><span>${t("profile.color")}</span>
+        <input type="color" name="color" value="${escapeHtml(person.color)}"></label>
+      <label class="form-row"><span>${t("profile.temp")}</span>
+        <select name="temp_offset">${OFFSETS.map((v) => `<option value="${v}"
+          ${Number(person.temp_offset) === v ? "selected" : ""}>${t(`profile.temp.${v}`)}</option>`).join("")}
+        </select></label>
+      <label class="form-row"><span>${t("profile.morning")}</span>
+        <input type="time" name="morning_at" value="${escapeHtml(person.morning_at || "")}"></label>
+      <label class="form-row"><span>${t("profile.rest_days")}</span>
+        <input type="number" name="rest_days" min="0" max="14" value="${person.rest_days}"></label>
+      <label class="form-row"><span>${t("settings.language")}</span>
+        <select name="lang">${AVAILABLE_LANGS.map((code) => `<option value="${code}"
+          ${person.lang === code ? "selected" : ""}>${code.toUpperCase()}</option>`).join("")}</select></label>
+      <p class="queue-state">${t("profile.morning_hint")}</p>
+      <button class="btn btn-filled">${t("profile.save")}</button>
+    </form>`;
+}
+
+async function saveProfile(event) {
+  event.preventDefault();
+  const form = new FormData(event.target);
+  const body = {
+    name: form.get("name").trim(),
+    color: form.get("color"),
+    temp_offset: Number(form.get("temp_offset")),
+    morning_at: form.get("morning_at") || null,
+    rest_days: Number(form.get("rest_days")),
+    lang: form.get("lang"),
+  };
+  try {
+    const saved = await api(`/api/persons/${state.person.id}`, {
+      method: "PATCH", body: JSON.stringify(body),
+    });
+    state.person = saved;
+    state.persons = state.persons.map((p) => (p.id === saved.id ? saved : p));
+    if (saved.lang !== lang) { setLang(saved.lang); relocalize(); }
+    renderAvatar();
+    renderPush();
+    $("#person-picker").hidden = true;
+    toast(t("profile.saved"));
+    if (state.tab === "today") loadToday();
+  } catch (error) { toast(error.message); }
 }
 
 function choosePerson(person) {
@@ -984,6 +1371,19 @@ function init() {
     if (images.length) uploadFiles(images);
   });
 
+  $("#btn-manual").onclick = async () => {
+    try {
+      const created = await api("/api/garments/manual", {
+        method: "POST",
+        body: JSON.stringify({
+          category: "top", subcategory: t("manual.name"), pattern: "solid",
+          colors: [{ name: "", hex: "#888888" }], warmth: 3, formality: 3,
+        }),
+      });
+      openSheet(created.id);
+      loadGarments();
+    } catch (error) { toast(error.message); }
+  };
   $("#btn-camera").onclick = startCamera;
   $("#btn-camera-cancel").onclick = stopCamera;
   $("#btn-shutter").onclick = shoot;

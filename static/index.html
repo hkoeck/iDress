@@ -127,8 +127,9 @@
             <span class="dropzone-text" data-i18n="scan.hint">Several items in a row — the analysis catches up in the background.</span>
           </label>
 
-          <div class="desktop-only">
-            <button class="btn btn-tinted" id="btn-camera" data-i18n="scan.webcam">Use webcam</button>
+          <div class="scan-actions">
+            <button class="btn btn-tinted desktop-only" id="btn-camera" data-i18n="scan.webcam">Use webcam</button>
+            <button class="btn btn-tinted" id="btn-manual" data-i18n="scan.manual">Add without photo</button>
           </div>
 
           <div class="camera" id="camera" hidden>
@@ -182,6 +183,7 @@
 </div>
 
 <div class="person-picker" id="person-picker" hidden></div>
+<div class="person-picker" id="modal" hidden></div>
 
 <div class="toast" id="toast" hidden></div>
 

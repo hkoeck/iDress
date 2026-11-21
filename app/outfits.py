@@ -2,12 +2,14 @@
 
 import datetime as dt
 import json
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, HTTPException
+from pydantic import BaseModel, Field
 
 from . import db
 from . import suggest as rules
-from .compose import get_composer
+from .compose import get_composer, validate_outfit
 from .day import load_context
 from .models import Feedback
 from .persons import Person
@@ -201,22 +203,113 @@ def suggestion_feedback(person: Person, feedback: Feedback) -> dict:
             (person["id"], date, key, db.dumps(feedback.garment_ids), feedback.rationale,
              feedback.source, feedback.decision, feedback.comment),
         )
-        was_worn = previous is not None and previous["decision"] == "worn"
-        if feedback.decision == "worn" and not was_worn:
-            # Count a garment once per day, even if two outfits with it are marked.
-            conn.executemany(
-                "UPDATE garment SET wear_count = wear_count + 1, last_worn_at = ?,"
-                " updated_at = datetime('now') WHERE id = ? AND"
-                " (last_worn_at IS NULL OR last_worn_at <> ?)",
-                [(date, garment_id, date) for garment_id in feedback.garment_ids],
-            )
+        if feedback.decision == "worn" or (previous and previous["decision"] == "worn"):
+            recompute_wear(conn, feedback.garment_ids)
     return {"date": date, "outfit_key": key, "decision": feedback.decision}
+
+
+def recompute_wear(conn, garment_ids) -> None:
+    """wear_count and last_worn_at from the worn outfits, so undo is exact.
+
+    A garment counts once per day, even if two outfits with it were marked.
+    """
+    for garment_id in set(garment_ids):
+        row = conn.execute(
+            "SELECT COUNT(DISTINCT s.date) AS n, MAX(s.date) AS last"
+            " FROM suggestion s, json_each(s.garment_ids) j"
+            " WHERE s.decision = 'worn' AND j.value = ?", (garment_id,),
+        ).fetchone()
+        conn.execute(
+            "UPDATE garment SET wear_count = ?, last_worn_at = ?, updated_at = datetime('now')"
+            " WHERE id = ?", (row["n"], row["last"], garment_id),
+        )
+
+
+class FeedbackRef(BaseModel):
+    date: dt.date
+    garment_ids: list[int] = Field(min_length=1)
+
+
+@router.delete("/feedback", status_code=204)
+def undo_feedback(person: Person, ref: FeedbackRef) -> None:
+    """Take back a decision, e.g. a "worn" tapped by mistake."""
+    with db.connect() as conn:
+        deleted = conn.execute(
+            "DELETE FROM suggestion WHERE person_id = ? AND date = ? AND outfit_key = ?",
+            (person["id"], ref.date.isoformat(), outfit_key(ref.garment_ids)),
+        ).rowcount
+        if not deleted:
+            raise HTTPException(404, "no decision for this outfit")
+        recompute_wear(conn, ref.garment_ids)
+
+
+@router.get("/alternatives")
+def alternatives(person: Person, role: str, date: str | None = None,
+                 chosen_formality: int | None = None) -> dict:
+    """Candidates of one role for the day, to swap or add a piece."""
+    target = dt.date.fromisoformat(date) if date else dt.date.today()
+    ctx = load_context(target, person)
+    if chosen_formality and 1 <= chosen_formality <= 5:
+        ctx["chosen_formality"] = chosen_formality
+    cond = rules.conditions(ctx, person["temp_offset"])
+    candidates = rules.candidate_filter(person_garments(person), cond, target.isoformat(),
+                                        person["rest_days"])
+    items = [g for g in candidates if g["category"] == role]
+    return {"items": [public_outfit({"items": [{"role": role, **g}]})["items"][0]
+                      for g in items]}
+
+
+class OutfitEdit(BaseModel):
+    date: dt.date
+    lang: Literal["de", "en"] = "de"
+    chosen_formality: Annotated[int, Field(ge=1, le=5)]
+    old_ids: list[int] = Field(min_length=1)
+    garment_ids: list[int] = Field(min_length=1)
+
+
+@router.put("/outfit")
+def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
+    """Replace one of the day's stored outfits with an edited version."""
+    date = edit.date.isoformat()
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT outfits FROM suggestion_set WHERE person_id = ? AND date = ? AND level = ?"
+            " AND lang = ?", (person["id"], date, edit.chosen_formality, edit.lang),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(404, "no suggestions stored for this day and level")
+    stored = json.loads(row["outfits"])
+    old_key = outfit_key(edit.old_ids)
+    index = next((n for n, o in enumerate(stored) if outfit_key(o["garment_ids"]) == old_key),
+                 None)
+    if index is None:
+        raise HTTPException(404, "outfit not among the day's suggestions")
+
+    by_id = {g["id"]: g for g in person_garments(person)}
+    ctx = load_context(edit.date, person)
+    ctx["chosen_formality"] = edit.chosen_formality
+    cond = rules.conditions(ctx, person["temp_offset"])
+    try:
+        items = validate_outfit(edit.garment_ids, by_id, cond)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    # The model's sentence may name a piece that is gone; an edit gets a neutral line.
+    stored[index] = {"garment_ids": [i["id"] for i in items],
+                     "rationale_key": "outfit.edited_rationale"}
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE suggestion_set SET outfits = ? WHERE person_id = ? AND date = ? AND level = ?"
+            " AND lang = ?", (db.dumps(stored), person["id"], date, edit.chosen_formality,
+                              edit.lang),
+        )
+    return public_outfit({"items": items, "rationale_key": "outfit.edited_rationale"})
 
 
 def public_outfit(outfit: dict) -> dict:
     """Only what the UI needs; no raw model output."""
     keep = ("id", "role", "category", "subcategory", "colors", "warmth", "formality",
-            "updated_at")
+            "thumb_path")
     return {
         **{k: v for k, v in outfit.items() if k != "items"},
         "items": [{k: item[k] for k in keep if k in item} for item in outfit["items"]],

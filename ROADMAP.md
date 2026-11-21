@@ -190,7 +190,7 @@ whoever holds the phone picks the profile.
 - **Done when:** the eval passes for the extended sample set and a dress outfit with tights is composed at 5 °C
 - **Result:** 22 women's samples added (Commons has few modern pieces, several are museum objects). Eval over 64 samples: category 100 %, main colour 92 %, pattern 98 %, warmth 98 %, formality 100 %. Whether a bottom or one-piece leaves the legs bare is read from its type (skirt, dress, Rock, Kleid …), not a new field.
 
-## M7 — Edit everything
+## M7 — Edit everything — done
 
 Goal: nothing Gemini decided is final, and no setting needs a server restart.
 
@@ -201,6 +201,7 @@ Goal: nothing Gemini decided is final, and no setting needs a server restart.
 - Profile settings in the UI: name, colour, temperature offset, morning time, rest days, language
 - Wear history per garment: list of days worn, with undo of a wrong "Wearing it"
 - **Done when:** every attribute shown in the sheet can be changed and is validated by the same Pydantic models, and swapping a piece is checked by the composition rules
+- **Notes:** wear counts are now computed from the worn outfits instead of incremented, so undo is exact. Cropping works on the stored 1600 px image; there is no separate original to go back to. Photo URLs carry the file name as a version, so edited photos are never served from the browser cache.
 
 ## M8 — Visual redesign
 

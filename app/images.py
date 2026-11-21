@@ -33,6 +33,11 @@ def process_upload(raw: bytes, photo_dir: Path) -> tuple[str, str]:
     if image.mode not in ("RGB", "L"):
         image = image.convert("RGB")
 
+    return save_pair(image, photo_dir)
+
+
+def save_pair(image: Image.Image, photo_dir: Path) -> tuple[str, str]:
+    """Store full image and thumbnail under new names (new names bust caches)."""
     token = secrets.token_hex(8)
     full_name = f"{token}.jpg"
     thumb_name = f"{token}_thumb.jpg"
@@ -46,6 +51,33 @@ def process_upload(raw: bytes, photo_dir: Path) -> tuple[str, str]:
     thumb.save(photo_dir / thumb_name, "JPEG", quality=82, optimize=True)
 
     return full_name, thumb_name
+
+
+def transform(full_path: Path, photo_dir: Path, rotate: int = 0,
+              crop: tuple[float, float, float, float] | None = None) -> tuple[str, str]:
+    """Rotate (clockwise degrees) and/or crop (x, y, w, h as fractions) a stored photo.
+
+    Works on the stored full image; returns the new file names.
+    """
+    image = Image.open(full_path).convert("RGB")
+    if rotate:
+        image = image.rotate(-rotate, expand=True)
+    if crop:
+        x, y, w, h = crop
+        width, height = image.size
+        box = (round(x * width), round(y * height),
+               round((x + w) * width), round((y + h) * height))
+        if box[2] - box[0] < 16 or box[3] - box[1] < 16:
+            raise ValueError("crop area too small")
+        image = image.crop(box)
+    return save_pair(image, photo_dir)
+
+
+PLACEHOLDER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#ece7e1"/>
+<path d="M150 110 L200 135 L250 110 L310 150 L285 195 L260 182 L260 300 L140 300 L140 182
+L115 195 L90 150 Z" fill="none" stroke="#b8aca0" stroke-width="10" stroke-linejoin="round"/>
+</svg>"""
 
 
 def dominant_colors(path: Path, count: int = 2) -> list[dict]:

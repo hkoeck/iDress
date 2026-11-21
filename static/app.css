@@ -580,3 +580,41 @@ button { border: 0; background: none; cursor: pointer; padding: 0; }
 .title-avatar .avatar { width: 36px; height: 36px; font-size: 16px; }
 .title-avatar .avatar-name { display: none; }
 @media (min-width: 900px) { .title-avatar { display: none !important; } }
+
+/* ---------------------------------------------------------------- Editing */
+.photo-wrap { position: relative; touch-action: none; }
+.photo-wrap.is-cropping .detail-photo { cursor: crosshair; }
+.crop-box { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+            pointer-events: none; border-radius: 2px; }
+.photo-wrap { overflow: hidden; border-radius: var(--r-lg); }
+.photo-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: -4px 0 14px; }
+.photo-tools .queue-state { flex: 1 1 100%; }
+.color-list { display: grid; gap: 8px; width: 100%; margin-top: 8px; }
+.color-row { display: flex; gap: 8px; align-items: center; }
+.color-row input[type="color"] { width: 36px; height: 36px; border: none; padding: 0; background: none;
+                                 border-radius: 50%; overflow: hidden; flex: none; }
+.color-row .color-name { flex: 1; text-align: left; }
+.chip-x { margin-left: 4px; font-size: 16px; line-height: 1; color: var(--label-2); padding: 0 4px; }
+.chip-removable { display: inline-flex; align-items: center; }
+.chip-input { border: none; background: transparent; font: inherit; font-size: 15px; padding: 7px 4px;
+              color: var(--label); min-width: 8em; }
+.chip-input:focus { outline: none; }
+.scan-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.scan-actions .desktop-only { margin: 0; }
+.outfit-add { flex: 0 0 auto; align-self: flex-start; width: 36px; height: 36px; border-radius: 50%;
+              background: var(--fill); color: var(--blue); font-size: 22px; margin-top: 10px; }
+.menu-actions { display: grid; gap: 8px; }
+.alt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px;
+            max-height: 50vh; overflow-y: auto; text-align: left; }
+.alt-item { display: grid; gap: 4px; }
+.alt-item .outfit-item-photo { width: 100%; aspect-ratio: 1; border-radius: 9px; background-size: cover;
+                               background-position: center; background-color: var(--fill); }
+.profile-form { display: grid; gap: 10px; text-align: left; border-top: 0.5px solid var(--separator);
+                padding-top: 14px; }
+.profile-form .group-title { margin: 0; }
+.form-row { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            font-size: 15px; }
+.form-row input, .form-row select { font: inherit; padding: 6px 10px; border-radius: 8px; border: none;
+                                    background: var(--fill); color: var(--label); max-width: 60%; }
+.form-row .list-input { text-align: right; }
+.picker { max-height: 90vh; overflow-y: auto; }

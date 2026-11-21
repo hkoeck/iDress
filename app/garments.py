@@ -5,13 +5,17 @@ for every profile: one household, no permissions, and moving a garment to
 the other person is a normal edit.
 """
 
+import json
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 
 from . import db
-from .images import process_upload
+from .images import PLACEHOLDER_SVG, process_upload, transform
 from .jobs import enqueue_extraction
-from .models import GarmentPatch
+from .models import GarmentAttributes, GarmentPatch
 from .persons import Person, get_person
 
 JSON_FIELDS = {"colors", "materials", "season_tags"}
@@ -144,11 +148,100 @@ def reprocess_garment(garment_id: int, lang: str = Query("de", pattern="^(de|en)
 
 @router.get("/{garment_id}/photo")
 def garment_photo(garment_id: int, size: str = Query("thumb", pattern="^(thumb|full)$")):
-    """No person needed: <img> tags cannot send headers."""
+    """No person needed: <img> tags cannot send headers.
+
+    The UI adds the file name as a version parameter, so a new photo gets a new
+    URL and the long cache is safe. Garments without a photo get a placeholder.
+    """
     garment = load(garment_id)
     name = garment["thumb_path"] if size == "thumb" else garment["photo_path"]
     path = db.photo_dir() / (name or "")
     if not name or not path.is_file():
-        raise HTTPException(404, "photo missing")
+        return Response(PLACEHOLDER_SVG, media_type="image/svg+xml",
+                        headers={"Cache-Control": "no-cache"})
     return FileResponse(path, media_type="image/jpeg",
-                        headers={"Cache-Control": "max-age=86400"})
+                        headers={"Cache-Control": "max-age=604800"})
+
+
+def _swap_files(garment: dict, full_name: str, thumb_name: str) -> None:
+    with db.connect() as conn:
+        conn.execute(
+            "UPDATE garment SET photo_path = ?, thumb_path = ?, updated_at = datetime('now')"
+            " WHERE id = ?", (full_name, thumb_name, garment["id"]),
+        )
+    for name in (garment["photo_path"], garment["thumb_path"]):
+        if name:
+            (db.photo_dir() / name).unlink(missing_ok=True)
+
+
+@router.put("/{garment_id}/photo")
+async def replace_photo(garment_id: int, photo: UploadFile, reprocess: bool = False,
+                        lang: str = Query("de", pattern="^(de|en)$")) -> dict:
+    """A new photo for an existing garment; attributes stay unless `reprocess`."""
+    garment = load(garment_id)
+    raw = await photo.read()
+    try:
+        full_name, thumb_name = process_upload(raw, db.photo_dir())
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(415, f"image not readable: {type(exc).__name__}") from exc
+    _swap_files(garment, full_name, thumb_name)
+    if reprocess:
+        with db.connect() as conn:
+            conn.execute("UPDATE garment SET extract_state = 'pending' WHERE id = ?",
+                         (garment_id,))
+        enqueue_extraction(garment_id, lang)
+    return load(garment_id)
+
+
+class PhotoEdit(BaseModel):
+    rotate: Literal[0, 90, 180, 270] = 0
+    # x, y, width, height as fractions of the image
+    crop: tuple[float, float, float, float] | None = Field(default=None)
+
+
+@router.post("/{garment_id}/photo/edit")
+def edit_photo(garment_id: int, edit: PhotoEdit) -> dict:
+    garment = load(garment_id)
+    if not garment["photo_path"]:
+        raise HTTPException(409, "garment has no photo")
+    if edit.crop and not all(0 <= v <= 1 for v in edit.crop):
+        raise HTTPException(422, "crop values are fractions between 0 and 1")
+    try:
+        full_name, thumb_name = transform(db.photo_dir() / garment["photo_path"],
+                                          db.photo_dir(), edit.rotate, edit.crop)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    _swap_files(garment, full_name, thumb_name)
+    return load(garment_id)
+
+
+@router.post("/manual", status_code=201)
+def create_manual(person: Person, attrs: GarmentAttributes) -> dict:
+    """A garment without a photo, e.g. one that is at the cleaner's."""
+    values = attrs.model_dump(mode="json")
+    with db.connect() as conn:
+        garment_id = conn.execute(
+            "INSERT INTO garment (owner_id, category, subcategory, colors, pattern, materials,"
+            " warmth, formality, water_resistant, layerable, season_tags, extract_state,"
+            " confirmed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'done', datetime('now'))",
+            (person["id"], values["category"], values["subcategory"], db.dumps(values["colors"]),
+             values["pattern"], db.dumps(values["materials"]), values["warmth"],
+             values["formality"], int(values["water_resistant"]), int(values["layerable"]),
+             db.dumps(values["season_tags"])),
+        ).lastrowid
+    return load(garment_id)
+
+
+@router.get("/{garment_id}/history")
+def wear_history(garment_id: int) -> dict:
+    """Days the garment was worn, newest first, with the outfit it was part of."""
+    load(garment_id)
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT s.date, s.person_id, s.garment_ids"
+            " FROM suggestion s, json_each(s.garment_ids) j"
+            " WHERE s.decision = 'worn' AND j.value = ? ORDER BY s.date DESC",
+            (garment_id,),
+        ).fetchall()
+    return {"worn": [{"date": r["date"], "person_id": r["person_id"],
+                      "garment_ids": json.loads(r["garment_ids"])} for r in rows]}
