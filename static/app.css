@@ -636,3 +636,4 @@ h1, h2, h3, p { margin: 0; }
                background: var(--fill); color: var(--ink); padding: 10px 12px; font-size: 15px; }
 .fav { color: var(--hint); }
 .fav-toggle.is-on { color: var(--ink); }
+.look-gap { font-size: 13px; color: var(--hint); margin-top: 6px; }

@@ -59,7 +59,8 @@ def fetch_weather(date: dt.date) -> dict:
     params = {
         "latitude": get_settings().lat,
         "longitude": get_settings().lon,
-        "daily": "temperature_2m_min,temperature_2m_max,precipitation_sum,"
+        "daily": "temperature_2m_min,temperature_2m_max,apparent_temperature_min,"
+                 "apparent_temperature_max,precipitation_sum,"
                  "precipitation_probability_max,wind_speed_10m_max,weather_code",
         "timezone": "auto",
         "start_date": date.isoformat(),
@@ -71,6 +72,9 @@ def fetch_weather(date: dt.date) -> dict:
     return {
         "temp_min": daily["temperature_2m_min"][0],
         "temp_max": daily["temperature_2m_max"][0],
+        # Feels-like (wind and humidity included): what the rules dress for.
+        "feels_min": daily["apparent_temperature_min"][0],
+        "feels_max": daily["apparent_temperature_max"][0],
         "precipitation": daily["precipitation_sum"][0],
         "precip_probability": daily["precipitation_probability_max"][0],
         "wind_max": daily["wind_speed_10m_max"][0],

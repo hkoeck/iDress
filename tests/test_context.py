@@ -173,9 +173,11 @@ def test_service_worker_caches_every_shell_module():
 def test_suggestions_accept_the_level_being_saved(client):
     for category in ("top", "bottom", "shoes", "outer"):
         seed_garment(category=category, warmth=3, formality=2)
-    # Monday is derived as business (4): the casual items do not fit ...
-    assert client.post("/api/suggestions", json={"date": MONDAY}).json()["outfits"] == []
+    # Monday is derived as business (4): the casual items only fill in as stopgaps ...
+    business = client.post("/api/suggestions", json={"date": MONDAY}).json()
+    assert all(i.get("stopgap") for i in business["outfits"][0]["items"])
     # ... unless the UI says casual is being chosen.
     body = client.post("/api/suggestions", json={"date": MONDAY, "chosen_formality": 2}).json()
     assert body["chosen_formality"] == 2
     assert len(body["outfits"]) == 1
+    assert not any(i.get("stopgap") for i in body["outfits"][0]["items"])

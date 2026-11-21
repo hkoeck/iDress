@@ -254,6 +254,17 @@ Goal: each person says what they like; suggestions follow it.
 - "Suggest from my feedback": Gemini reads the last 30 decisions with comments, the most worn and the favourite garments, and proposes a profile; empty fields of the proposal keep the current values, and nothing is saved until the person saves it
 - Edited under profile → My style
 
+## M10 — Rules compared with wardrowbe — done
+
+wardrowbe scores every item and sends the best 70 to the model; iDress filters
+with hard rules first. Taken over where it fits:
+
+- **No empty roles:** when the rules leave a needed role empty, the two closest pieces come back as stopgaps; they rank last, the model sees them as stopgaps, and the UI says which kind of garment is missing (wardrowbe keeps 4 per essential role)
+- **Feels-like temperature** from Open-Meteo instead of the plain average; the weather line shows it when it differs
+- **Day swing:** from 8 °C spread, layerable tops and outer layers rank first and the prompt asks for layers that work without the outer one
+- **Styling principles** in the prompt (colour schemes, at most three colours, texture contrast, balanced volume) and **rotation** (times worn per candidate)
+- Not taken: time of day, body measurements, pair scores from feedback (pairings stay in the backlog)
+
 ## M5 — Homeserver (plan in detail once M1–M8 run locally)
 
 Starting point, not yet a plan:

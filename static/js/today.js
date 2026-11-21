@@ -39,6 +39,8 @@ export function renderWeather() {
   $("#weather-line").innerHTML = `
     <svg class="weather-icon"><use href="#i-${w.icon}"/></svg>
     <span class="weather-temps">${Math.round(w.temp_min)}–${Math.round(w.temp_max)}°</span>
+    ${w.feels_min !== undefined && Math.abs((w.feels_min + w.feels_max) - (w.temp_min + w.temp_max)) >= 2
+      ? `<span class="weather-chip">${t("today.feels", { min: Math.round(w.feels_min), max: Math.round(w.feels_max) })}</span>` : ""}
     <span class="weather-chip">${escapeHtml(weatherLabel(w.weather_code))}</span>
     <span class="weather-chip ${rain ? "is-wet" : ""}">${t("today.rain", { rain: w.precip_probability })}</span>
     <span class="weather-chip">${t("today.wind", { wind: Math.round(w.wind_max) })}</span>
@@ -111,7 +113,15 @@ export function lookItem(item, index) {
     </button>`;
 }
 
-export function renderLook(outfit, index, result) {
+export // Pieces that only fill a gap because nothing in that role suits the day.
+function stopgapNote(outfit) {
+  const roles = [...new Set(outfit.items.filter((i) => i.stopgap).map((i) => i.role))];
+  if (!roles.length) return "";
+  return `<p class="look-gap">${escapeHtml(t("outfit.stopgap", {
+    roles: roles.map((role) => t(`category.${role}`)).join(", ") }))}</p>`;
+}
+
+function renderLook(outfit, index, result) {
   const headline = outfit.headline
     || t("outfit.headline", { level: t(`formality.${result.chosen_formality}`) });
   const order = ["onepiece", "top", "bottom", "outer", "shoes", "legwear", "accessory"];
@@ -128,6 +138,7 @@ export function renderLook(outfit, index, result) {
         ${outfit.decision === "worn" ? `<span class="badge">${t("outfit.worn_badge")}</span>` : ""}
         <h3 class="look-title">${escapeHtml(headline)}</h3>
         <p class="look-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</p>
+        ${stopgapNote(outfit)}
       </div>
       <div class="outfit-actions" data-index="${index}">${renderDecision(outfit)}</div>
     </article>`;

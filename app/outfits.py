@@ -321,5 +321,7 @@ def public_outfit(outfit: dict) -> dict:
             "thumb_path")
     return {
         **{k: v for k, v in outfit.items() if k != "items"},
-        "items": [{k: item[k] for k in keep if k in item} for item in outfit["items"]],
+        "items": [{**{k: item[k] for k in keep if k in item},
+                   **({"stopgap": True} if item.get("_relaxed") else {})}
+                  for item in outfit["items"]],
     }

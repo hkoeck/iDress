@@ -96,7 +96,11 @@ def test_temperature_offset_comes_from_the_person(client):
     herwig = client.post("/api/suggestions", json={"date": MONDAY}).json()
     kerstin = client.post("/api/suggestions", json={"date": MONDAY},
                           headers={"X-Person": str(KERSTIN)}).json()
-    assert herwig["outfits"] and not kerstin["outfits"]
+    outer = [i for i in herwig["outfits"][0]["items"] if i["role"] == "outer"][0]
+    assert not outer.get("stopgap")
+    # For Kerstin the light jacket is only a stopgap.
+    outer = [i for i in kerstin["outfits"][0]["items"] if i["role"] == "outer"][0]
+    assert outer["stopgap"] is True
 
 
 def test_existing_data_is_adopted_by_the_first_name(isolated_settings):

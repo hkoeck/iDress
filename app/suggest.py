@@ -49,6 +49,14 @@ LOUNGE = 1
 DRESSY_FROM = 4
 DRESSY_ROLES = {"shoes", "onepiece"}
 
+# From this spread (°C) over the day, layerable pieces are preferred (wardrowbe
+# uses the same threshold).
+SWING_FOR_LAYERS = 8
+# When the rules leave a needed role empty, this many of the best-fitting
+# pieces of that role come back, so a day is never without an outfit just
+# because nothing fits perfectly (wardrowbe keeps 4 per essential role).
+FALLBACK_PER_ROLE = 2
+
 # Below this an outer layer belongs to a complete outfit; in rain always.
 OUTER_BELOW = 17
 # Rain jackets are worn in warm rain too, as long as they are not warm themselves.
@@ -57,10 +65,16 @@ RAIN_OUTER_MAX_WARMTH = 3
 
 @dataclass(frozen=True)
 class Conditions:
-    temperature: float  # effective, after the personal offset
+    temperature: float  # effective: feels-like average, after the personal offset
     wet: bool
     level: int  # chosen dress-code level
     season: str
+    swing: float = 0.0  # feels-like spread over the day
+
+    @property
+    def layered(self) -> bool:
+        """A day that starts cold and gets warm: removable layers pay off."""
+        return self.swing >= SWING_FOR_LAYERS
 
     @property
     def needs_outer(self) -> bool:
@@ -78,11 +92,15 @@ def conditions(ctx: dict, temp_offset: float = 0.0) -> Conditions:
     many degrees colder.
     """
     weather = ctx["weather_json"]
+    # Feels-like when the forecast has it (older stored days do not).
+    low = weather.get("feels_min", weather["temp_min"])
+    high = weather.get("feels_max", weather["temp_max"])
     return Conditions(
-        temperature=(weather["temp_min"] + weather["temp_max"]) / 2 - temp_offset,
+        temperature=(low + high) / 2 - temp_offset,
         wet=weather["precip_probability"] >= 40 or weather["precipitation"] >= 1.0,
         level=ctx["chosen_formality"],
         season=ctx["season"],
+        swing=high - low,
     )
 
 
@@ -131,6 +149,37 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
     if cond.wet:
         out = _prefer_water_resistant(out, "outer")
         out = _prefer_water_resistant(out, "shoes")
+    return _fill_empty_roles(out, garments, cond, date, rest_days)
+
+
+def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
+                      date: str | None, rest_days: int) -> list[dict]:
+    """Bring back the closest pieces for a needed role that ended up empty.
+
+    They are marked `_relaxed`, rank last and go to the model as such.
+    """
+    present = {g["category"] for g in out}
+    needed = []
+    if not ({"top", "bottom"} <= present or "onepiece" in present):
+        needed += [r for r in ("top", "bottom") if r not in present]
+    if cond.needs_shoes and "shoes" not in present:
+        needed.append("shoes")
+    if cond.needs_outer and "outer" not in present:
+        needed.append("outer")
+    if not needed:
+        return out
+    windows = warmth_windows(cond.temperature)
+    for role in needed:
+        window = windows.get(role) or {3}
+        pool = [g for g in garments
+                if g["category"] == role and g["status"] == "active"
+                and g["extract_state"] == "done" and g["formality"] is not None
+                and not resting(g, date, rest_days)]
+        pool.sort(key=lambda g: (
+            min(abs(g["warmth"] - w) for w in window), abs(g["formality"] - cond.level),
+            g["wear_count"], g["id"],
+        ))
+        out += [{**g, "_season_fit": False, "_relaxed": True} for g in pool[:FALLBACK_PER_ROLE]]
     return out
 
 
@@ -169,6 +218,13 @@ def style_rank(garment: dict, style: dict | None) -> int:
     return rank
 
 
+def layer_rank(garment: dict, cond: Conditions) -> int:
+    """On days with a big swing, layerable tops and outer layers come first."""
+    if cond.layered and garment["category"] in ("top", "outer") and garment.get("layerable"):
+        return -1
+    return 0
+
+
 def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
                       style: dict | None = None) -> list[dict]:
     """Up to `count` complete outfits, rotating through the best-ranked items."""
@@ -177,8 +233,8 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         by_role.setdefault(garment["category"], []).append(garment)
     for items in by_role.values():
         items.sort(key=lambda g: (
-            style_rank(g, style), not g["_season_fit"], abs(g["formality"] - cond.level),
-            g["wear_count"], g["id"],
+            g.get("_relaxed", False), style_rank(g, style), layer_rank(g, cond),
+            not g["_season_fit"], abs(g["formality"] - cond.level), g["wear_count"], g["id"],
         ))
 
     shapes = []

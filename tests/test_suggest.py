@@ -18,7 +18,8 @@ def cond(temperature=12.0, wet=False, level=3, season="autumn"):
 
 
 def passes(item, **kwargs) -> bool:
-    return bool(candidate_filter([item], cond(**kwargs)))
+    """Whether the strict rules let the item through (stopgaps do not count)."""
+    return any(not g.get("_relaxed") for g in candidate_filter([item], cond(**kwargs)))
 
 
 @pytest.mark.parametrize(("category", "warmth", "temperature", "expected"), [
@@ -178,3 +179,40 @@ def test_dressy_shoes_and_dresses_are_worn_in_the_cold():
     assert not passes(garment("onepiece", warmth=4, formality=5), temperature=26, level=5)
     # the outer layer still has to be warm
     assert not passes(garment("outer", warmth=2, formality=5), temperature=2, level=5)
+
+
+def test_an_empty_role_gets_the_closest_pieces_as_stopgap():
+    items = [garment("top"), garment("bottom"), garment("shoes"),
+             garment("outer", warmth=2), garment("outer", warmth=1)]
+    cold = cond(temperature=2)  # outer window {4, 5}
+    result = candidate_filter(items, cold)
+    outers = [g for g in result if g["category"] == "outer"]
+    assert [g["warmth"] for g in outers] == [2, 1] and all(g["_relaxed"] for g in outers)
+    outfit = compose_heuristic(result, cold)[0]
+    assert [i["role"] for i in outfit["items"]] == ["top", "bottom", "shoes", "outer"]
+
+
+def test_stopgaps_rank_after_real_candidates():
+    items = [garment("top", warmth=3, id=100), garment("top", warmth=5, id=1),
+             garment("bottom"), garment("shoes"), garment("outer")]
+    result = candidate_filter(items, cond(temperature=12))
+    assert not any(g.get("_relaxed") for g in result)  # top role is not empty
+
+
+def test_feels_like_and_swing():
+    ctx = {"weather_json": {"temp_min": 4, "temp_max": 16, "feels_min": 1, "feels_max": 13,
+                            "precipitation": 0, "precip_probability": 0},
+           "chosen_formality": 3, "season": "autumn"}
+    c = conditions(ctx)
+    assert (c.temperature, c.swing, c.layered) == (7, 12, True)
+    old = {**ctx, "weather_json": {k: v for k, v in ctx["weather_json"].items()
+                                   if not k.startswith("feels")}}
+    assert conditions(old).temperature == 10
+
+
+def test_layerable_pieces_first_on_swinging_days():
+    from app.suggest import layer_rank
+    swing = Conditions(temperature=12, wet=False, level=3, season="autumn", swing=10)
+    flat = Conditions(temperature=12, wet=False, level=3, season="autumn", swing=3)
+    cardigan = {**garment("top"), "layerable": True}
+    assert layer_rank(cardigan, swing) == -1 and layer_rank(cardigan, flat) == 0

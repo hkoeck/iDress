@@ -31,7 +31,17 @@ weather and the dress code; your job is taste: colours that go together,
 patterns that do not clash, a consistent style.
 
 Today: {temp_min:.0f}–{temp_max:.0f} °C{feels}, {rain}, wind up to {wind:.0f} km/h,
-{season}. Dress code: {level} (level {level_number} of 5).
+{season}. Dress code: {level} (level {level_number} of 5).{layers}
+
+Styling:
+- Colours: one scheme per outfit: tone on tone, a neutral base (black, white,
+  grey, navy, beige, brown) with one accent, or neighbouring colours. At most
+  three colours, neutrals not counted.
+- Contrast textures (smooth with knit, matte with sheen); not two heavy knits
+  or two shiny pieces. Balance volume: relaxed top with a slimmer bottom or the
+  other way round.
+- Prefer pieces worn less often (times_worn) when they are equally good.
+  Pieces marked stopgap only fill a gap; use them only if nothing else works.
 
 Each outfit must contain exactly {shape}.
 Optionally add up to {max_accessories} accessories (category "accessory") if they suit it.
@@ -70,7 +80,11 @@ def candidate_summary(garment: dict) -> dict[str, Any]:
         "materials": garment.get("materials") or [],
         "warmth": garment["warmth"],
         "formality": garment["formality"],
+        "times_worn": garment.get("wear_count", 0),
+        **({"layerable": True} if garment.get("layerable") else {}),
         **({"favorite": True} if garment.get("favorite") else {}),
+        # Kept only because nothing in this role fits the day well.
+        **({"stopgap": True} if garment.get("_relaxed") else {}),
     }
 
 
@@ -110,8 +124,12 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
                  count: int, history: list[dict] | None = None,
                  style: dict | None = None) -> str:
     feels = ""
-    if cond.temperature != (weather["temp_min"] + weather["temp_max"]) / 2:
+    if abs(cond.temperature - (weather["temp_min"] + weather["temp_max"]) / 2) >= 1:
         feels = f" (feels like {cond.temperature:.0f} °C for this person)"
+    layers = ""
+    if cond.layered:
+        layers = (f"\nThe day swings by {cond.swing:.0f} °C: build in layers that still work"
+                  " when the outer one comes off; layerable pieces are marked.")
     history_text = ""
     if history:
         lines = [f"- {entry['decision']}: {entry['summary']}" for entry in history]
@@ -131,6 +149,7 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
         language=LANGUAGES.get(lang, "English"),
         history=history_text,
         style=style_text(style),
+        layers=layers,
         candidates=json.dumps([candidate_summary(g) for g in candidates], ensure_ascii=False),
     )
 
