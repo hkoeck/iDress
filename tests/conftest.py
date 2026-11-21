@@ -55,6 +55,9 @@ def client(weather_calls):
 
     # Requests are made as Herwig (person 1) unless a test says otherwise.
     with TestClient(app, headers={"X-Person": str(HERWIG)}) as test_client:
+        # In tests, workdays are business (4) for both profiles.
+        for person in (HERWIG, KERSTIN):
+            test_client.patch(f"/api/persons/{person}", json={"weekday_level": 4})
         yield test_client
 
 

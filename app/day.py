@@ -45,8 +45,9 @@ def load_weather(date: dt.date) -> dict:
 
 
 def load_context(date: dt.date, person: dict) -> dict:
-    events = context.MOCK_EVENTS if date.weekday() < 5 else []
-    derived, reason_key, reason_args = context.derive_formality(date, events)
+    events: list[dict] = []  # no calendar connected yet
+    derived, reason_key, reason_args = context.derive_formality(
+        date, events, person["weekday_level"], person["weekend_level"])
 
     with db.connect() as conn:
         conn.execute(
@@ -54,6 +55,17 @@ def load_context(date: dt.date, person: dict) -> dict:
             " derived_reason, derived_reason_args, chosen_formality) VALUES (?, ?, ?, ?, ?, ?)",
             (date.isoformat(), person["id"], derived, reason_key, db.dumps(reason_args), derived),
         )
+        if date >= dt.date.today():
+            # Today and later follow the current rules and profile; an override
+            # stays. Past days keep their snapshot: the difference between
+            # derived and chosen is the learning signal.
+            conn.execute(
+                "UPDATE day_context SET derived_formality = ?, derived_reason = ?,"
+                " derived_reason_args = ?, chosen_formality = CASE WHEN overridden_at IS NULL"
+                " THEN ? ELSE chosen_formality END WHERE date = ? AND person_id = ?",
+                (derived, reason_key, db.dumps(reason_args), derived, date.isoformat(),
+                 person["id"]),
+            )
         row = conn.execute(
             "SELECT * FROM day_context WHERE date = ? AND person_id = ?",
             (date.isoformat(), person["id"]),

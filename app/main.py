@@ -5,12 +5,13 @@ and dress code), outfits (suggestions and feedback), morning (daily
 notification), webpush, persons (profiles).
 """
 
+import hashlib
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import day, db, garments, outfits, persons, style, webpush
@@ -52,11 +53,22 @@ def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
 
+def shell_version() -> str:
+    """Hash over the app shell files; changes whenever one of them does."""
+    digest = hashlib.sha256()
+    for path in sorted(STATIC_DIR.rglob("*")):
+        if path.is_file() and path.suffix in {".html", ".js", ".css", ".woff2", ".webmanifest"}:
+            digest.update(path.relative_to(STATIC_DIR).as_posix().encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()[:12]
+
+
 @app.get("/sw.js")
-def service_worker() -> FileResponse:
+def service_worker() -> Response:
     # The service worker must be served from the root, or its scope is too narrow.
-    return FileResponse(STATIC_DIR / "sw.js", media_type="application/javascript",
-                        headers={"Cache-Control": "no-cache"})
+    source = (STATIC_DIR / "sw.js").read_text().replace("__SHELL_VERSION__", shell_version())
+    return Response(source, media_type="application/javascript",
+                    headers={"Cache-Control": "no-cache"})
 
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

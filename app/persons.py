@@ -38,6 +38,8 @@ class PersonPatch(BaseModel):
     lang: Literal["de", "en"] | None = None
     remote_user: str | None = None
     style: StyleProfile | None = None
+    weekday_level: Annotated[int, Field(ge=1, le=5)] | None = None
+    weekend_level: Annotated[int, Field(ge=1, le=5)] | None = None
 
 
 def _person(row) -> dict | None:

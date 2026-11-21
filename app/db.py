@@ -7,6 +7,8 @@ for good (see the decision in ROADMAP.md).
 import contextlib
 import json
 import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from .config import get_settings
@@ -21,16 +23,22 @@ IntegrityError = sqlite3.IntegrityError
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
-def connect() -> sqlite3.Connection:
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    """A connection that commits on success, rolls back on error, and is closed."""
     settings = get_settings()
     settings.photo_dir.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(settings.db_path, timeout=10)
     conn.row_factory = sqlite3.Row
-    # WAL: readers do not block the writer, which matters because the job
-    # worker writes while HTTP requests are being served.
-    conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+    try:
+        yield conn
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def photo_dir() -> Path:
@@ -45,8 +53,11 @@ def migrations() -> list[tuple[int, Path]]:
 
 def init() -> int:
     """Apply pending migrations; returns the resulting schema version."""
-    conn = connect()
-    try:
+    with connect() as conn:
+        # WAL is stored in the database file, so setting it once is enough.
+        # Readers then do not block the writer (the job worker writes while
+        # requests are served).
+        conn.execute("PRAGMA journal_mode=WAL")
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         for number, path in migrations():
             if number > version:
@@ -57,8 +68,6 @@ def init() -> int:
                 )
                 version = number
         return version
-    finally:
-        conn.close()
 
 
 def requeue_interrupted_jobs() -> int:

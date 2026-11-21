@@ -36,12 +36,10 @@ def person_garments(person: dict) -> list[dict]:
         return [db.row_to_dict(row) for row in rows]
 
 
-def build_suggestions(target: dt.date, person: dict, lang: str, level: int | None = None,
-                      refresh: bool = False) -> dict:
-    """The day's outfits as the API returns them; also used by the morning job.
+def day_candidates(target: dt.date, person: dict, level: int | None = None):
+    """The day's context, conditions, the person's garments and the candidates.
 
-    `level` overrides the stored dress-code level: the UI sends the level it is
-    saving right now, so the recompose does not wait for the context PATCH.
+    `level` overrides the stored dress-code level (the level the UI is saving).
     """
     ctx = load_context(target, person)
     if level is not None:
@@ -49,6 +47,17 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
     cond = rules.conditions(ctx, person["temp_offset"])
     garments = person_garments(person)
     candidates = rules.candidate_filter(garments, cond, target.isoformat(), person["rest_days"])
+    return ctx, cond, garments, candidates
+
+
+def build_suggestions(target: dt.date, person: dict, lang: str, level: int | None = None,
+                      refresh: bool = False) -> dict:
+    """The day's outfits as the API returns them; also used by the morning job.
+
+    `level` overrides the stored dress-code level: the UI sends the level it is
+    saving right now, so the recompose does not wait for the context PATCH.
+    """
+    ctx, cond, garments, candidates = day_candidates(target, person, level)
     outfits, source = day_suggestions(
         target.isoformat(), person, cond, ctx, lang, garments, candidates, refresh=refresh,
     )
@@ -248,12 +257,8 @@ def alternatives(person: Person, role: str, date: str | None = None,
                  chosen_formality: int | None = None) -> dict:
     """Candidates of one role for the day, to swap or add a piece."""
     target = dt.date.fromisoformat(date) if date else dt.date.today()
-    ctx = load_context(target, person)
-    if chosen_formality and 1 <= chosen_formality <= 5:
-        ctx["chosen_formality"] = chosen_formality
-    cond = rules.conditions(ctx, person["temp_offset"])
-    candidates = rules.candidate_filter(person_garments(person), cond, target.isoformat(),
-                                        person["rest_days"])
+    level = chosen_formality if chosen_formality and 1 <= chosen_formality <= 5 else None
+    _, _, _, candidates = day_candidates(target, person, level)
     items = [g for g in candidates if g["category"] == role]
     return {"items": [public_outfit({"items": [{"role": role, **g}]})["items"][0]
                       for g in items]}
@@ -285,10 +290,8 @@ def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
     if index is None:
         raise HTTPException(404, "outfit not among the day's suggestions")
 
-    by_id = {g["id"]: g for g in person_garments(person)}
-    ctx = load_context(edit.date, person)
-    ctx["chosen_formality"] = edit.chosen_formality
-    cond = rules.conditions(ctx, person["temp_offset"])
+    _, cond, garments, _ = day_candidates(edit.date, person, edit.chosen_formality)
+    by_id = {g["id"]: g for g in garments}
     try:
         items = validate_outfit(edit.garment_ids, by_id, cond)
     except ValueError as exc:

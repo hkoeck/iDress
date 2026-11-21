@@ -176,8 +176,9 @@ function renderDresscode() {
   const reason = t(ctx.derived_reason, ctx.derived_reason_args || {});
   const el = $("#dresscode-reason");
   if (ctx.overridden_at) {
+    // The reason can carry text from outside (a calendar name later): escape it.
     el.innerHTML = t("dresscode.overridden", {
-      level: t(`formality.${ctx.derived_formality}`), reason,
+      level: escapeHtml(t(`formality.${ctx.derived_formality}`)), reason: escapeHtml(reason),
     }) + ` <button class="link" id="reset-dresscode">${t("dresscode.reset")}</button>`;
     $("#reset-dresscode").onclick = () => chooseFormality(ctx.derived_formality);
   } else {
@@ -1461,6 +1462,14 @@ function renderProfileSettings(person) {
         <select name="temp_offset">${OFFSETS.map((v) => `<option value="${v}"
           ${Number(person.temp_offset) === v ? "selected" : ""}>${t(`profile.temp.${v}`)}</option>`).join("")}
         </select></label>
+      <label class="form-row"><span>${t("profile.weekday_level")}</span>
+        <select name="weekday_level">${[1, 2, 3, 4, 5].map((v) => `<option value="${v}"
+          ${person.weekday_level === v ? "selected" : ""}>${t(`formality.${v}`)}</option>`).join("")}
+        </select></label>
+      <label class="form-row"><span>${t("profile.weekend_level")}</span>
+        <select name="weekend_level">${[1, 2, 3, 4, 5].map((v) => `<option value="${v}"
+          ${person.weekend_level === v ? "selected" : ""}>${t(`formality.${v}`)}</option>`).join("")}
+        </select></label>
       <label class="form-row"><span>${t("profile.morning")}</span>
         <input type="time" name="morning_at" value="${escapeHtml(person.morning_at || "")}"></label>
       <label class="form-row"><span>${t("profile.rest_days")}</span>
@@ -1479,6 +1488,8 @@ async function saveProfile(event) {
     temp_offset: Number(form.get("temp_offset")),
     morning_at: form.get("morning_at") || null,
     rest_days: Number(form.get("rest_days")),
+    weekday_level: Number(form.get("weekday_level")),
+    weekend_level: Number(form.get("weekend_level")),
   };
   try {
     const saved = await api(`/api/persons/${state.person.id}`, {

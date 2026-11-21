@@ -2,9 +2,9 @@
    Photos and API responses bypass the cache on purpose: the wardrobe changes,
    and a stale suggestion is worse than none. */
 
-// Bump the version whenever the shell files change; old caches are dropped
-// on activation.
-const SHELL = "idress-shell-v4";
+// The server replaces the placeholder with a hash of the app files, so any
+// change to them installs a new worker and drops the old cache.
+const SHELL = "idress-shell-__SHELL_VERSION__";
 const ASSETS = [
   "/",
   "/static/app.css",

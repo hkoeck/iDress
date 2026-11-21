@@ -151,3 +151,28 @@ def test_index_and_service_worker_are_served(client):
 
 def test_jpeg_helper_produces_an_image():
     assert jpeg_bytes().startswith(b"\xff\xd8")
+
+
+def test_service_worker_version_follows_the_files(client, tmp_path, monkeypatch):
+    from app import main
+
+    first = client.get("/sw.js").text
+    assert "__SHELL_VERSION__" not in first and "idress-shell-" in first
+    assert client.get("/sw.js").text == first
+
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "sw.js").write_text('const SHELL = "idress-shell-__SHELL_VERSION__";')
+    (static / "app.js").write_text("one")
+    monkeypatch.setattr(main, "STATIC_DIR", static)
+    before = main.shell_version()
+    (static / "app.js").write_text("two")
+    assert main.shell_version() != before
+
+
+def test_oversized_upload_is_rejected(client, monkeypatch):
+    from app import garments
+
+    monkeypatch.setattr(garments, "MAX_UPLOAD", 100)
+    response = client.post("/api/garments", files={"photo": ("a.jpg", jpeg_bytes(), "image/jpeg")})
+    assert response.status_code == 413

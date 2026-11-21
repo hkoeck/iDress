@@ -1,6 +1,7 @@
 """Day context: weather, events, derived dress-code level.
 
-The calendar is mocked (CalDAV is deferred, see ROADMAP.md). Weather comes from
+No calendar is connected yet (CalDAV is deferred, see ROADMAP.md); the level
+starts from each person's usual workday or weekend level. Weather comes from
 Open-Meteo, with mock values as a fallback when there is no network.
 
 Nothing in this module returns display texts: reasons are keys plus
@@ -31,15 +32,6 @@ KEYWORDS = {
 }
 
 WORK_CALENDARS = {"arbeit", "work", "büro", "office", "business"}
-
-MOCK_EVENTS = [
-    {"calendar": "Work", "title": "Team jour fixe", "start": "09:00",
-     "end": "09:30", "external": False},
-    {"calendar": "Work", "title": "Client meeting Miller Ltd", "start": "11:00",
-     "end": "12:30", "external": True},
-    {"calendar": "Private", "title": "Evening run", "start": "18:30",
-     "end": "19:30", "external": False},
-]
 
 # Open-Meteo weather code -> icon id in the SVG sprite. The frontend derives the
 # label from the code.
@@ -98,15 +90,18 @@ def season_for(date: dt.date) -> str:
             9: "autumn", 10: "autumn", 11: "autumn"}[date.month]
 
 
-def derive_formality(date: dt.date, events: list[dict]) -> tuple[int, str, dict]:
+def derive_formality(date: dt.date, events: list[dict], weekday_level: int = 3,
+                     weekend_level: int = 2) -> tuple[int, str, dict]:
     """Rule-based dress-code level.
 
-    Returns the level, a reason key and its parameters rather than a finished
-    sentence, so the UI can phrase it in any language.
+    Starts from the person's usual level for workdays or weekends; calendar
+    events can only raise it. Returns the level, a reason key and its
+    parameters rather than a finished sentence, so the UI can phrase it in any
+    language.
     """
     is_weekend = date.weekday() >= 5
-    level = 2
-    reason_key = "reason.weekend" if is_weekend else "reason.no_events"
+    level = weekend_level if is_weekend else weekday_level
+    reason_key = "reason.weekend" if is_weekend else "reason.weekday"
     reason_args: dict = {}
 
     for event in events:

@@ -13,6 +13,7 @@ Switch with ``IDRESS_EXTRACTOR=fake|gemini``.
 import base64
 import hashlib
 import json
+from functools import lru_cache
 from pathlib import Path
 
 import httpx
@@ -208,11 +209,17 @@ def response_text(payload: dict) -> str:
     return text
 
 
+@lru_cache(maxsize=4)
+def _gemini_extractor(key: str, model: str) -> GeminiExtractor:
+    """One extractor, and so one HTTP client, per key and model for the process."""
+    return GeminiExtractor(key, model)
+
+
 def get_extractor():
     settings = get_settings()
     if settings.extractor == "gemini":
         key = settings.gemini_api_key
         if not key:
             raise RuntimeError("IDRESS_EXTRACTOR=gemini but GEMINI_API_KEY is not set")
-        return GeminiExtractor(key, settings.gemini_model)
+        return _gemini_extractor(key, settings.gemini_model)
     return FakeExtractor()

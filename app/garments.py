@@ -19,6 +19,8 @@ from .models import GarmentAttributes, GarmentPatch
 from .persons import Person, get_person
 
 JSON_FIELDS = {"colors", "materials", "season_tags"}
+# A phone photo is a few MB; anything far beyond that is a mistake.
+MAX_UPLOAD = 25 * 1024 * 1024
 
 router = APIRouter(prefix="/api/garments", tags=["garments"])
 
@@ -31,13 +33,20 @@ def load(garment_id: int) -> dict:
     return db.row_to_dict(row)
 
 
+async def read_upload(photo: UploadFile) -> bytes:
+    raw = await photo.read(MAX_UPLOAD + 1)
+    if not raw:
+        raise HTTPException(400, "empty upload")
+    if len(raw) > MAX_UPLOAD:
+        raise HTTPException(413, "photo larger than 25 MB")
+    return raw
+
+
 @router.post("", status_code=202)
 async def create_garment(
     person: Person, photo: UploadFile, lang: str = Query("de", pattern="^(de|en)$"),
 ) -> dict:
-    raw = await photo.read()
-    if not raw:
-        raise HTTPException(400, "empty upload")
+    raw = await read_upload(photo)
     try:
         full_name, thumb_name = process_upload(raw, db.photo_dir())
     except Exception as exc:  # noqa: BLE001
@@ -179,7 +188,7 @@ async def replace_photo(garment_id: int, photo: UploadFile, reprocess: bool = Fa
                         lang: str = Query("de", pattern="^(de|en)$")) -> dict:
     """A new photo for an existing garment; attributes stay unless `reprocess`."""
     garment = load(garment_id)
-    raw = await photo.read()
+    raw = await read_upload(photo)
     try:
         full_name, thumb_name = process_upload(raw, db.photo_dir())
     except Exception as exc:  # noqa: BLE001
