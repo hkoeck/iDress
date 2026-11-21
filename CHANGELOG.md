@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.3 — 2026-11-21
+
+- New style **Material**: Android look with tonal surfaces and six accent
+  colours, blue by default
+- New style **iOS**: floating glass tab bar, system font and iOS control sizes;
+  respects Reduce Transparency and Increase Contrast
+- Both new styles have a light and a dark variant that follow the system
+- Outfit collages fill their whole area
+- The style and language switches mark the active option exactly
+- Tidier demo banner and scan buttons on narrow phones, larger remove button
+  on chips
+
+**Upgrade:** no migration and no configuration changes. The app shell changes,
+so installed apps update their cached files on the next start.
+
 ## 0.1.2 — 2026-11-21
 
 - Scan: "Choose photos" picks several existing photos from the phone's library.

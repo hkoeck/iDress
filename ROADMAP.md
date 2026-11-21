@@ -284,6 +284,11 @@ with hard rules first. Taken over where it fits:
 
 - The scan screen can also choose existing photos on a phone (Forgejo issue #12)
 
+## Release 0.1.3 — 2026-11-21
+
+- Two new visual styles, Material and iOS, checked against the Material 3 tokens and Apple's Human Interface Guidelines
+- Outfit collages without holes
+
 ## CI and releases — done
 
 - Forgejo Actions with a runner on the homeserver (infra#471). The chain: tag `X.Y.Z` → runner tests and builds → registry → `container_sources.yml` picks up the tag like for any upstream image
