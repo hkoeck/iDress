@@ -5,6 +5,7 @@ request (`X-Person`). On the homeserver, Authelia's `Remote-User` header
 selects the matching person when the UI has not chosen one yet.
 """
 
+import datetime as dt
 import json
 from typing import Annotated, Literal
 
@@ -138,6 +139,10 @@ def add_person(body: PersonCreate) -> dict:
     return create_person(body.name, body.color)
 
 
+def local_now() -> dt.datetime:
+    return dt.datetime.now()
+
+
 @router.patch("/{person_id}")
 def update_person(person_id: int, patch: PersonPatch) -> dict:
     values = patch.model_dump(mode="json", exclude_unset=True)
@@ -145,8 +150,11 @@ def update_person(person_id: int, patch: PersonPatch) -> dict:
         values["style"] = json.dumps(values["style"] or {}, ensure_ascii=False)
     if not values:
         raise HTTPException(400, "nothing to change")
-    if get_person(person_id) is None:
+    current = get_person(person_id)
+    if current is None:
         raise HTTPException(404, "unknown person")
+    if "morning_at" in values and values["morning_at"] != current["morning_at"]:
+        values["morning_changed_at"] = local_now().isoformat(timespec="seconds")
     assignments = ", ".join(f"{field} = ?" for field in values)
     with db.connect() as conn:
         try:

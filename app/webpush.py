@@ -6,16 +6,19 @@ are bound to it.
 """
 
 import contextlib
+import datetime as dt
 import json
 import logging
 import os
 import tempfile
+from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import APIRouter, Body, HTTPException, Request
 from py_vapid import Vapid, b64urlencode
 from pydantic import BaseModel, Field
 from pywebpush import WebPushException, webpush
+from requests import RequestException
 
 from . import db
 from .config import get_settings
@@ -23,6 +26,9 @@ from .notify import Notification
 from .persons import Person
 
 log = logging.getLogger(__name__)
+
+PUSH_TIMEOUT_S = 10  # a hanging push service must not block the morning loop
+DELIVERY_KEEP_DAYS = 7
 
 
 def vapid() -> Vapid:
@@ -81,25 +87,53 @@ def subscriptions(person_id: int | None = None) -> list[dict]:
         return [dict(row) for row in rows]
 
 
+def undelivered(person_id: int, day: dt.date) -> list[dict]:
+    """The person's devices that have not received this day's notification."""
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT s.* FROM push_subscription s WHERE s.person_id = ? AND NOT EXISTS ("
+            " SELECT 1 FROM push_delivery d WHERE d.date = ? AND d.person_id = s.person_id"
+            " AND d.endpoint = s.endpoint)",
+            (person_id, day.isoformat()),
+        )
+        return [dict(row) for row in rows]
+
+
+def mark_delivered(person_id: int, day: dt.date, endpoint: str) -> None:
+    oldest = day - dt.timedelta(days=DELIVERY_KEEP_DAYS)
+    with db.connect() as conn:
+        conn.execute("INSERT OR IGNORE INTO push_delivery (date, person_id, endpoint)"
+                     " VALUES (?, ?, ?)", (day.isoformat(), person_id, endpoint))
+        conn.execute("DELETE FROM push_delivery WHERE date < ?", (oldest.isoformat(),))
+
+
 class WebPushNotifier:
     name = "webpush"
 
     def __init__(self, sender=webpush):
         self.sender = sender  # replaced in tests
 
-    def send(self, notification: Notification, person: dict | None = None) -> int:
+    def pending(self, person: dict, day: dt.date) -> int:
+        return len(undelivered(person["id"], day))
+
+    def send(self, notification: Notification, person: dict | None = None,
+             day: dt.date | None = None) -> int:
         """Push to the person's devices (all devices without a person).
 
-        Returns how many accepted it.
+        With `day`, only devices still missing that day's notification are
+        served and each delivery is recorded. Returns how many accepted it.
 
-        Expired subscriptions (404/410) are removed. Raises if every
-        delivery failed for another reason, so the morning job retries.
+        Expired subscriptions (404/410) are removed. Every other failure is
+        logged; raises if nothing was delivered, so the morning job retries.
         """
         settings = get_settings()
         payload = json.dumps({"title": notification.title, "body": notification.message,
                               "url": notification.click or "/#today"})
         subject = settings.vapid_subject or (settings.public_url or "mailto:idress@example.com")
-        targets = subscriptions(person["id"] if person else None)
+        if day and person:
+            targets = undelivered(person["id"], day)
+        else:
+            targets = subscriptions(person["id"] if person else None)
         if not targets:
             log.warning("web push: no subscriptions, nothing sent")
             return 0
@@ -110,15 +144,22 @@ class WebPushNotifier:
                     "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}}
             try:
                 self.sender(subscription_info=info, data=payload, vapid_private_key=key,
-                            vapid_claims={"sub": subject}, ttl=4 * 3600)
-                sent += 1
-            except WebPushException as exc:
-                status = exc.response.status_code if exc.response is not None else None
+                            vapid_claims={"sub": subject}, ttl=4 * 3600,
+                            timeout=PUSH_TIMEOUT_S, headers={"Urgency": "high"})
+            except (WebPushException, RequestException) as exc:
+                response = getattr(exc, "response", None)
+                status = response.status_code if response is not None else None
                 if status in (404, 410):
                     delete_subscription(sub["endpoint"])
                     log.warning("web push: removed expired subscription")
                 else:
                     errors.append(f"{status}: {exc}")
+                    log.warning("web push to %s failed (%s): %s",
+                                urlsplit(sub["endpoint"]).hostname, status, type(exc).__name__)
+                continue
+            sent += 1
+            if day and person:
+                mark_delivered(person["id"], day, sub["endpoint"])
         if errors and not sent:
             raise RuntimeError("web push failed: " + "; ".join(errors))
         return sent

@@ -2,6 +2,7 @@ import base64
 import stat
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from pywebpush import WebPushException
@@ -111,3 +112,18 @@ def test_webpush_is_a_notifier_option(monkeypatch):
     monkeypatch.setenv("IDRESS_NOTIFIER", "webpush")
     get_settings.cache_clear()
     assert get_notifier().name == "webpush"
+
+
+def test_every_push_has_a_timeout_and_urgency(client):
+    client.post("/api/push/subscriptions", json=SUB)
+    calls = []
+    webpush.WebPushNotifier(lambda **kwargs: calls.append(kwargs)).send(Notification("a", "b"))
+    assert calls[0]["timeout"] == webpush.PUSH_TIMEOUT_S
+    assert calls[0]["headers"] == {"Urgency": "high"}
+
+
+def test_service_worker_alerts_and_always_lands_on_today():
+    source = (Path(__file__).resolve().parent.parent / "static" / "sw.js").read_text()
+    assert "renotify: true" in source
+    assert "client.navigate(target.href).catch" in source
+    assert source.index("client.navigate") < source.index("self.clients.openWindow")

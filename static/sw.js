@@ -64,6 +64,7 @@ self.addEventListener("push", (event) => {
     icon: "/static/icon-192.png",
     badge: "/static/icon-192.png",
     tag: "idress-morning",  // a newer suggestion replaces the older one
+    renotify: true,         // and still alerts when the older one is unread
     data: { url: data.url || "/#today" },
   }));
 });
@@ -76,8 +77,9 @@ self.addEventListener("notificationclick", (event) => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
       if (new URL(client.url).origin === target.origin) {
-        await client.focus();
-        return client.navigate(target.href);
+        // navigate() rejects for a window this worker does not control yet.
+        const navigated = await client.navigate(target.href).catch(() => null);
+        if (navigated) return navigated.focus();
       }
     }
     return self.clients.openWindow(target.href);

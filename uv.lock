@@ -422,6 +422,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "python-multipart" },
     { name = "pywebpush" },
+    { name = "requests" },
     { name = "uvicorn" },
 ]
 
@@ -441,6 +442,7 @@ requires-dist = [
     { name = "pydantic" },
     { name = "python-multipart" },
     { name = "pywebpush", specifier = ">=2.5.0" },
+    { name = "requests", specifier = ">=2" },
     { name = "uvicorn" },
 ]
 

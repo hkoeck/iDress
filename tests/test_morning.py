@@ -1,13 +1,16 @@
 import datetime as dt
 
 import pytest
+import requests
+from pywebpush import WebPushException
 
-from app import morning
+from app import db, morning, persons, webpush
 from app.config import get_settings
 from app.notify import LogNotifier
 from tests.conftest import HERWIG, KERSTIN, seed_garment
 
 MONDAY_MORNING = dt.datetime(2026, 11, 23, 6, 45, 10)
+BEFORE_MONDAY = dt.datetime(2026, 11, 22, 12, 0)
 
 
 @pytest.fixture
@@ -23,6 +26,7 @@ def notifier(client, monkeypatch):
     sent.send = send
     monkeypatch.setattr(morning, "get_notifier", lambda: sent)
     monkeypatch.setattr(morning, "_last_failure", {})
+    monkeypatch.setattr(persons, "local_now", lambda: BEFORE_MONDAY)
     monkeypatch.setenv("IDRESS_PUBLIC_URL", "https://idress.example")
     get_settings.cache_clear()
     client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "06:45"})
@@ -98,3 +102,129 @@ def test_the_app_shows_what_was_notified(notifier, client):
     body = client.post("/api/suggestions", json={"date": "2026-11-23", "lang": "de"}).json()
     names = ", ".join(item["subcategory"] for item in body["outfits"][0]["items"])
     assert names in notifier.sent[0].message
+
+
+# ---------------------------------------------------------- per-device delivery
+
+def add_device(name, person=HERWIG):
+    webpush.save_subscription(f"https://push.example/{name}", "p256dh", "auth", None, person)
+
+
+class FakePush:
+    """Records pushes per device; `failing` maps a device to the exception it raises."""
+
+    def __init__(self):
+        self.calls = []
+        self.failing = {}
+
+    def __call__(self, **kwargs):
+        device = kwargs["subscription_info"]["endpoint"].rsplit("/", 1)[1]
+        self.calls.append(device)
+        if device in self.failing:
+            raise self.failing[device]
+
+
+@pytest.fixture
+def push(notifier, monkeypatch):
+    fake = FakePush()
+    monkeypatch.setattr(morning, "get_notifier", lambda: webpush.WebPushNotifier(fake))
+    return fake
+
+
+class ServerError:
+    status_code = 500
+    text = ""
+
+
+def test_a_device_added_later_still_gets_the_day(push):
+    assert morning.morning_tick(MONDAY_MORNING) == 0  # no device yet: not counted as sent
+    add_device("late")
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=30)) == 1
+    assert push.calls == ["late"]
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=31)) == 0
+    assert push.calls == ["late"]
+
+
+def test_one_persons_failure_blocks_nobody_else(push, client, monkeypatch):
+    client.patch(f"/api/persons/{KERSTIN}", json={"morning_at": "06:45"})
+    add_device("his")
+    add_device("hers", KERSTIN)
+    for category in ("top", "bottom", "shoes", "outer"):
+        seed_garment(category=category, warmth=3, formality=4, owner_id=KERSTIN)
+    real = morning.load_context
+
+    def broken_for_herwig(day, person):
+        if person["id"] == HERWIG:
+            raise RuntimeError("weather down")
+        return real(day, person)
+
+    monkeypatch.setattr(morning, "load_context", broken_for_herwig)
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    assert push.calls == ["hers"]
+
+
+def test_a_stop_during_sending_does_not_lose_the_day(push):
+    add_device("phone")
+    push.failing["phone"] = SystemExit()
+    with pytest.raises(SystemExit):
+        morning.morning_tick(MONDAY_MORNING)
+    push.failing.clear()
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=1)) == 1
+
+
+def test_grace_window_crosses_midnight(push, client):
+    client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "23:30"})
+    add_device("phone")
+    assert morning.morning_due(dt.datetime(2026, 11, 24, 0, 10), "23:30") is True
+    assert morning.morning_due(dt.datetime(2026, 11, 24, 2, 30), "23:30") is False
+    assert morning.morning_tick(dt.datetime(2026, 11, 24, 0, 10)) == 1
+    with db.connect() as conn:
+        row = conn.execute("SELECT date FROM push_delivery").fetchone()
+    assert row["date"] == "2026-11-23"
+
+
+def test_a_network_error_does_not_resend_to_served_devices(push, caplog):
+    add_device("a")
+    add_device("b")
+    push.failing["b"] = requests.ConnectionError("no route")
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    assert "push.example" in caplog.text
+    push.failing.clear()
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=1)) == 0  # waits
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=6)) == 1
+    assert sorted(push.calls) == ["a", "b", "b"]
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=12)) == 0
+    assert sorted(push.calls) == ["a", "b", "b"]
+
+
+def test_a_partial_http_failure_is_retried(push):
+    add_device("a")
+    add_device("b")
+    push.failing["b"] = WebPushException("server error", response=ServerError())
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    push.failing.clear()
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=6)) == 1
+    assert push.calls.count("a") == 1 and push.calls.count("b") == 2
+
+
+def test_a_time_saved_after_its_slot_waits_for_the_next_day(push, client, monkeypatch):
+    add_device("phone")
+    saved_at = MONDAY_MORNING.replace(hour=9, minute=30)
+    monkeypatch.setattr(persons, "local_now", lambda: saved_at)
+    client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "08:00"})
+    assert morning.morning_tick(saved_at + dt.timedelta(seconds=30)) == 0
+    tomorrow = dt.datetime(2026, 11, 24, 8, 0, 5)
+    assert morning.morning_tick(tomorrow) == 1
+
+
+def test_saving_the_same_time_keeps_the_catch_up(push, client, monkeypatch):
+    add_device("phone")
+    saved_at = MONDAY_MORNING.replace(hour=8)
+    monkeypatch.setattr(persons, "local_now", lambda: saved_at)
+    client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "06:45"})  # unchanged
+    assert morning.morning_tick(saved_at + dt.timedelta(minutes=1)) == 1
+
+
+def test_catch_up_after_downtime_still_works(push):
+    add_device("phone")
+    assert morning.morning_tick(MONDAY_MORNING.replace(hour=9, minute=0)) == 1
