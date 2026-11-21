@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-11-21
+
+- Scan: "Choose photos" picks several existing photos from the phone's library.
+  "Take a photo" still opens the camera (#12)
+
+**Upgrade:** no migration and no configuration changes.
+
 ## 0.1.1 — 2026-11-21
 
 - Morning push is tracked per device: retries reach only missing devices, a

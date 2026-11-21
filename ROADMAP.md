@@ -280,6 +280,10 @@ with hard rules first. Taken over where it fits:
 - Fixes from the first production day: push delivery, expired sessions, demo mode and container shutdown (Forgejo issues #1–#10, details in `CHANGELOG.md`)
 - The issues stay open until checked on the deployed version; #5 and #10 need a check on iPhone and Android
 
+## Release 0.1.2 — 2026-11-21
+
+- The scan screen can also choose existing photos on a phone (Forgejo issue #12)
+
 ## CI and releases — done
 
 - Forgejo Actions with a runner on the homeserver (infra#471). The chain: tag `X.Y.Z` → runner tests and builds → registry → `container_sources.yml` picks up the tag like for any upstream image
