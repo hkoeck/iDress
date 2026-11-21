@@ -64,6 +64,19 @@ iPhone need HTTPS. Demo mode (profile menu, or the button in an empty
 wardrobe) opens a separate, ready-made demo world in `/data/demo`; the real
 data is never touched, and the demo can be reset.
 
+## Releases
+
+CI and releases run on Forgejo Actions (runner: infra#471):
+
+- every push to `main`: `ruff` and `pytest` (`.forgejo/workflows/ci.yml`)
+- a tag `X.Y.Z`: tests, image build, push to
+  `forgejo.home.int.hkoeck.com/hkoeck/idress:X.Y.Z` (`.forgejo/workflows/release.yml`)
+
+To release: set `version` in `pyproject.toml`, add a `CHANGELOG.md` entry, commit,
+then `git tag -a X.Y.Z -m "…" && git push origin X.Y.Z`. The workflow refuses a tag
+that does not match the version in `pyproject.toml`. An existing tag can be
+rebuilt by starting the release workflow by hand with that tag.
+
 ## Test
 
 ```bash

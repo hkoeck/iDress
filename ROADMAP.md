@@ -279,7 +279,13 @@ with hard rules first. Taken over where it fits:
 
 ## Release 0.1.0 — 2026-11-21
 
-- Tagged as `0.1.0` because the homeserver roles pin strict `X.Y.Z` tags (decision in infra#470). Image built as `forgejo.home.int.hkoeck.com/hkoeck/idress:0.1.0`; it is pushed from the laptop once infra#470 exempts `/v2/` from Authelia and a Forgejo access token is set up (`podman login` in your own terminal)
+- Tagged as `0.1.0` because the homeserver roles pin strict `X.Y.Z` tags (decision in infra#470). The registry image comes from the release workflow once the runner from infra#471 is up
+
+## CI and releases — workflows ready, runner in infra#471
+
+- Future-proof path chosen over manual pushes: Forgejo Actions with a runner on the homeserver (infra#471). The chain: tag `X.Y.Z` → runner tests and builds → registry → `container_sources.yml` picks up the tag like for any upstream image
+- `.forgejo/workflows/ci.yml` (ruff + pytest on push) and `release.yml` (tag → image → registry, also runnable by hand for an existing tag) follow the runner contract in infra#471: label `podman`, `secrets.REGISTRY_TOKEN`. The test step was run locally in a clean checkout
+- `0.1.0` gets built by the release workflow once the runner exists; no manual push
 
 ## M5 — Homeserver (planned on the server: infra#470)
 

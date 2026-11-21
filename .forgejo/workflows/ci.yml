@@ -1,0 +1,18 @@
+# Lint and tests on every push to main and on pull requests.
+# Runner contract: infra#471 (label "podman": git, rootless podman, network).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: podman
+    steps:
+      - uses: actions/checkout@v4
+      - name: ruff and pytest in python:3.15-slim
+        run: |
+          podman run --rm -v "$PWD":/src:Z -w /src docker.io/library/python:3.15-slim \
+            sh -c 'pip install --quiet uv && uv sync --frozen && uv run ruff check && uv run pytest -q'

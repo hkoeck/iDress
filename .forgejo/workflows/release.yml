@@ -1,0 +1,55 @@
+# Release: on a tag X.Y.Z, test, build the image and push it to the Forgejo
+# registry. Can be re-run by hand for an existing tag (e.g. 0.1.0).
+# Runner contract: infra#471 (label "podman"; secrets.REGISTRY_TOKEN may push
+# to hkoeck's packages).
+name: release
+
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing tag to build, e.g. 0.1.0"
+        required: true
+
+env:
+  REGISTRY: forgejo.home.int.hkoeck.com
+  IMAGE: forgejo.home.int.hkoeck.com/hkoeck/idress
+
+jobs:
+  image:
+    runs-on: podman
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+
+      - name: tag matches the version in pyproject.toml
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          echo "$TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not X.Y.Z: $TAG"; exit 1; }
+          grep -q "^version = \"$TAG\"$" pyproject.toml || { echo "pyproject.toml is not at $TAG"; exit 1; }
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: ruff and pytest
+        run: |
+          podman run --rm -v "$PWD":/src:Z -w /src docker.io/library/python:3.15-slim \
+            sh -c 'pip install --quiet uv && uv sync --frozen && uv run ruff check && uv run pytest -q'
+
+      - name: build
+        run: |
+          podman build --format docker \
+            --label org.opencontainers.image.version="$TAG" \
+            --label org.opencontainers.image.revision="${{ github.sha }}" \
+            --label org.opencontainers.image.source="${{ github.server_url }}/${{ github.repository }}" \
+            -t "$IMAGE:$TAG" .
+
+      - name: push
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | podman login --username hkoeck --password-stdin "$REGISTRY"
+          podman push --digestfile digest "$IMAGE:$TAG"
+          echo "pushed $IMAGE:$TAG @ $(cat digest)"
+          podman logout "$REGISTRY"
