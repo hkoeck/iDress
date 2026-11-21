@@ -5,9 +5,11 @@ The VAPID key pair is created on first use and kept in the data directory
 are bound to it.
 """
 
+import contextlib
 import json
 import logging
 import os
+import tempfile
 
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi import APIRouter, Body, HTTPException, Request
@@ -24,13 +26,22 @@ log = logging.getLogger(__name__)
 
 
 def vapid() -> Vapid:
+    """The key pair; parallel first calls all end up with the same one."""
     path = get_settings().data_dir / "vapid_private.pem"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        key = Vapid()
-        key.generate_keys()
-        key.save_key(str(path))
-        os.chmod(path, 0o600)
+        # mkstemp creates the file with mode 600. link() fails if the target
+        # exists, so exactly one complete key file wins.
+        fd, temp = tempfile.mkstemp(dir=path.parent, prefix=".vapid-")
+        os.close(fd)
+        try:
+            key = Vapid()
+            key.generate_keys()
+            key.save_key(temp)
+            with contextlib.suppress(FileExistsError):
+                os.link(temp, path)
+        finally:
+            os.unlink(temp)
     return Vapid.from_file(str(path))
 
 

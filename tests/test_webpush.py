@@ -1,5 +1,7 @@
 import base64
 import stat
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from pywebpush import WebPushException
@@ -25,6 +27,23 @@ def test_vapid_key_is_created_once_and_private(client, isolated_settings):
     assert client.get("/api/push/key").json()["public_key"] == key
     path = isolated_settings.data_dir / "vapid_private.pem"
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+def key_after(barrier):
+    barrier.wait()
+    return webpush.public_key()
+
+
+def test_parallel_first_calls_get_one_key(client, isolated_settings):
+    for _ in range(20):
+        path = isolated_settings.data_dir / "vapid_private.pem"
+        path.unlink(missing_ok=True)
+        barrier = threading.Barrier(4)
+        with ThreadPoolExecutor(4) as pool:
+            keys = set(pool.map(key_after, [barrier] * 4))
+        assert keys == {webpush.public_key()}
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert not list(isolated_settings.data_dir.glob(".vapid-*"))
 
 
 def test_subscribe_and_unsubscribe(client):

@@ -99,25 +99,52 @@ export async function renderPush() {
   $("#push-test")?.addEventListener("click", testPush);
 }
 
+const sameBytes = (left, right) => left.length === right.length
+  && left.every((byte, index) => byte === right[index]);
+
+/* A subscription made with a replaced server key stays valid in the browser,
+   but its pushes fail, so it has to be renewed. */
+async function subscriptionFor(registration, serverKey) {
+  const existing = await registration.pushManager.getSubscription();
+  const existingKey = existing?.options?.applicationServerKey;
+  if (existing && (!existingKey || sameBytes(new Uint8Array(existingKey), serverKey))) {
+    return existing;
+  }
+  if (existing) {
+    await api("/api/push/subscriptions", {
+      method: "DELETE", body: JSON.stringify({ endpoint: existing.endpoint }),
+    }).catch(() => {});
+    await existing.unsubscribe();
+  }
+  return registration.pushManager.subscribe({
+    userVisibleOnly: true, applicationServerKey: serverKey,
+  });
+}
+
+let enablingPush = false;
+
 export async function enablePush() {
+  if (enablingPush) return;
+  enablingPush = true;
+  const button = $("#push-on");
+  if (button) button.disabled = true;
   try {
     // Must run directly from the tap: iOS rejects permission requests otherwise.
     const permission = await Notification.requestPermission();
-    if (permission !== "granted") { renderPush(); return; }
+    if (permission !== "granted") return;
     const { public_key: key } = await api("/api/push/key");
     const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription()
-      || await registration.pushManager.subscribe({
-        userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(key),
-      });
+    const subscription = await subscriptionFor(registration, urlBase64ToUint8Array(key));
     await api("/api/push/subscriptions", {
       method: "POST", body: JSON.stringify(subscription.toJSON()),
     });
     toast(t("push.enabled"));
   } catch (error) {
     toast(t("push.error", { error: error.message }));
+  } finally {
+    enablingPush = false;
+    renderPush();
   }
-  renderPush();
 }
 
 export async function disablePush() {
