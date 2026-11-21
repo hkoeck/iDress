@@ -75,7 +75,7 @@ def health() -> dict:
             "notifier": settings.notifier}
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])  # site monitors probe with HEAD
 def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 

@@ -176,3 +176,9 @@ def test_oversized_upload_is_rejected(client, monkeypatch):
     monkeypatch.setattr(garments, "MAX_UPLOAD", 100)
     response = client.post("/api/garments", files={"photo": ("a.jpg", jpeg_bytes(), "image/jpeg")})
     assert response.status_code == 413
+
+
+def test_index_answers_head_for_site_monitors(client):
+    response = client.head("/")
+    assert response.status_code == 200
+    assert response.content == b""
