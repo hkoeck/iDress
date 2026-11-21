@@ -1,5 +1,6 @@
 from app import db, jobs
 from app.jobs import process_pending_jobs
+from app.models import Category
 from tests.conftest import jpeg_bytes, seed_garment, upload
 
 
@@ -20,7 +21,7 @@ def test_upload_is_pending_until_the_job_runs(client):
 
     garment = client.get(f"/api/garments/{garment_id}").json()
     assert garment["extract_state"] == "done"
-    assert garment["category"] in {"top", "bottom", "outer", "shoes", "accessory", "onepiece"}
+    assert garment["category"] in {category.value for category in Category}
     assert 1 <= garment["warmth"] <= 5
     assert garment["colors"][0]["name"] == "blue"
     assert garment["gemini_raw"]["_provider"] == "fake"

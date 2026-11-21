@@ -25,6 +25,7 @@ const state = {
   review: null,  // {ids, index} while walking the review queue
   persons: [],
   person: null,  // the chosen profile
+  colors: [],    // profile colours the server offers
 };
 
 const $ = (sel) => document.querySelector(sel);
@@ -1343,8 +1344,10 @@ function renderProfileSettings(person) {
       <h3 class="group-title">${t("profile.settings", { name: escapeHtml(person.name) })}</h3>
       <label class="form-row"><span>${t("profile.name")}</span>
         <input class="list-input" name="name" value="${escapeHtml(person.name)}" maxlength="40" required></label>
-      <label class="form-row"><span>${t("profile.color")}</span>
-        <input type="color" name="color" value="${escapeHtml(person.color)}"></label>
+      <div class="form-row"><span>${t("profile.color")}</span>
+        <div class="swatch-pick">${state.colors.map((c, i) => `
+          <input type="radio" name="color" id="pc-${i}" value="${c}" ${c === person.color ? "checked" : ""}>
+          <label for="pc-${i}" style="background:${c}"></label>`).join("")}</div></div>
       <label class="form-row"><span>${t("profile.temp")}</span>
         <select name="temp_offset">${OFFSETS.map((v) => `<option value="${v}"
           ${Number(person.temp_offset) === v ? "selected" : ""}>${t(`profile.temp.${v}`)}</option>`).join("")}
@@ -1363,7 +1366,7 @@ async function saveProfile(event) {
   const form = new FormData(event.target);
   const body = {
     name: form.get("name").trim(),
-    color: form.get("color"),
+    color: form.get("color") || state.person.color,
     temp_offset: Number(form.get("temp_offset")),
     morning_at: form.get("morning_at") || null,
     rest_days: Number(form.get("rest_days")),
@@ -1399,8 +1402,9 @@ function choosePerson(person) {
 }
 
 async function loadPersons() {
-  const { persons, suggested } = await api("/api/persons");
+  const { persons, suggested, colors } = await api("/api/persons");
   state.persons = persons;
+  state.colors = colors;
   let stored = null;
   try { stored = Number(localStorage.getItem("idress.person")); } catch { /* private mode */ }
   const pick = persons.find((p) => p.id === stored)

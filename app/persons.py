@@ -14,7 +14,8 @@ from . import db
 from .config import get_settings
 
 PLACEHOLDER = "Me"
-COLORS = ["#9c6b4e", "#5b7a6a", "#7a5b8a", "#4e6f9c", "#a0784a"]
+# Muted tones only; the profile picker offers exactly these.
+COLORS = ["#4a4440", "#7a6f66", "#5e6a65", "#6a6470", "#8a7d6e", "#4b5560"]
 
 Name = Annotated[str, Field(min_length=1, max_length=40)]
 Time = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
@@ -23,12 +24,12 @@ Color = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 
 class PersonCreate(BaseModel):
     name: Name
-    color: Color | None = None
+    color: Literal[*COLORS] | None = None
 
 
 class PersonPatch(BaseModel):
     name: Name | None = None
-    color: Color | None = None
+    color: Literal[*COLORS] | None = None
     temp_offset: Annotated[float, Field(ge=-5, le=5)] | None = None
     morning_at: Time | None = None
     rest_days: Annotated[int, Field(ge=0, le=14)] | None = None
@@ -115,7 +116,7 @@ def list_persons(
     persons = all_persons()
     suggested = next((p["id"] for p in persons if remote_user and p["remote_user"] == remote_user),
                      None)
-    return {"persons": persons, "suggested": suggested}
+    return {"persons": persons, "suggested": suggested, "colors": COLORS}
 
 
 @router.post("", status_code=201)

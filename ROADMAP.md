@@ -229,7 +229,7 @@ Goal: from "iOS settings screen" to a calm, image-led wardrobe app.
   - **B "Studio":** cool neutral greys, near-black text and buttons, a geometric sans, high contrast, large imagery — closer to wardrowbe, more restrained
 - Both: light and dark, phone and desktop
 - **Done when:** you have picked one (or a mix)
-- **Result:** both styles are built as design tokens over one layout, so the mockups are the real app. Default is **Atelier**; switch under profile → Design (stored per device). Screenshots of both, light and dark, phone and desktop, were reviewed.
+- **Result:** both styles are built as design tokens over one layout, so the mockups are the real app. No craft colours: Atelier is warm near-black on off-white with taupe as the only accent, profile colours come from a muted palette. Default is **Atelier**; switch under profile → Design (stored per device). Screenshots of both, light and dark, phone and desktop, were reviewed.
 
 ### 8.3 Implementation — done
 - Design tokens (colours, type scale, radii, spacing) in one place in `app.css`; fonts self-hosted

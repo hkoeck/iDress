@@ -131,3 +131,11 @@ def test_without_configured_names_a_placeholder_is_created(isolated_settings):
     db.init()
     persons.ensure_persons([])
     assert [p["name"] for p in persons.all_persons()] == ["Me"]
+
+
+def test_profile_colours_come_from_the_muted_palette(client):
+    colors = client.get("/api/persons").json()["colors"]
+    herwig = client.get("/api/persons").json()["persons"][0]
+    assert herwig["color"] in colors
+    assert client.patch(f"/api/persons/{HERWIG}", json={"color": colors[2]}).status_code == 200
+    assert client.patch(f"/api/persons/{HERWIG}", json={"color": "#ff00ff"}).status_code == 422
