@@ -238,7 +238,23 @@ export function openPersonPicker({ firstStart = false } = {}) {
   }
 }
 
-export const STYLES = ["atelier", "studio"];
+export const STYLES = ["atelier", "studio", "material", "ios"];
+// Swatches of the Material accents; the full palettes are in app.css.
+export const ACCENTS = {
+  blue: "#0b57d0", teal: "#006a6a", green: "#146c2e",
+  purple: "#6750a4", pink: "#984061", orange: "#8f4c00",
+};
+
+/* The browser bar follows the page. Canvas resolves color-mix() to plain RGB. */
+export function syncThemeColor() {
+  const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  context.fillStyle = getComputedStyle(document.body).backgroundColor;
+  context.fillRect(0, 0, 1, 1);
+  const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+  $$('meta[name="theme-color"]').forEach((meta) => {
+    meta.content = `rgb(${red}, ${green}, ${blue})`;
+  });
+}
 
 /* ------------------------------------------------------------- Own style */
 
@@ -346,6 +362,8 @@ export function renderAppSettings() {
         <div class="segmented segmented-inline" id="lang-switch"></div></div>
       <div class="setting-row"><span>${t("settings.style")}</span>
         <div class="segmented segmented-inline" id="style-switch"></div></div>
+      <div class="setting-row" id="accent-row" hidden><span>${t("settings.accent")}</span>
+        <div class="accent-pick" id="accent-pick"></div></div>
       <div class="setting-row"><span>${t("demo.mode")}<br>
           <span class="muted">${t("demo.mode_hint")}</span></span>
         <button class="switch ${inDemo() ? "is-on" : ""}" id="demo-switch"
@@ -364,7 +382,29 @@ export function renderStyleSwitch() {
       document.documentElement.dataset.style = style;
       try { localStorage.setItem("idress.style", style); } catch { /* private mode */ }
       renderStyleSwitch();
+      syncThemeColor();
     });
+  renderAccentPick();
+}
+
+function renderAccentPick() {
+  const row = $("#accent-row");
+  const host = $("#accent-pick");
+  if (!row || !host) return;
+  row.hidden = document.documentElement.dataset.style !== "material";
+  const active = document.documentElement.dataset.accent;
+  host.innerHTML = Object.entries(ACCENTS).map(([name, color]) => `
+    <button type="button" class="accent-swatch ${name === active ? "is-active" : ""}" data-accent="${name}"
+            style="background:${color}" aria-label="${t(`accent.${name}`)}"
+            aria-pressed="${name === active}"></button>`).join("");
+  host.querySelectorAll("[data-accent]").forEach((button) => {
+    button.onclick = () => {
+      document.documentElement.dataset.accent = button.dataset.accent;
+      try { localStorage.setItem("idress.accent", button.dataset.accent); } catch { /* private mode */ }
+      renderAccentPick();
+      syncThemeColor();
+    };
+  });
 }
 
 export const OFFSETS = [-3, -2, -1, 0, 1, 2, 3];

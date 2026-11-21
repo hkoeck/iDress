@@ -98,11 +98,7 @@ export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch
 /* ------------------------------------------------------- Segmented Control */
 
 export function renderSegmented(el, items, activeValue, onPick) {
-  const index = items.findIndex((item) => item.value === activeValue);
-  const width = 100 / items.length;
   el.innerHTML =
-    `<div class="seg-thumb" style="width:calc(${width}% - 4px);
-      transform:translateX(calc(${Math.max(index, 0) * 100}% + ${Math.max(index, 0) * 4}px))"></div>` +
     items.map((item) => `
       <button data-value="${item.value}"
               class="${item.value === activeValue ? "is-active" : ""}">${item.label}</button>

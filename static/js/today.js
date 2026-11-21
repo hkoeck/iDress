@@ -2,6 +2,9 @@
 
 import { lang, t, weatherLabel } from "/static/i18n.js";
 import {
+  collageLayout, collageStyle
+} from "/static/js/collage.js";
+import {
   $, api, closeModal, demoButton, escapeHtml, garmentName, openModal, photoUrl, state, toast, wireDemoButton
 } from "/static/js/core.js";
 import {
@@ -104,10 +107,12 @@ export let suggestionRequest = 0;
 export const BIG_ROLES = ["top", "onepiece"];
 export const TALL_ROLES = ["bottom", "outer"];
 
-export function lookItem(item, index) {
-  const size = BIG_ROLES.includes(item.role) ? "is-big" : TALL_ROLES.includes(item.role) ? "is-tall" : "";
+const pieceSize = (item) => (BIG_ROLES.includes(item.role) ? { w: 2, h: 2 }
+  : TALL_ROLES.includes(item.role) ? { w: 1, h: 2 } : { w: 1, h: 1 });
+
+export function lookItem(item, index, place) {
   return `
-    <button class="look-item outfit-item ${size}" data-outfit="${index}" data-id="${item.id}">
+    <button class="look-item outfit-item" style="${collageStyle(place)}" data-outfit="${index}" data-id="${item.id}">
       <span class="look-photo" style="background-image:url('${photoUrl(item)}')"></span>
       <span class="look-label">${escapeHtml(garmentName(item))}</span>
     </button>`;
@@ -126,12 +131,14 @@ function renderLook(outfit, index, result) {
     || t("outfit.headline", { level: t(`formality.${result.chosen_formality}`) });
   const order = ["onepiece", "top", "bottom", "outer", "shoes", "legwear", "accessory"];
   const items = [...outfit.items].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+  const canAdd = outfit.decision !== "worn";
+  const places = collageLayout([...items.map(pieceSize), ...(canAdd ? [{ w: 1, h: 1, grow: false }] : [])]);
   return `
     <article class="look outfit ${outfit.decision === "worn" ? "is-worn" : ""}">
       <div class="look-collage">
-        ${items.map((item) => lookItem(item, index)).join("")}
-        ${outfit.decision === "worn" ? "" : `
-          <button class="look-add outfit-add" data-outfit="${index}" aria-label="${t("outfit.add_piece")}">
+        ${items.map((item, position) => lookItem(item, index, places[position])).join("")}
+        ${!canAdd ? "" : `
+          <button class="look-add outfit-add" style="${collageStyle(places[items.length])}" data-outfit="${index}" aria-label="${t("outfit.add_piece")}">
             <span>+</span></button>`}
       </div>
       <div class="look-text">

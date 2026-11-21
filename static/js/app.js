@@ -11,7 +11,7 @@ import {
   shoot, startCamera, stopCamera, uploadFiles
 } from "/static/js/scan.js";
 import {
-  loadPersons, openPersonPicker, renderLangSwitch, renderPush
+  loadPersons, openPersonPicker, renderLangSwitch, renderPush, syncThemeColor
 } from "/static/js/settings.js";
 import {
   closeSheet, openSheet
@@ -26,6 +26,8 @@ export function init() {
   setLang(lang);
   applyStaticStrings();
   renderLangSwitch();
+  syncThemeColor();
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeColor);
 
   $$("[data-tab]").forEach((el) => {
     el.addEventListener("click", (event) => {
