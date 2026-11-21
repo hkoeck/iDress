@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Morning push is tracked per device: retries reach only missing devices, a
+  device added later still gets the day, one person's failure blocks nobody,
+  and the grace window crosses midnight (#6, #7)
+- A morning time saved after its slot takes effect next time (#9)
+- Push has a timeout and high urgency, a new notification still alerts, and a
+  tap always lands on Today (#10)
+- An expired Authelia session leads to the login instead of failing API calls (#5)
+- First VAPID key and push activation are race-free (#1)
+- Push is disabled in demo mode (#8)
+- `HEAD /` works, the push hint names the right field, and the container stops
+  within podman's timeout (#3, #4, #2)
+
 ## 0.1.0 — 2026-11-21
 
 First release for the homeserver (infra#470). Same feature set as
