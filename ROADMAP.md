@@ -14,6 +14,7 @@ of appending.
   step is not done; change the plan here instead of quietly lowering the bar.
 - Commits carry no AI attribution trailers.
 - **Bugs and concrete tickets live in the Forgejo issues** of this repo. This file is the plan.
+- **Fix order:** test locally, commit, close the issue, then build and release. An issue does not wait for a check in production; reopen it if production shows it is still broken.
 
 ## Decisions
 
@@ -174,7 +175,7 @@ whoever holds the phone picks the profile.
 ### 6.2 API and profile switch — done
 - Every request carries the person (`X-Person` header, set by the UI); a missing or unknown person is a 400, not a silent default
 - `GET/POST/PATCH /api/persons` to list, add and edit profiles
-- On the homeserver, the Authelia `Remote-User` header pre-selects the matching profile; it stays switchable
+- Each device picks its profile once and remembers it; it stays switchable. Pre-selecting through the Authelia `Remote-User` header exists in the API but is deliberately not linked (#11)
 - UI: avatar chip in the top bar, switch in one tap, choice remembered per device; first start asks who you are
 - **Done when:** switching profile changes wardrobe, Today and settings without a reload, and two browsers with different profiles do not see each other's suggestions
 
@@ -278,7 +279,7 @@ with hard rules first. Taken over where it fits:
 ## Release 0.1.1 — 2026-11-21
 
 - Fixes from the first production day: push delivery, expired sessions, demo mode and container shutdown (Forgejo issues #1–#10, details in `CHANGELOG.md`)
-- The issues stay open until checked on the deployed version; #5 and #10 need a check on iPhone and Android
+- All of these issues are closed after local verification
 
 ## Release 0.1.2 — 2026-11-21
 
