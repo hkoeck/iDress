@@ -40,5 +40,8 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8099/api/health', timeout=4)"
 
 # Behind Traefik: trust the forwarded headers so redirects and URLs use https.
+# The graceful timeout stays below podman's 10 s stop timeout: an open request
+# would otherwise keep uvicorn alive until SIGKILL.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8099", \
-     "--proxy-headers", "--forwarded-allow-ips", "*"]
+     "--proxy-headers", "--forwarded-allow-ips", "*", \
+     "--timeout-graceful-shutdown", "5"]
