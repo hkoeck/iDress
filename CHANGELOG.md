@@ -14,6 +14,9 @@
 - `HEAD /` works, the push hint names the right field, and the container stops
   within podman's timeout (#3, #4, #2)
 
+**Upgrade:** database migration 013 runs on start (per-device push tracking).
+No configuration changes. In demo mode the push controls are gone.
+
 ## 0.1.0 — 2026-11-21
 
 First release for the homeserver (infra#470). Same feature set as
