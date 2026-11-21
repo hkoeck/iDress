@@ -26,19 +26,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.extract import GeminiExtractor  # noqa: E402
-from app.images import _color_name, process_upload  # noqa: E402
+from app.images import color_key, process_upload  # noqa: E402
 from app.models import GarmentAttributes  # noqa: E402
 
 FIELDS = ["category", "main_color", "pattern", "warmth", "formality"]
 TARGETS = {"category": 0.9, "main_color": 0.8, "warmth": 0.7, "formality": 0.7}
-
-
-def color_key(hex_value: str) -> str:
-    value = hex_value.lstrip("#")
-    if len(value) == 3:
-        value = "".join(char * 2 for char in value)
-    r, g, b = (int(value[i:i + 2], 16) for i in (0, 2, 4))
-    return _color_name(r, g, b)
 
 
 def score(attrs: GarmentAttributes, expected: dict) -> dict[str, bool]:

@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import day, db, garments, outfits, persons, webpush
+from . import day, db, garments, outfits, persons, style, webpush
 from .config import get_settings
 from .extract import get_extractor
 from .jobs import worker_loop
@@ -34,7 +34,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="iDress", docs_url="/api/docs", lifespan=lifespan)
-for module in (persons, garments, day, outfits, webpush):
+for module in (persons, style, garments, day, outfits, webpush):
     app.include_router(module.router)
 
 

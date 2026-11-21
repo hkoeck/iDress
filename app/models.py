@@ -83,6 +83,7 @@ class GarmentPatch(BaseModel):
     status: Status | None = None
     user_notes: str | None = None
     owner_id: int | None = None
+    favorite: bool | None = None
     confirm: bool = False
 
 
@@ -93,6 +94,26 @@ class Feedback(BaseModel):
     rationale: str | None = None
     source: str | None = None
     comment: str | None = None
+
+
+STYLE_KEYS = ["classic", "minimal", "casual", "sporty", "elegant", "scandinavian", "preppy",
+              "streetwear", "boho", "romantic"]
+COLOR_KEYS = ["white", "light_gray", "gray", "black", "navy", "blue", "teal", "green", "yellow",
+              "orange", "red", "pink", "violet", "brown", "multi"]
+
+
+class StyleProfile(BaseModel):
+    """A person's taste. Soft preferences: they steer the ranking and the model,
+    they never empty a day of suggestions."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    styles: list[Literal[*STYLE_KEYS]] = Field(default_factory=list, max_length=4)
+    colors_like: list[Literal[*COLOR_KEYS]] = Field(default_factory=list)
+    colors_avoid: list[Literal[*COLOR_KEYS]] = Field(default_factory=list)
+    patterns_avoid: list[Pattern] = Field(default_factory=list)
+    notes: str = Field(default="", max_length=500,
+                       description="own rules in plain words, e.g. no blazer without occasion")
 
 
 class ContextPatch(BaseModel):

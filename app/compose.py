@@ -44,7 +44,7 @@ headline: a title for the look in {language}, 2 to 5 words, like a magazine
 caption (e.g. "Navy on a rainy Monday"), no full stop.
 rationale: one short sentence in {language} saying why the outfit works
 (colours, style, weather). Address the wearer directly, no more than 20 words.
-{history}
+{style}{history}
 Candidates (JSON):
 {candidates}"""
 
@@ -70,6 +70,7 @@ def candidate_summary(garment: dict) -> dict[str, Any]:
         "materials": garment.get("materials") or [],
         "warmth": garment["warmth"],
         "formality": garment["formality"],
+        **({"favorite": True} if garment.get("favorite") else {}),
     }
 
 
@@ -81,8 +82,30 @@ def shape_text(cond: Conditions) -> str:
     return shape
 
 
+def style_text(style: dict | None) -> str:
+    """The wearer's own style, as preferences for the model."""
+    if not style:
+        return ""
+    lines = []
+    if style.get("styles"):
+        lines.append("style: " + ", ".join(style["styles"]))
+    if style.get("colors_like"):
+        lines.append("likes the colours: " + ", ".join(style["colors_like"]))
+    if style.get("colors_avoid"):
+        lines.append("prefers to avoid the colours: " + ", ".join(style["colors_avoid"]))
+    if style.get("patterns_avoid"):
+        lines.append("prefers to avoid the patterns: " + ", ".join(style["patterns_avoid"]))
+    if style.get("notes"):
+        lines.append(f"own rules: {style['notes']}")
+    if not lines:
+        return ""
+    return ("\nThe wearer's own style; follow it where the candidates allow, and prefer "
+            "garments marked as favorite:\n- " + "\n- ".join(lines) + "\n")
+
+
 def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: str,
-                 count: int, history: list[dict] | None = None) -> str:
+                 count: int, history: list[dict] | None = None,
+                 style: dict | None = None) -> str:
     feels = ""
     if cond.temperature != (weather["temp_min"] + weather["temp_max"]) / 2:
         feels = f" (feels like {cond.temperature:.0f} °C for this person)"
@@ -104,6 +127,7 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
         legwear_below=LEGWEAR_BELOW,
         language=LANGUAGES.get(lang, "English"),
         history=history_text,
+        style=style_text(style),
         candidates=json.dumps([candidate_summary(g) for g in candidates], ensure_ascii=False),
     )
 
@@ -161,22 +185,22 @@ class GeminiComposer:
 
     def compose(self, candidates: list[dict], cond: Conditions, weather: dict, lang: str,
                 count: int = 3, history: list[dict] | None = None,
-                refresh: bool = False) -> tuple[list[dict], str]:
+                refresh: bool = False, style: dict | None = None) -> tuple[list[dict], str]:
         """Outfits and their source: `gemini`, `mixed` or `heuristic`."""
-        fallback = compose_heuristic(candidates, cond, count)
+        fallback = compose_heuristic(candidates, cond, count, style)
         if not fallback:
             return [], "heuristic"  # not even one complete outfit is possible
 
         key = (cond, lang, count, tuple(sorted(
             (g["id"], g.get("updated_at"), g["wear_count"]) for g in candidates)),
-            json.dumps(history, sort_keys=True))
+            json.dumps(history, sort_keys=True), json.dumps(style, sort_keys=True))
         if not refresh and key in self._cache:
             return self._cache[key], "gemini"
 
         by_id = {g["id"]: g for g in candidates}
         try:
             proposal = self.propose(
-                build_prompt(candidates, cond, weather, lang, count, history))
+                build_prompt(candidates, cond, weather, lang, count, history, style))
         except (httpx.HTTPError, ValidationError, ValueError, RuntimeError) as exc:
             log.warning("composition fell back to the heuristic: %s", exc)
             return fallback, "heuristic"
@@ -215,8 +239,9 @@ class GeminiComposer:
 class HeuristicComposer:
     name = "heuristic"
 
-    def compose(self, candidates, cond, weather, lang, count=3, history=None, refresh=False):
-        return compose_heuristic(candidates, cond, count), "heuristic"
+    def compose(self, candidates, cond, weather, lang, count=3, history=None, refresh=False,
+                style=None):
+        return compose_heuristic(candidates, cond, count, style), "heuristic"
 
 
 _composer: GeminiComposer | HeuristicComposer | None = None

@@ -134,14 +134,35 @@ def outfit_roles(cond: Conditions, onepiece: bool) -> list[str]:
     return roles
 
 
-def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3) -> list[dict]:
+def style_rank(garment: dict, style: dict | None) -> int:
+    """Lower is better: favourites first, avoided colours and patterns last."""
+    from .images import color_key
+
+    if not style:
+        return -2 if garment.get("favorite") else 0
+    colors = [color_key(c.get("hex", "")) for c in garment.get("colors") or []]
+    rank = 0
+    if garment.get("favorite"):
+        rank -= 2
+    if colors and colors[0] in style.get("colors_like", []):
+        rank -= 1
+    if any(c in style.get("colors_avoid", []) for c in colors):
+        rank += 2
+    if garment.get("pattern") in style.get("patterns_avoid", []):
+        rank += 2
+    return rank
+
+
+def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
+                      style: dict | None = None) -> list[dict]:
     """Up to `count` complete outfits, rotating through the best-ranked items."""
     by_role: dict[str, list[dict]] = {}
     for garment in candidates:
         by_role.setdefault(garment["category"], []).append(garment)
     for items in by_role.values():
         items.sort(key=lambda g: (
-            not g["_season_fit"], abs(g["formality"] - cond.level), g["wear_count"], g["id"],
+            style_rank(g, style), not g["_season_fit"], abs(g["formality"] - cond.level),
+            g["wear_count"], g["id"],
         ))
 
     shapes = []

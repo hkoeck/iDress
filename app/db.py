@@ -79,7 +79,7 @@ def row_to_dict(row: sqlite3.Row | None) -> dict | None:
         if key in JSON_COLUMNS and isinstance(value, str):
             with contextlib.suppress(json.JSONDecodeError):
                 value = json.loads(value)
-        if key in {"water_resistant", "layerable"}:
+        if key in {"water_resistant", "layerable", "favorite"}:
             value = bool(value)
         out[key] = value
     return out

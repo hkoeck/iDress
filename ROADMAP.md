@@ -245,6 +245,15 @@ Goal: from "iOS settings screen" to a calm, image-led wardrobe app.
 - Pairings: "what goes with this piece?" from the garment sheet (wardrowbe)
 - Plan an outfit for a later day, e.g. a trip (Libre Closet)
 
+## M9 — Own style — done
+
+Goal: each person says what they like; suggestions follow it.
+
+- Per person (migration 010, `person.style`): up to four styles, colours liked and avoided (colour keys), patterns avoided, own rules in plain words. Favourite garments get a star (`garment.favorite`)
+- Soft preferences, never filters: the heuristic ranks favourites and liked colours first and avoided colours and patterns last; the composition prompt carries the style and marks favourites. A tight day still gets an outfit
+- "Suggest from my feedback": Gemini reads the last 30 decisions with comments, the most worn and the favourite garments, and proposes a profile; empty fields of the proposal keep the current values, and nothing is saved until the person saves it
+- Edited under profile → My style
+
 ## M5 — Homeserver (plan in detail once M1–M8 run locally)
 
 Starting point, not yet a plan:
@@ -268,4 +277,3 @@ Starting point, not yet a plan:
 - Analytics: never-worn items, color distribution (wardrowbe)
 - Activity flag for sport days (separate axis from formality, see plan §6.1)
 - iCloud CalDAV or ICS subscription, derived dress code from real events
-- Style profile proposed from collected overrides and feedback after a few weeks

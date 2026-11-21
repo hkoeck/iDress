@@ -530,7 +530,7 @@ function renderGrid() {
               style="background-image:url('${photoUrl(garment)}')"></span>
         ${garment.confirmed_at || pending ? "" : `<span class="tile-dot"></span>`}
         ${garment.status !== "active" ? `<span class="tile-flag">${t(`status.${garment.status}`)}</span>` : ""}
-        <div class="tile-name">${escapeHtml(name)}</div>
+        <div class="tile-name">${garment.favorite ? '<span class="fav">★</span> ' : ""}${escapeHtml(name)}</div>
         <div class="tile-meta">${meta}</div>
         ${swatches ? `<div class="swatches">${swatches}</div>` : ""}
       </button>`;
@@ -641,6 +641,8 @@ function renderDetail(g) {
       <div class="crop-box" id="crop-box" hidden></div>
     </div>
     <div class="photo-tools" id="photo-tools">
+      <button class="btn btn-tinted btn-compact fav-toggle ${g.favorite ? "is-on" : ""}" data-tool="favorite">
+        ${g.favorite ? "★" : "☆"} ${t("detail.favorite")}</button>
       ${g.photo_path ? `
         <button class="btn btn-tinted btn-compact" data-tool="rotate">↻ ${t("photo.rotate")}</button>
         <button class="btn btn-tinted btn-compact" data-tool="crop">✂ ${t("photo.crop")}</button>` : ""}
@@ -953,6 +955,8 @@ function wireDetail(garment) {
     loadGarments();
   });
   body.querySelector('[data-tool="crop"]')?.addEventListener("click", () => startCrop(garment));
+  body.querySelector('[data-tool="favorite"]').addEventListener("click", () =>
+    patch({ favorite: !garment.favorite }, { rerender: true }));
   $("#photo-replace").onchange = async (event) => {
     const file = event.target.files[0];
     if (!file) return;
@@ -1281,7 +1285,12 @@ function openPersonPicker({ firstStart = false } = {}) {
         <input class="decision-comment" name="name" placeholder="${t("persons.add")}" maxlength="40">
         <button class="btn btn-tinted btn-compact">${t("persons.add_button")}</button>
       </form>
-      ${firstStart || !state.person ? "" : renderAppSettings() + renderProfileSettings(state.person)}
+      ${firstStart || !state.person ? "" : `
+        <button class="style-entry" id="open-style">
+          <span><strong>${t("style_profile.title")}</strong><br>
+            <span class="muted">${escapeHtml(styleSummary(state.person.style))}</span></span>
+          <span aria-hidden="true">›</span>
+        </button>` + renderAppSettings() + renderProfileSettings(state.person)}
       ${firstStart ? "" : `<button class="btn btn-plain" id="picker-close">${t("sheet.done")}</button>`}
     </div>`;
   host.hidden = false;
@@ -1303,6 +1312,7 @@ function openPersonPicker({ firstStart = false } = {}) {
   };
   $("#picker-close")?.addEventListener("click", () => { host.hidden = true; });
   $("#profile-form")?.addEventListener("submit", saveProfile);
+  $("#open-style")?.addEventListener("click", () => { host.hidden = true; openStyleEditor(); });
   if (!firstStart && state.person) {
     renderLangSwitch();
     renderStyleSwitch();
@@ -1311,6 +1321,105 @@ function openPersonPicker({ firstStart = false } = {}) {
 }
 
 const STYLES = ["atelier", "studio"];
+
+/* ------------------------------------------------------------- Own style */
+
+const STYLE_KEYS = ["classic", "minimal", "casual", "sporty", "elegant", "scandinavian",
+  "preppy", "streetwear", "boho", "romantic"];
+// Display swatches for the colour keys; the garments keep their real colours.
+const COLOR_SWATCHES = {
+  white: "#f4f3ef", light_gray: "#cfcdc8", gray: "#8d8b86", black: "#1e1d1c", navy: "#22304a",
+  blue: "#46709f", teal: "#3b7c78", green: "#56784f", yellow: "#d9bd55", orange: "#cf8a4a",
+  red: "#a9443a", pink: "#d9a0b0", violet: "#77619a", brown: "#73553c",
+  multi: "conic-gradient(#a9443a, #d9bd55, #56784f, #46709f, #77619a, #a9443a)",
+};
+
+function styleSummary(style) {
+  const parts = (style?.styles || []).map((key) => t(`stylekey.${key}`));
+  if (style?.notes) parts.push(`„${style.notes}“`);
+  return parts.length ? parts.join(" · ") : t("style_profile.empty");
+}
+
+function openStyleEditor(draft) {
+  const style = structuredClone(draft || state.person.style || {});
+  for (const key of ["styles", "colors_like", "colors_avoid", "patterns_avoid"]) style[key] ||= [];
+  style.notes ||= "";
+  const chipGroup = (field, values, label) => `
+    <div class="chips chips-wrap" data-style-field="${field}">
+      ${values.map((v) => `<button class="chip ${style[field].includes(v) ? "is-active" : ""}"
+        data-v="${v}">${label(v)}</button>`).join("")}</div>`;
+  const colorGroup = (field) => `
+    <div class="color-chips" data-style-field="${field}">
+      ${Object.keys(COLOR_SWATCHES).map((v) => `<button class="color-chip ${style[field].includes(v) ? "is-active" : ""}"
+        data-v="${v}" title="${t(`color.${v}`)}" aria-label="${t(`color.${v}`)}"
+        style="background:${COLOR_SWATCHES[v]}"></button>`).join("")}</div>`;
+
+  const host = openModal(`
+    <h2 class="picker-title">${t("style_profile.title")}</h2>
+    <p class="muted">${t("style_profile.intro")}</p>
+    <div class="style-form">
+      <h3 class="group-title">${t("style_profile.styles")}</h3>
+      ${chipGroup("styles", STYLE_KEYS, (v) => t(`stylekey.${v}`))}
+      <h3 class="group-title">${t("style_profile.colors_like")}</h3>
+      ${colorGroup("colors_like")}
+      <h3 class="group-title">${t("style_profile.colors_avoid")}</h3>
+      ${colorGroup("colors_avoid")}
+      <h3 class="group-title">${t("style_profile.patterns_avoid")}</h3>
+      ${chipGroup("patterns_avoid", PATTERNS, (v) => t(`pattern.${v}`))}
+      <h3 class="group-title">${t("style_profile.notes")}</h3>
+      <textarea class="style-notes" id="style-notes" maxlength="500"
+                placeholder="${t("style_profile.notes_placeholder")}">${escapeHtml(style.notes)}</textarea>
+    </div>
+    <button class="btn btn-quiet" id="style-suggest">${t("style_profile.suggest")}</button>
+    <button class="btn btn-filled" id="style-save">${t("profile.save")}</button>`);
+
+  host.querySelectorAll("[data-style-field]").forEach((group) => {
+    const field = group.dataset.styleField;
+    group.querySelectorAll("[data-v]").forEach((button) => {
+      button.onclick = () => {
+        const value = button.dataset.v;
+        const list = style[field];
+        if (list.includes(value)) list.splice(list.indexOf(value), 1);
+        else if (field !== "styles" || list.length < 4) list.push(value);
+        else { toast(t("style_profile.max_styles")); return; }
+        button.classList.toggle("is-active", list.includes(value));
+        // A colour is either liked or avoided, not both.
+        const other = { colors_like: "colors_avoid", colors_avoid: "colors_like" }[field];
+        if (other && list.includes(value)) {
+          style[other] = style[other].filter((v) => v !== value);
+          host.querySelector(`[data-style-field="${other}"] [data-v="${value}"]`)
+            ?.classList.remove("is-active");
+        }
+      };
+    });
+  });
+  $("#style-suggest").onclick = async (event) => {
+    event.target.disabled = true;
+    event.target.textContent = t("style_profile.thinking");
+    try {
+      const proposal = await api(`/api/persons/${state.person.id}/style/suggest`, { method: "POST" });
+      toast(t("style_profile.proposed"));
+      openStyleEditor(proposal);
+    } catch (error) {
+      toast(error.message);
+      event.target.disabled = false;
+      event.target.textContent = t("style_profile.suggest");
+    }
+  };
+  $("#style-save").onclick = async () => {
+    style.notes = $("#style-notes").value.trim();
+    try {
+      const saved = await api(`/api/persons/${state.person.id}`, {
+        method: "PATCH", body: JSON.stringify({ style }),
+      });
+      state.person = saved;
+      state.persons = state.persons.map((p) => (p.id === saved.id ? saved : p));
+      closeModal();
+      toast(t("profile.saved"));
+      if (state.tab === "today") loadSuggestions({ refresh: true });
+    } catch (error) { toast(error.message); }
+  };
+}
 
 function renderAppSettings() {
   return `

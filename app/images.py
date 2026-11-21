@@ -107,6 +107,18 @@ def dominant_colors(path: Path, count: int = 2) -> list[dict]:
     return results or [{"hex": "#808080", "name": "gray"}]
 
 
+def color_key(hex_value: str) -> str:
+    """Language-neutral colour key of a hex colour (#rgb or #rrggbb)."""
+    value = (hex_value or "#808080").lstrip("#")
+    if len(value) == 3:
+        value = "".join(char * 2 for char in value)
+    try:
+        r, g, b = (int(value[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return "gray"
+    return _color_name(r, g, b)
+
+
 def _color_name(r: int, g: int, b: int) -> str:
     """Language-neutral colour key; the display translates it (i18n.js)."""
     mx, mn = max(r, g, b), min(r, g, b)

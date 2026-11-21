@@ -620,3 +620,19 @@ h1, h2, h3, p { margin: 0; }
                      box-shadow: inset 0 0 0 1px var(--line); }
 .swatch-pick input { position: absolute; opacity: 0; pointer-events: none; }
 .swatch-pick input:checked + label { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+
+/* -------------------------------------------------------------- Own style */
+.style-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+               text-align: left; background: var(--surface); border-radius: var(--r-md);
+               padding: 14px 16px; box-shadow: var(--shadow); font-size: 15px; }
+.style-entry > span:last-child { font-size: 22px; color: var(--ink-3); }
+.style-form { text-align: left; }
+.style-form .group-title { margin: 14px 2px 6px; }
+.style-form .chips-wrap { margin: 0; }
+.color-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.color-chip { width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); }
+.color-chip.is-active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+.style-notes { width: 100%; min-height: 76px; border: none; border-radius: var(--r-md); resize: vertical;
+               background: var(--fill); color: var(--ink); padding: 10px 12px; font-size: 15px; }
+.fav { color: var(--hint); }
+.fav-toggle.is-on { color: var(--ink); }

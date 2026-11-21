@@ -112,7 +112,7 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
     if outfits is None:
         outfits, source = get_composer().compose(
             candidates, cond, ctx["weather_json"], lang,
-            history=recent_decisions(person), refresh=refresh,
+            history=recent_decisions(person), refresh=refresh, style=person.get("style"),
         )
         with db.connect() as conn:
             conn.execute(

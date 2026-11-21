@@ -5,6 +5,7 @@ request (`X-Person`). On the homeserver, Authelia's `Remote-User` header
 selects the matching person when the UI has not chosen one yet.
 """
 
+import json
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -12,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from . import db
 from .config import get_settings
+from .models import StyleProfile
 
 PLACEHOLDER = "Me"
 # Muted tones only; the profile picker offers exactly these.
@@ -35,17 +37,27 @@ class PersonPatch(BaseModel):
     rest_days: Annotated[int, Field(ge=0, le=14)] | None = None
     lang: Literal["de", "en"] | None = None
     remote_user: str | None = None
+    style: StyleProfile | None = None
+
+
+def _person(row) -> dict | None:
+    if row is None:
+        return None
+    person = dict(row)
+    person["style"] = StyleProfile.model_validate(json.loads(person.get("style") or "{}")
+                                                  ).model_dump(mode="json")
+    return person
 
 
 def all_persons() -> list[dict]:
     with db.connect() as conn:
-        return [dict(row) for row in conn.execute("SELECT * FROM person ORDER BY id")]
+        return [_person(row) for row in conn.execute("SELECT * FROM person ORDER BY id")]
 
 
 def get_person(person_id: int) -> dict | None:
     with db.connect() as conn:
         row = conn.execute("SELECT * FROM person WHERE id = ?", (person_id,)).fetchone()
-    return dict(row) if row else None
+    return _person(row)
 
 
 def create_person(name: str, color: str | None = None) -> dict:
@@ -97,7 +109,7 @@ def current_person(
             row = conn.execute(
                 "SELECT * FROM person WHERE remote_user = ?", (remote_user,)
             ).fetchone()
-        person = dict(row) if row else None
+        person = _person(row)
     if person is None:
         raise HTTPException(400, "no person selected (X-Person header)")
     return person
@@ -126,7 +138,9 @@ def add_person(body: PersonCreate) -> dict:
 
 @router.patch("/{person_id}")
 def update_person(person_id: int, patch: PersonPatch) -> dict:
-    values = patch.model_dump(exclude_unset=True)
+    values = patch.model_dump(mode="json", exclude_unset=True)
+    if "style" in values:
+        values["style"] = json.dumps(values["style"] or {}, ensure_ascii=False)
     if not values:
         raise HTTPException(400, "nothing to change")
     if get_person(person_id) is None:
