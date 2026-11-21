@@ -54,10 +54,13 @@ uv run pytest
 uv run ruff check
 ```
 
-Sample photos for manual testing (openly licensed, from Wikimedia Commons):
+Sample photos for manual testing (openly licensed, from Wikimedia Commons and
+Openverse), and a demo wardrobe for Herwig and Kerstin built from them through
+the normal upload and extraction (start the server on an empty data dir first):
 
 ```bash
-uv run python -I scripts/fetch_samples.py    # → samples/
+uv run python -I scripts/fetch_samples.py    # → samples/ (98 photos)
+uv run python -I scripts/seed_demo.py        # 49 garments per person
 ```
 
 ## Try it in the browser

@@ -1338,5 +1338,732 @@
    2,
    4
   ]
+ },
+ "polo-white-hanger": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "light_gray"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "shirt-checked-flannel": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "black",
+   "white",
+   "gray",
+   "multi"
+  ],
+  "pattern": [
+   "checked"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "sweater-grey-worn": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "gray",
+   "light_gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "trousers-beige-dress": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "gray",
+   "light_gray",
+   "brown",
+   "yellow",
+   "white"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "joggers-camo": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "blue",
+   "navy",
+   "teal"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "joggers-black-worn": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "bomber-black-worn": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "black",
+   "gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   2,
+   2
+  ]
+ },
+ "oxfords-white": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "white",
+   "light_gray",
+   "yellow"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "derbies-brown": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "brown",
+   "red",
+   "orange"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "derbies-suede": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "brown",
+   "orange"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "tie-beige-striped": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "white",
+   "yellow",
+   "brown",
+   "orange",
+   "light_gray"
+  ],
+  "pattern": [
+   "striped",
+   "solid"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "tie-brown-striped": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "brown",
+   "orange",
+   "yellow",
+   "red",
+   "white"
+  ],
+  "pattern": [
+   "striped"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "gloves-leather": {
+  "category": [
+   "accessory"
+  ],
+  "main_color": [
+   "brown",
+   "orange",
+   "yellow",
+   "white"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   1,
+   3
+  ]
+ },
+ "tshirt-white-heart": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "light_gray"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "tshirt-white-print": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "light_gray"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "tshirt-black-print": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "blouse-cream": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "yellow",
+   "light_gray"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "blouse-dark-worn": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "navy",
+   "black",
+   "gray",
+   "blue",
+   "violet"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "blouse-turquoise-worn": {
+  "category": [
+   "top",
+   "onepiece"
+  ],
+  "main_color": [
+   "teal",
+   "blue"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "sweater-colourful-hanger": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "black",
+   "multi",
+   "navy",
+   "blue"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   1,
+   3
+  ]
+ },
+ "sweater-striped-turtleneck": {
+  "category": [
+   "top"
+  ],
+  "main_color": [
+   "white",
+   "multi",
+   "gray",
+   "light_gray",
+   "brown",
+   "pink"
+  ],
+  "pattern": [
+   "striped",
+   "solid"
+  ],
+  "warmth": [
+   3,
+   5
+  ],
+  "formality": [
+   1,
+   3
+  ]
+ },
+ "sweater-cream-worn": {
+  "category": [
+   "top",
+   "bottom",
+   "onepiece"
+  ],
+  "main_color": [
+   "white",
+   "yellow",
+   "light_gray",
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "trousers-blue-wide-worn": {
+  "category": [
+   "bottom",
+   "outer",
+   "top"
+  ],
+  "main_color": [
+   "blue",
+   "light_gray",
+   "gray",
+   "navy",
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "skirt-pleated-black": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid",
+   "striped"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "skirt-pink-mannequin": {
+  "category": [
+   "bottom"
+  ],
+  "main_color": [
+   "pink",
+   "violet",
+   "red",
+   "multi"
+  ],
+  "pattern": [
+   "printed"
+  ],
+  "warmth": [
+   1,
+   2
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "dress-knit-grey-worn": {
+  "category": [
+   "onepiece"
+  ],
+  "main_color": [
+   "gray",
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "dress-red-worn": {
+  "category": [
+   "onepiece"
+  ],
+  "main_color": [
+   "red",
+   "pink"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   1,
+   3
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "dress-wrap-black-worn": {
+  "category": [
+   "onepiece"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   3,
+   5
+  ]
+ },
+ "coat-pink-hanger": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "pink",
+   "red"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   3,
+   4
+  ],
+  "formality": [
+   3,
+   4
+  ]
+ },
+ "puffer-navy-worn": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "navy",
+   "blue",
+   "violet"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   4,
+   5
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "trench-beige-worn": {
+  "category": [
+   "outer"
+  ],
+  "main_color": [
+   "brown",
+   "gray",
+   "yellow",
+   "orange",
+   "light_gray",
+   "white"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   2,
+   4
+  ]
+ },
+ "chelsea-boot-women": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   2,
+   3
+  ]
+ },
+ "booties-suede": {
+  "category": [
+   "shoes"
+  ],
+  "main_color": [
+   "brown",
+   "orange",
+   "yellow",
+   "gray"
+  ],
+  "pattern": [
+   "solid",
+   "printed"
+  ],
+  "warmth": [
+   2,
+   4
+  ],
+  "formality": [
+   1,
+   2
+  ]
+ },
+ "leggings-black-worn": {
+  "category": [
+   "legwear",
+   "bottom"
+  ],
+  "main_color": [
+   "black"
+  ],
+  "pattern": [
+   "solid"
+  ],
+  "warmth": [
+   2,
+   3
+  ],
+  "formality": [
+   1,
+   2
+  ]
  }
 }

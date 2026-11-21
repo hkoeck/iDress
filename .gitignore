@@ -12,3 +12,5 @@ samples/
 # Local secrets (GEMINI_API_KEY etc.), loaded by run-dev.sh
 .env.local
 data-draft/
+# Earlier local data kept when the demo wardrobe was reseeded
+data-before-*/

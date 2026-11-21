@@ -1,5 +1,9 @@
 """Download a curated set of openly licensed clothing photos for local testing.
 
+Sources: Wikimedia Commons ("File:…" titles) and Openverse ("openverse:<id>",
+images mostly from Flickr), both checked for CC0, public domain, CC BY or
+CC BY-SA.
+
 Usage: .venv/bin/python -I scripts/fetch_samples.py [OUT_DIR]
 
 Writes JPEGs plus SOURCES.json (file page, author, license) to OUT_DIR
@@ -10,9 +14,11 @@ They are easier than real wardrobe photos taken on a phone and do not replace
 a final check with those.
 
 Wikimedia rate-limits unscaled originals, so only a standard thumbnail width
-(https://w.wiki/GHai) is requested, and requests are paced.
+(https://w.wiki/GHai) is requested, and requests are paced. Openverse images
+are downloaded from their original host and scaled to at most 1280 px.
 """
 
+import io
 import json
 import re
 import sys
@@ -20,10 +26,13 @@ import time
 from pathlib import Path
 
 import httpx
+from PIL import Image
 
 API = "https://commons.wikimedia.org/w/api.php"
 HEADERS = {"User-Agent": "iDress-sample-fetcher/0.1 (local development script)"}
 THUMB_WIDTH = 960
+OPENVERSE = "https://api.openverse.org/v1/images"
+MAX_EDGE = 1280
 ALLOWED_LICENSES = re.compile(r"^(cc0|public domain|pd|cc by(-sa)? [0-9.]+)", re.I)
 
 SAMPLES = {
@@ -97,6 +106,41 @@ SAMPLES = {
     "necklace-beads": "File:Unknown artist - Necklace - 1949.559 - Cleveland Museum of Art.jpg",
     "coat-red-worn": "File:Woman wearing a red Scottevest trench coat at St Katherine's Docks (Tower Bridge behind).jpg",
     "beret-velvet": "File:Beret MET 53.4.1 CP1.jpg",
+    # More everyday pieces from Openverse (mostly Flickr), for complete wardrobes
+    "polo-white-hanger": "openverse:6a6bd22f-30f1-4d35-97cb-b270c20175d1",  # polo_shirt_white (by)
+    "shirt-checked-flannel": "openverse:1673818e-82c6-45a2-bb70-d93b3336ea46",  # Amazon Essentials Men's Regular-Fit Long-Sleeve Pl (cc0)
+    "sweater-grey-worn": "openverse:58653b9c-9c1a-4ac6-a88a-d9dc09ef7e82",  # Kris's New Lopi Sweater (by)
+    "trousers-beige-dress": "openverse:0b9bd562-87ef-4393-a139-1e0dc7572b9b",  # beige dress pants (by-sa)
+    "joggers-camo": "openverse:c86889f1-d89f-41af-bfd1-76ef8dc1e29f",  # Amazon Essentials Boys' Fleece Jogger Sweatpant (cc0)
+    "joggers-black-worn": "openverse:df8d4805-5438-4645-a60c-86df79c62801",  # PIDOGYM Men's Slim Jogger Pants, Tapered Sweatpant (cc0)
+    "bomber-black-worn": "openverse:85cd8e02-4cb2-4b03-b33f-f6b1d2876043",  # Look 9 (by)
+    "oxfords-white": "openverse:7f6c095e-c5f7-4145-ad79-a3e90718cfe6",  # Off-white oxford shoes worn by Cab Calloway (cc0)
+    "derbies-brown": "openverse:3ad4c6b5-8ee3-4a57-8bf3-9b76c184b5fa",  # Derby shoe (by)
+    "derbies-suede": "openverse:7a56e096-6606-464d-a05a-26dfe9a5a1f2",  # Zelli Shoes (by)
+    "tie-beige-striped": "openverse:13343b75-abac-40d8-9db5-480540538a48",  # 5.6k ohm resistor necktie (by-sa)
+    "tie-brown-striped": "openverse:1dfd626e-09f1-4ec1-b9b5-466a3b5b0969",  # 220 ohm resistor necktie (by-sa)
+    "gloves-leather": "openverse:2eb3beae-9f3a-4147-91c4-f1e5b7cd9667",  # Leather gloves (by)
+    "tshirt-white-heart": "openverse:0885c2c6-824f-400f-a40e-f19af2223ec2",  # Jam: Women's T Shirt concept (white) - Love Liver (by-sa)
+    "tshirt-white-print": "openverse:9dcd7b44-d7aa-43fd-a22a-5a2bdc02299b",  # Women t-shirt (by)
+    "tshirt-black-print": "openverse:e7742c68-40b1-4dcb-9288-559935a8adf8",  # Jam: Women's T Shirt concept (black) - Geisha Love (by-sa)
+    "blouse-cream": "openverse:9091da09-cd1e-4aad-b7b1-64a69b3552c1",  # 12.5 silk blouse copy (by)
+    "blouse-dark-worn": "openverse:9c092597-d7be-449e-88e6-70817da2ff68",  # my silk blouse from @everlane (by)
+    "blouse-turquoise-worn": "openverse:90373f1e-46db-4862-be24-bf5fbbee6cd7",  # Frilly blouse (by)
+    "sweater-colourful-hanger": "openverse:7e9cec36-9140-4a70-8c46-139daad3c072",  # Balls & Tees Women's Tacky Golf Cardigan Ugly Swea (by)
+    "sweater-striped-turtleneck": "openverse:730ec8fe-ea17-4d62-8242-97f0da9824e0",  # Turtleneck Sweater D (by-sa)
+    "sweater-cream-worn": "openverse:14226730-d4e0-4ef1-b527-c76e61990dca",  # Turtleneck Sweater, Maroon Skater Skirt, Yellow Ti (by-sa)
+    "trousers-blue-wide-worn": "openverse:47aab0a6-ffa9-4c38-bb76-ae22b7142654",  # Interview Outfit - Black Blazer, Wide Leg Dress Pa (by-sa)
+    "skirt-pleated-black": "openverse:2b7af233-536b-4e1d-9840-bfb33654eb5b",  # Black pleated skirt from Forever 21 - 2004 (by)
+    "skirt-pink-mannequin": "openverse:4c9068ab-b076-431d-bc24-02a39d15162b",  # 1980s ‘Hot Flamingo’ pink tropical floral full ple (by-sa)
+    "dress-knit-grey-worn": "openverse:5622707d-766d-4d23-8397-923e8ea1a6dd",  # Smoky Grey Knit Dress (by)
+    "dress-red-worn": "openverse:41e2ee55-9fac-4b1c-aed4-8d70efbc710d",  # Dark Red Jersey Knit Dress (by-sa)
+    "dress-wrap-black-worn": "openverse:34693db0-ae8f-435e-a5b2-63f5d7b0e171",  # Velvet Wrap Dress 1 (by)
+    "coat-pink-hanger": "openverse:7fa0488c-b4d1-4e27-9139-8818120dede1",  # Pink jacket, women's fashion (cc0)
+    "puffer-navy-worn": "openverse:c024a379-81e1-4eb1-8d66-4ea81e4aa2f9",  # Women walking in the country with a basket of vege (by)
+    "trench-beige-worn": "openverse:01d29681-f51b-4086-8d99-1288fd1329d8",  # Fatma-Trench Coat (by)
+    "chelsea-boot-women": "openverse:f489def6-43d1-4b2e-a8d3-c6fdb7e60720",  # Dr. Martens - 2976 Leather Chelsea Boot for Men an (cc0)
+    "booties-suede": "openverse:b811057e-4488-4576-9577-116e6297749a",  # Minnetonka Women's El Paso Ankle Boot (cc0)
+    "leggings-black-worn": "openverse:080b6ac8-4488-4018-98d2-531b6fd462f9",  # Black Leggings (by)
 }
 
 
@@ -126,14 +170,48 @@ def image_info(client: httpx.Client, titles: list[str]) -> dict[str, dict]:
     return info
 
 
+def openverse_entry(client: httpx.Client, image_id: str) -> dict:
+    data = get(client, f"{OPENVERSE}/{image_id}/").json()
+    license_name = data.get("license", "")
+    if license_name in ("by", "by-sa"):
+        license_name = f"CC {license_name.upper()} {data.get('license_version', '')}".strip()
+    elif license_name == "cc0":
+        license_name = "CC0"
+    return {"url": data.get("url"), "page": data.get("foreign_landing_url"),
+            "author": data.get("creator") or "", "license": license_name}
+
+
+def save_scaled(raw: bytes, target: Path) -> None:
+    image = Image.open(io.BytesIO(raw)).convert("RGB")
+    image.thumbnail((MAX_EDGE, MAX_EDGE))
+    image.save(target, "JPEG", quality=88)
+
+
 def main() -> None:
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "samples")
     out.mkdir(parents=True, exist_ok=True)
     sources, missing = [], []
 
     with httpx.Client(headers=HEADERS, timeout=30, follow_redirects=True) as client:
-        info = image_info(client, list(SAMPLES.values()))
+        commons = [title for title in SAMPLES.values() if title.startswith("File:")]
+        info = image_info(client, commons)
         for name, title in SAMPLES.items():
+            if title.startswith("openverse:"):
+                target = out / f"{name}.jpg"
+                try:
+                    entry = openverse_entry(client, title.split(":", 1)[1])
+                    if not ALLOWED_LICENSES.match(entry["license"]):
+                        raise ValueError(entry["license"])
+                    if not target.exists():
+                        response = get(client, entry["url"])
+                        response.raise_for_status()
+                        save_scaled(response.content, target)
+                except (httpx.HTTPError, ValueError, OSError):
+                    missing.append(name)
+                    continue
+                sources.append({"file": target.name, "page": entry["page"],
+                                "author": entry["author"], "license": entry["license"]})
+                continue
             entry = info.get(title, {})
             meta = entry.get("extmetadata", {})
             license_name = meta.get("LicenseShortName", {}).get("value", "")

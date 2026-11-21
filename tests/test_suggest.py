@@ -160,3 +160,21 @@ def test_bare_legs():
     assert bare_legs({"category": "onepiece", "subcategory": "wrap dress"})
     assert not bare_legs({"category": "onepiece", "subcategory": "Overall"})
     assert not bare_legs({"category": "bottom", "subcategory": "Jeans"})
+
+
+def test_lounge_needs_neither_shoes_nor_outer_layer():
+    items = [garment("top", warmth=3, formality=1), garment("bottom", warmth=3, formality=1)]
+    cold_lounge = cond(temperature=2, level=1)
+    outfit = compose_heuristic(candidate_filter(items, cold_lounge), cold_lounge)[0]
+    assert [i["role"] for i in outfit["items"]] == ["top", "bottom"]
+
+
+def test_dressy_shoes_and_dresses_are_worn_in_the_cold():
+    pumps = garment("shoes", warmth=1, formality=5)
+    gown = garment("onepiece", warmth=1, formality=5, subcategory="Abendkleid")
+    assert passes(pumps, temperature=2, level=5) and passes(gown, temperature=2, level=5)
+    # but not for casual days, and never warmer than the weather allows
+    assert not passes(garment("shoes", warmth=1, formality=2), temperature=2, level=2)
+    assert not passes(garment("onepiece", warmth=4, formality=5), temperature=26, level=5)
+    # the outer layer still has to be warm
+    assert not passes(garment("outer", warmth=2, formality=5), temperature=2, level=5)

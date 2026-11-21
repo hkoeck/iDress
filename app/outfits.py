@@ -80,7 +80,13 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
 
 
 def hydrate(stored: list[dict], by_id: dict[int, dict]) -> list[dict] | None:
-    """Stored outfits with their current garments, or None if one is gone."""
+    """Stored outfits with their current garments, or None if one is gone.
+
+    An empty stored set is None too: "nothing fits" is re-checked every time,
+    since new garments or other rules may fix it.
+    """
+    if not stored:
+        return None
     outfits = []
     for entry in stored:
         if not all(i in by_id for i in entry["garment_ids"]):

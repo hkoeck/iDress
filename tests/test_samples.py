@@ -27,3 +27,14 @@ def test_every_sample_has_valid_expectations():
         for field in ("warmth", "formality"):
             low, high = entry[field]
             assert 1 <= low <= high <= 5, (name, field)
+
+
+def test_demo_wardrobes_use_every_sample_once():
+    spec = importlib.util.spec_from_file_location("seed_demo", SCRIPTS / "seed_demo.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assigned = [name for names in module.WARDROBES.values() for name in names]
+    assert len(assigned) == len(set(assigned))
+    assert set(assigned) == set(load_samples())
+    for person, favourites in module.FAVOURITES.items():
+        assert set(favourites) <= set(module.WARDROBES[person])

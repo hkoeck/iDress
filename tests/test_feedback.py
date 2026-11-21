@@ -179,3 +179,11 @@ def test_a_stored_set_with_a_deleted_garment_is_composed_again(client, monkeypat
     body = client.post("/api/suggestions", json={"date": MONDAY}).json()
     assert len(calls) == 2
     assert all(ids[0] not in outfit for outfit in shown(body))
+
+
+def test_an_empty_day_is_composed_again(client, monkeypatch):
+    calls = counting_composer(monkeypatch)
+    assert client.post("/api/suggestions", json={"date": MONDAY}).json()["outfits"] == []
+    outfit_ids()
+    assert len(client.post("/api/suggestions", json={"date": MONDAY}).json()["outfits"]) == 1
+    assert len(calls) == 2

@@ -75,8 +75,11 @@ def candidate_summary(garment: dict) -> dict[str, Any]:
 
 
 def shape_text(cond: Conditions) -> str:
-    base = "one top, one bottom"
-    shape = f"{base} (or one onepiece, e.g. a dress, instead of top and bottom), one pair of shoes"
+    shape = "one top, one bottom (or one onepiece, e.g. a dress, instead of top and bottom)"
+    if not cond.needs_shoes:
+        return shape + ("; this is loungewear for staying at home, so add no shoes"
+                        " and no outer layer")
+    shape += ", one pair of shoes"
     if cond.needs_outer:
         shape += " and one outer layer"
     return shape

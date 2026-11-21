@@ -41,6 +41,14 @@ def bare_legs(garment: dict) -> bool:
 # often worn several days in a row.
 RESTING_ROLES = {"top", "bottom", "onepiece"}
 
+# Lounge means staying at home: no shoes and no outer layer needed.
+LOUNGE = 1
+# From business up, shoes and dresses are chosen for the occasion, not the
+# cold: pumps and evening dresses are worn under a coat in winter too, so only
+# the upper end of their warmth window applies.
+DRESSY_FROM = 4
+DRESSY_ROLES = {"shoes", "onepiece"}
+
 # Below this an outer layer belongs to a complete outfit; in rain always.
 OUTER_BELOW = 17
 # Rain jackets are worn in warm rain too, as long as they are not warm themselves.
@@ -56,7 +64,11 @@ class Conditions:
 
     @property
     def needs_outer(self) -> bool:
-        return self.temperature < OUTER_BELOW or self.wet
+        return self.level > LOUNGE and (self.temperature < OUTER_BELOW or self.wet)
+
+    @property
+    def needs_shoes(self) -> bool:
+        return self.level > LOUNGE
 
 
 def conditions(ctx: dict, temp_offset: float = 0.0) -> Conditions:
@@ -105,7 +117,10 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
             continue
         rain_jacket = (cond.wet and category == "outer" and garment["water_resistant"]
                        and warmth <= RAIN_OUTER_MAX_WARMTH)
-        if warmth not in windows.get(category, set()) and not rain_jacket:
+        window = windows.get(category, set())
+        if cond.level >= DRESSY_FROM and category in DRESSY_ROLES and window:
+            window = set(range(1, max(window) + 1))
+        if warmth not in window and not rain_jacket:
             continue
         if cond.wet and category == "shoes" and warmth == 1:
             continue  # sandals and the like
@@ -128,7 +143,8 @@ def _prefer_water_resistant(garments: list[dict], category: str) -> list[dict]:
 
 def outfit_roles(cond: Conditions, onepiece: bool) -> list[str]:
     roles = ["onepiece"] if onepiece else ["top", "bottom"]
-    roles.append("shoes")
+    if cond.needs_shoes:
+        roles.append("shoes")
     if cond.needs_outer:
         roles.append("outer")
     return roles
