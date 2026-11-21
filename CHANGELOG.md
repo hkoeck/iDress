@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 — 2026-11-21
 
 - Morning push is tracked per device: retries reach only missing devices, a
   device added later still gets the day, one person's failure blocks nobody,

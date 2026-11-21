@@ -13,6 +13,7 @@ of appending.
 - **Done when** is the acceptance check for a step. If it cannot be met, the
   step is not done; change the plan here instead of quietly lowering the bar.
 - Commits carry no AI attribution trailers.
+- **Bugs and concrete tickets live in the Forgejo issues** of this repo. This file is the plan.
 
 ## Decisions
 
@@ -34,7 +35,6 @@ of appending.
 - [ ] Weather location (town is enough) — needed in step 3.1; until then the placeholder (Vienna) stays
 - [ ] Temperature sensitivity: run cold or warm? — needed in step 3.1
 - [ ] 10–15 real wardrobe photos from the iPhone — needed in step 2.5
-- [ ] Image build: Forgejo Actions or local build + manual push? — needed in M5
 
 ---
 
@@ -104,8 +104,8 @@ Goal: photos produce attributes good enough that the correction screen is a quic
 
 ### 2.5 Phone and real photos
 - Open `http://<laptop>:8099` on the iPhone over the LAN: camera and upload via the file input, check the delivered format (HEIC/JPEG) and EXIF rotation
-- Run 10–15 real wardrobe photos through the eval; decide on background removal (none, `rembg`, or Gemini segmentation; a light image wins unless quality demands otherwise)
-- **Done when:** the decision is written into this file with the eval numbers behind it
+- Run 10–15 real wardrobe photos through the eval (background removal is decided in 8.1)
+- **Done when:** the eval numbers for real photos are written into this file
 
 ---
 
@@ -141,9 +141,9 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 
 ## M4 — Morning routine
 
-### 4.1 Notifier — done, manual ntfy send pending
+### 4.1 Notifier — done
 - Interface with `log` (default) and `ntfy` (URL, topic, publisher user and password from env; click action opens `#today`)
-- **Done when:** the `log` notifier is covered by tests, and one manual send to a test topic on the homeserver's ntfy arrives on the phone
+- **Done when:** the `log` notifier is covered by tests. The manual ntfy send was dropped because Web Push (4.3) is the notifier in use
 
 ### 4.2 Scheduler — done
 - In-process daily job at `IDRESS_MORNING_AT` (e.g. `06:45`): build the context, compose, store, notify
@@ -203,7 +203,7 @@ Goal: nothing Gemini decided is final, and no setting needs a server restart.
 - **Done when:** every attribute shown in the sheet can be changed and is validated by the same Pydantic models, and swapping a piece is checked by the composition rules
 - **Notes:** wear counts are now computed from the worn outfits instead of incremented, so undo is exact. Cropping works on the stored 1600 px image; there is no separate original to go back to. Photo URLs carry the file name as a version, so edited photos are never served from the browser cache.
 
-## M8 — Visual redesign — done (8.4 open)
+## M8 — Visual redesign — done
 
 Goal: from "iOS settings screen" to a calm, image-led wardrobe app.
 
@@ -238,12 +238,6 @@ Goal: from "iOS settings screen" to a calm, image-led wardrobe app.
 - Settings move into a profile sheet behind the avatar
 - Empty states and loading skeletons in the new style; the detail sheet as a full page on desktop
 - **Done when:** screenshots of every screen in light and dark, phone and desktop, match the chosen mockup, and no screen still uses the old grouped-list look
-
-### 8.4 Ideas from the reference apps (after 8.3, pick what you want)
-- History calendar of worn outfits (Libre Closet, wardrowbe)
-- Statistics: most, least and never worn; colour distribution (wardrowbe)
-- Pairings: "what goes with this piece?" from the garment sheet (wardrowbe)
-- Plan an outfit for a later day, e.g. a trip (Libre Closet)
 
 ## M9 — Own style — done
 
@@ -281,32 +275,31 @@ with hard rules first. Taken over where it fits:
 
 - Tagged as `0.1.0` because the homeserver roles pin strict `X.Y.Z` tags (decision in infra#470). The registry image comes from the release workflow once the runner from infra#471 is up
 
-## CI and releases — workflows ready, runner in infra#471
+## Release 0.1.1 — 2026-11-21
 
-- Future-proof path chosen over manual pushes: Forgejo Actions with a runner on the homeserver (infra#471). The chain: tag `X.Y.Z` → runner tests and builds → registry → `container_sources.yml` picks up the tag like for any upstream image
-- `.forgejo/workflows/ci.yml` (ruff + pytest on push) and `release.yml` (tag → image → registry, also runnable by hand for an existing tag) follow the runner contract in infra#471: label `podman`, `secrets.REGISTRY_TOKEN`. The test step was run locally in a clean checkout
-- `0.1.0` gets built by the release workflow once the runner exists; no manual push
+- Fixes from the first production day: push delivery, expired sessions, demo mode and container shutdown (Forgejo issues #1–#10, details in `CHANGELOG.md`)
+- The issues stay open until checked on the deployed version; #5 and #10 need a check on iPhone and Android
 
-## M5 — Homeserver (planned on the server: infra#470)
+## CI and releases — done
 
-Ticket infra#470 in GitLab `hkoeck/homeserver-infra` covers the image path (Forgejo Actions, registry token auth, or building on the host), the role, backup and the iPhone specifics. The list below is the starting point it was written from:
+- Forgejo Actions with a runner on the homeserver (infra#471). The chain: tag `X.Y.Z` → runner tests and builds → registry → `container_sources.yml` picks up the tag like for any upstream image
+- `.forgejo/workflows/ci.yml` runs ruff and pytest on pushes to `main`; `release.yml` builds and pushes the image on a tag and can be re-run by hand for an existing tag
 
-- `Dockerfile`: single container, non-root, `/data` volume, `HEALTHCHECK` on `/api/health`
-- Image build per the open question, SemVer tags
-- SQLite backup script (`sqlite3 .backup`) for restic
-- Ticket in GitLab `hkoeck/homeserver-infra`: role `idress`, `auth_mode: forward`, first self-built image, secrets via `env_file`, backup paths
-- iPhone: home-screen install, service worker and camera over HTTPS, upload POST passes Authelia
-- iPhone: enable Web Push from the home-screen app; set `IDRESS_VAPID_SUBJECT` (Apple wants a real `mailto:` or https URL); the VAPID key in the data directory belongs in the backup
-- Longer Authelia session so the notification tap does not land on the login page
+## M5 — Homeserver — live (infra#470)
+
+iDress runs in production behind Authelia, with the image from the Forgejo registry and backups of the database, photos and VAPID key. Still open:
+
+- One tap on a push notification on the iPhone and on Android, with a valid session (closes infra#470)
 - Scan the real wardrobe
 
 ## Backlog (ideas, unordered)
 
 - Upload queue in IndexedDB so a scanning session survives a dropped connection
-- Worn-history calendar (Libre Closet, wardrowbe)
-- Laundry status `status: laundry` and wash notes
+- Worn-history calendar (Libre Closet, wardrowbe); history per garment exists
+- Plan an outfit for a later day, e.g. a trip (Libre Closet)
+- Wash notes (the laundry status exists)
 - Duplicate an item (several identical shirts)
-- Pairings: items that go well together (wardrowbe)
-- Analytics: never-worn items, color distribution (wardrowbe)
+- Pairings: "what goes with this piece?" from the garment sheet (wardrowbe)
+- Statistics: most, least and never worn, colour distribution (wardrowbe)
 - Activity flag for sport days (separate axis from formality, see plan §6.1)
 - iCloud CalDAV or ICS subscription, derived dress code from real events
