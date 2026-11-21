@@ -6,7 +6,7 @@ import {
   AVAILABLE_LANGS, applyStaticStrings, lang, setLang, t, tOr, weatherLabel,
 } from "/static/i18n.js";
 
-const FILTERS = ["all", "unreviewed", "top", "bottom", "outer", "shoes", "laundry"];
+const FILTERS = ["all", "unreviewed", "top", "bottom", "onepiece", "outer", "shoes", "accessory", "laundry"];
 const CATEGORIES = ["top", "bottom", "onepiece", "outer", "shoes", "legwear", "accessory"];
 const PATTERNS = ["solid", "striped", "checked", "printed"];
 
@@ -112,6 +112,8 @@ function setTab(tab, { pushHash = true } = {}) {
     el.classList.toggle("is-active", el.id === `tab-${tab}`));
   $("#nav-title").textContent = t(`tab.${tab}`);
   $("#large-title").textContent = t(`tab.${tab}`);
+  // Today has its own header with the greeting.
+  $(".title-row").hidden = tab === "today";
   $("#scroll").scrollTop = 0;
   updateNavbar();
   if (tab === "wardrobe") loadGarments();
@@ -125,50 +127,57 @@ function updateNavbar() {
 /* ------------------------------------------------------------------ Today */
 
 async function loadToday() {
+  renderGreeting();
   try {
     state.context = await api("/api/context");
     renderWeather();
     renderDresscode();
     loadSuggestions();
   } catch (error) {
-    $("#weather-card").innerHTML =
-      `<div class="weather-meta">${escapeHtml(t("today.context_error", { error: error.message }))}</div>`;
+    $("#weather-line").innerHTML =
+      `<span class="muted">${escapeHtml(t("today.context_error", { error: error.message }))}</span>`;
   }
+}
+
+function renderGreeting() {
+  const now = new Date();
+  const hour = now.getHours();
+  const part = hour < 11 ? "morning" : hour < 17 ? "day" : "evening";
+  $("#greeting").textContent = t(`greeting.${part}`, { name: state.person?.name || "" });
+  $("#today-date").textContent = now.toLocaleDateString(lang, {
+    weekday: "long", day: "numeric", month: "long",
+  });
 }
 
 function renderWeather() {
   const w = state.context.weather_json;
-  $("#weather-card").innerHTML = `
+  const rain = w.precip_probability >= 40 || w.precipitation >= 1;
+  $("#weather-line").innerHTML = `
     <svg class="weather-icon"><use href="#i-${w.icon}"/></svg>
-    <div>
-      <div class="weather-temps">${Math.round(w.temp_min)}° – ${Math.round(w.temp_max)}°</div>
-      <div class="weather-meta">${escapeHtml(t("today.weather_meta", {
-        label: weatherLabel(w.weather_code),
-        rain: w.precip_probability,
-        wind: Math.round(w.wind_max),
-      }))}</div>
-      <div class="weather-meta">${escapeHtml(t("today.weather_source", {
-        season: t(`season.${state.context.season}`),
-        source: w.source,
-      }))}</div>
-    </div>`;
+    <span class="weather-temps">${Math.round(w.temp_min)}–${Math.round(w.temp_max)}°</span>
+    <span class="weather-chip">${escapeHtml(weatherLabel(w.weather_code))}</span>
+    <span class="weather-chip ${rain ? "is-wet" : ""}">${t("today.rain", { rain: w.precip_probability })}</span>
+    <span class="weather-chip">${t("today.wind", { wind: Math.round(w.wind_max) })}</span>
+    ${w.source === "mock" ? `<span class="weather-chip">${t("today.offline")}</span>` : ""}`;
 }
 
 function renderDresscode() {
   const ctx = state.context;
-  // Short label in the control, long label in the reason below.
-  const items = ctx.formality_levels.map((level) => ({
-    value: String(level), label: t(`formality.short.${level}`),
-  }));
-  renderSegmented($("#dresscode"), items, String(ctx.chosen_formality),
-    (value) => chooseFormality(Number(value)));
+  const host = $("#dresscode");
+  host.innerHTML = ctx.formality_levels.map((level) => `
+    <button class="pill ${level === ctx.chosen_formality ? "is-active" : ""}
+                   ${level === ctx.derived_formality ? "is-suggested" : ""}"
+            data-level="${level}" role="tab">${t(`formality.short.${level}`)}</button>`).join("");
+  host.querySelectorAll(".pill").forEach((pill) => {
+    pill.onclick = () => chooseFormality(Number(pill.dataset.level));
+  });
 
   const reason = t(ctx.derived_reason, ctx.derived_reason_args || {});
   const el = $("#dresscode-reason");
   if (ctx.overridden_at) {
     el.innerHTML = t("dresscode.overridden", {
       level: t(`formality.${ctx.derived_formality}`), reason,
-    }) + ` <button class="btn btn-plain" id="reset-dresscode">${t("dresscode.reset")}</button>`;
+    }) + ` <button class="link" id="reset-dresscode">${t("dresscode.reset")}</button>`;
     $("#reset-dresscode").onclick = () => chooseFormality(ctx.derived_formality);
   } else {
     el.textContent = t("dresscode.suggested", { reason });
@@ -204,15 +213,65 @@ function chooseFormality(level) {
 
 let suggestionRequest = 0;
 
+// Main pieces get more room in the collage than shoes and accessories.
+const BIG_ROLES = ["top", "onepiece"];
+const TALL_ROLES = ["bottom", "outer"];
+
+function lookItem(item, index) {
+  const size = BIG_ROLES.includes(item.role) ? "is-big" : TALL_ROLES.includes(item.role) ? "is-tall" : "";
+  return `
+    <button class="look-item outfit-item ${size}" data-outfit="${index}" data-id="${item.id}">
+      <span class="look-photo" style="background-image:url('${photoUrl(item)}')"></span>
+      <span class="look-label">${escapeHtml(garmentName(item))}</span>
+    </button>`;
+}
+
+function renderLook(outfit, index, result) {
+  const headline = outfit.headline
+    || t("outfit.headline", { level: t(`formality.${result.chosen_formality}`) });
+  const order = ["onepiece", "top", "bottom", "outer", "shoes", "legwear", "accessory"];
+  const items = [...outfit.items].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
+  return `
+    <article class="look outfit ${outfit.decision === "worn" ? "is-worn" : ""}">
+      <div class="look-collage">
+        ${items.map((item) => lookItem(item, index)).join("")}
+        ${outfit.decision === "worn" ? "" : `
+          <button class="look-add outfit-add" data-outfit="${index}" aria-label="${t("outfit.add_piece")}">
+            <span>+</span></button>`}
+      </div>
+      <div class="look-text">
+        ${outfit.decision === "worn" ? `<span class="badge">${t("outfit.worn_badge")}</span>` : ""}
+        <h3 class="look-title">${escapeHtml(headline)}</h3>
+        <p class="look-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</p>
+      </div>
+      <div class="outfit-actions" data-index="${index}">${renderDecision(outfit)}</div>
+    </article>`;
+}
+
+function renderLookDots(count) {
+  const dots = $("#look-dots");
+  dots.innerHTML = count > 1
+    ? Array.from({ length: count }, (_, i) => `<span class="${i === 0 ? "is-active" : ""}"></span>`).join("")
+    : "";
+  const host = $("#outfits");
+  host.onscroll = () => {
+    const index = Math.round(host.scrollLeft / (host.firstElementChild?.offsetWidth || 1));
+    dots.querySelectorAll("span").forEach((dot, i) => dot.classList.toggle("is-active", i === index));
+  };
+}
+
 async function loadSuggestions({ refresh = false } = {}) {
   const host = $("#outfits");
   // Tapping through the levels quickly: only the latest answer is shown.
   const request = ++suggestionRequest;
   host.innerHTML = `
-    <div class="outfit is-loading">
-      <div class="outfit-items">${'<div class="outfit-item"><div class="outfit-item-photo"></div></div>'.repeat(4)}</div>
-      <div class="skeleton-line" style="width:70%"></div>
-    </div>`;
+    <article class="look is-loading">
+      <div class="look-collage">${'<span class="look-item"><span class="look-photo"></span></span>'.repeat(4)}</div>
+      <div class="look-text"><div class="skeleton-line" style="width:55%"></div>
+        <div class="skeleton-line" style="width:85%"></div></div>
+    </article>`;
+  $("#look-dots").innerHTML = "";
+  $("#looks-foot").innerHTML = "";
   let result;
   try {
     result = await api("/api/suggestions", {
@@ -224,44 +283,31 @@ async function loadSuggestions({ refresh = false } = {}) {
     });
   } catch (error) {
     if (request === suggestionRequest) {
-      host.innerHTML = `<div class="card"><div class="weather-meta">${escapeHtml(error.message)}</div></div>`;
+      host.innerHTML = `<div class="notice">${escapeHtml(error.message)}</div>`;
     }
     return;
   }
   if (request !== suggestionRequest) return;
 
   if (!result.outfits.length) {
-    host.innerHTML = `<div class="card"><div class="weather-meta">${
+    host.innerHTML = `<div class="notice">${
       escapeHtml(result.wardrobe_size === 0
         ? t("outfit.empty_wardrobe")
         : t("outfit.no_match", { count: result.candidate_count }))
-    }</div></div>`;
+    }</div>`;
     return;
   }
 
-  host.innerHTML = result.outfits.map((outfit, index) => `
-    <div class="outfit">
-      <div class="outfit-items">
-        ${outfit.items.map((item) => `
-          <button class="outfit-item" data-outfit="${index}" data-id="${item.id}">
-            <div class="outfit-item-photo"
-                 style="background-image:url('${photoUrl(item)}')"></div>
-            <div class="outfit-item-role">${escapeHtml(garmentName(item))}</div>
-          </button>`).join("")}
-        ${outfit.decision === "worn" ? "" : `
-          <button class="outfit-add" data-outfit="${index}" aria-label="${t("outfit.add_piece")}">+</button>`}
-      </div>
-      <div class="outfit-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</div>
-      <div class="outfit-actions" data-index="${index}">${renderDecision(outfit)}</div>
-    </div>`).join("")
-    + `<div class="outfit-foot">
-        <p class="footnote">${escapeHtml(t("outfit.candidates", {
-          count: result.candidate_count, total: result.wardrobe_size,
-        }))} ${escapeHtml(t(`outfit.source.${result.source}`))}</p>
-        <button class="btn btn-tinted btn-compact" id="btn-refresh">
-          <svg class="icon"><use href="#i-redo"/></svg> ${t("outfit.refresh")}
-        </button>
-      </div>`;
+  host.innerHTML = result.outfits.map((outfit, index) => renderLook(outfit, index, result)).join("");
+  host.scrollLeft = 0;
+  renderLookDots(result.outfits.length);
+  $("#looks-foot").innerHTML = `
+    <p class="muted">${escapeHtml(t("outfit.candidates", {
+      count: result.candidate_count, total: result.wardrobe_size,
+    }))} ${escapeHtml(t(`outfit.source.${result.source}`))}</p>
+    <button class="btn btn-quiet btn-compact" id="btn-refresh">
+      <svg class="icon"><use href="#i-redo"/></svg> ${t("outfit.refresh")}
+    </button>`;
   host.querySelectorAll(".outfit-item[data-id]").forEach((el) => {
     el.onclick = () => openItemMenu(result, Number(el.dataset.outfit), Number(el.dataset.id));
   });
@@ -278,7 +324,7 @@ const DECISIONS = ["worn", "accepted", "rejected"];
 
 function renderDecision(outfit) {
   return DECISIONS.map((decision) => `
-    <button class="chip ${outfit.decision === decision ? "is-active" : ""}"
+    <button class="action action-${decision} ${outfit.decision === decision ? "is-active" : ""}"
             data-decision="${decision}">${t(`decision.${decision}`)}</button>`).join("")
     + (outfit.decision === "rejected"
       ? `<input class="decision-comment" placeholder="${t("decision.why")}"
@@ -482,6 +528,7 @@ function renderGrid() {
         <span class="tile-photo"
               style="background-image:url('${photoUrl(garment)}')"></span>
         ${garment.confirmed_at || pending ? "" : `<span class="tile-dot"></span>`}
+        ${garment.status !== "active" ? `<span class="tile-flag">${t(`status.${garment.status}`)}</span>` : ""}
         <div class="tile-name">${escapeHtml(name)}</div>
         <div class="tile-meta">${meta}</div>
         ${swatches ? `<div class="swatches">${swatches}</div>` : ""}
@@ -883,7 +930,9 @@ function wireDetail(garment) {
     if (event.key !== "Enter") return;
     event.preventDefault();
     const value = event.target.value.trim();
-    if (value) patch({ materials: [...(garment.materials || []), value] }, { rerender: true });
+    const known = (garment.materials || []).some((m) => m.toLowerCase() === value.toLowerCase());
+    if (value && !known) patch({ materials: [...(garment.materials || []), value] }, { rerender: true });
+    else event.target.value = "";
   };
 
   body.querySelectorAll("[data-season]").forEach((chip) => {
@@ -1063,6 +1112,7 @@ function shoot() {
 /* --------------------------------------------------------------- Language */
 
 function renderLangSwitch() {
+  if (!$("#lang-switch")) return;
   renderSegmented(
     $("#lang-switch"),
     AVAILABLE_LANGS.map((code) => ({ value: code, label: code.toUpperCase() })),
@@ -1090,6 +1140,7 @@ function relocalize() {
   renderFilters();
   renderGrid();
   renderQueue();
+  renderGreeting();
   if (state.context) { renderWeather(); renderDresscode(); loadSuggestions(); }
   if (state.health) {
     $("#sidebar-foot").textContent = t("foot.status", {
@@ -1122,6 +1173,7 @@ async function currentSubscription() {
 async function renderPush() {
   const actions = $("#push-actions");
   const hint = $("#push-hint");
+  if (!actions || !hint) return;
   const morning = state.person?.morning_at;
   hint.textContent = morning ? t("push.at", { time: morning }) : t("push.no_time");
 
@@ -1228,7 +1280,7 @@ function openPersonPicker({ firstStart = false } = {}) {
         <input class="decision-comment" name="name" placeholder="${t("persons.add")}" maxlength="40">
         <button class="btn btn-tinted btn-compact">${t("persons.add_button")}</button>
       </form>
-      ${firstStart || !state.person ? "" : renderProfileSettings(state.person)}
+      ${firstStart || !state.person ? "" : renderAppSettings() + renderProfileSettings(state.person)}
       ${firstStart ? "" : `<button class="btn btn-plain" id="picker-close">${t("sheet.done")}</button>`}
     </div>`;
   host.hidden = false;
@@ -1250,6 +1302,37 @@ function openPersonPicker({ firstStart = false } = {}) {
   };
   $("#picker-close")?.addEventListener("click", () => { host.hidden = true; });
   $("#profile-form")?.addEventListener("submit", saveProfile);
+  if (!firstStart && state.person) {
+    renderLangSwitch();
+    renderStyleSwitch();
+    renderPush();
+  }
+}
+
+const STYLES = ["atelier", "studio"];
+
+function renderAppSettings() {
+  return `
+    <div class="settings-list">
+      <div class="setting-row"><span>${t("settings.language")}</span>
+        <div class="segmented segmented-inline" id="lang-switch"></div></div>
+      <div class="setting-row"><span>${t("settings.style")}</span>
+        <div class="segmented segmented-inline" id="style-switch"></div></div>
+      <div class="setting-row" id="push-row">
+        <span>${t("settings.push")}<br><span class="muted" id="push-hint"></span></span>
+        <div class="push-actions" id="push-actions"></div></div>
+    </div>`;
+}
+
+function renderStyleSwitch() {
+  const host = $("#style-switch");
+  if (!host) return;
+  renderSegmented(host, STYLES.map((style) => ({ value: style, label: t(`style.${style}`) })),
+    document.documentElement.dataset.style, (style) => {
+      document.documentElement.dataset.style = style;
+      try { localStorage.setItem("idress.style", style); } catch { /* private mode */ }
+      renderStyleSwitch();
+    });
 }
 
 const OFFSETS = [-3, -2, -1, 0, 1, 2, 3];
@@ -1270,9 +1353,6 @@ function renderProfileSettings(person) {
         <input type="time" name="morning_at" value="${escapeHtml(person.morning_at || "")}"></label>
       <label class="form-row"><span>${t("profile.rest_days")}</span>
         <input type="number" name="rest_days" min="0" max="14" value="${person.rest_days}"></label>
-      <label class="form-row"><span>${t("settings.language")}</span>
-        <select name="lang">${AVAILABLE_LANGS.map((code) => `<option value="${code}"
-          ${person.lang === code ? "selected" : ""}>${code.toUpperCase()}</option>`).join("")}</select></label>
       <p class="queue-state">${t("profile.morning_hint")}</p>
       <button class="btn btn-filled">${t("profile.save")}</button>
     </form>`;
@@ -1287,7 +1367,6 @@ async function saveProfile(event) {
     temp_offset: Number(form.get("temp_offset")),
     morning_at: form.get("morning_at") || null,
     rest_days: Number(form.get("rest_days")),
-    lang: form.get("lang"),
   };
   try {
     const saved = await api(`/api/persons/${state.person.id}`, {
@@ -1295,7 +1374,6 @@ async function saveProfile(event) {
     });
     state.person = saved;
     state.persons = state.persons.map((p) => (p.id === saved.id ? saved : p));
-    if (saved.lang !== lang) { setLang(saved.lang); relocalize(); }
     renderAvatar();
     renderPush();
     $("#person-picker").hidden = true;

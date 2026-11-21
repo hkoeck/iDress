@@ -4,7 +4,7 @@
 
 // Bump the version whenever the shell files change; old caches are dropped
 // on activation.
-const SHELL = "idress-shell-v3";
+const SHELL = "idress-shell-v4";
 const ASSETS = [
   "/",
   "/static/app.css",
@@ -13,6 +13,8 @@ const ASSETS = [
   "/static/manifest.webmanifest",
   "/static/icon-192.png",
   "/static/icon-512.png",
+  "/static/fonts/fraunces.woff2",
+  "/static/fonts/manrope.woff2",
 ];
 
 self.addEventListener("install", (event) => {

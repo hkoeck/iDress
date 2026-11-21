@@ -6,12 +6,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="iDress">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f2ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1b1714" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="/static/manifest.webmanifest">
 <link rel="icon" href="/static/icon-192.png">
 <link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="preload" href="/static/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/static/app.css">
+<script>
+  // Theme before first paint, so the page does not flash in the other style.
+  document.documentElement.dataset.style = localStorage.getItem("idress.style") || "atelier";
+</script>
 <link rel="modulepreload" href="/static/i18n.js">
 <title>iDress</title>
 </head>
@@ -76,30 +81,24 @@
 
         <!-- ------------------------------------------------ Today -->
         <section class="tab-panel is-active" id="tab-today">
-          <div class="card weather-card" id="weather-card">
-            <div class="skeleton-line" style="width:40%"></div>
-            <div class="skeleton-line" style="width:65%"></div>
+          <header class="today-head">
+            <div>
+              <p class="eyebrow" id="today-date"></p>
+              <h1 class="display" id="greeting">iDress</h1>
+            </div>
+            <button class="avatar-button today-avatar" hidden></button>
+          </header>
+
+          <div class="weather-line" id="weather-line">
+            <div class="skeleton-line" style="width:60%"></div>
           </div>
 
-          <h2 class="group-title" data-i18n="today.dresscode">Dress code</h2>
-          <div class="segmented" id="dresscode" role="tablist"></div>
-          <p class="footnote" id="dresscode-reason"></p>
+          <div class="pills" id="dresscode" role="tablist"></div>
+          <p class="reason" id="dresscode-reason"></p>
 
-          <h2 class="group-title" data-i18n="today.suggestions">Suggestions</h2>
-          <div id="outfits"></div>
-
-          <h2 class="group-title" data-i18n="settings.title">Settings</h2>
-          <div class="list-group">
-            <div class="list-row">
-              <span class="list-label" data-i18n="settings.language">Language</span>
-              <div class="segmented segmented-inline" id="lang-switch"></div>
-            </div>
-            <div class="list-row" id="push-row">
-              <span class="list-label"><span data-i18n="settings.push">Morning notification</span><br>
-                <span class="queue-state" id="push-hint"></span></span>
-              <div class="push-actions" id="push-actions"></div>
-            </div>
-          </div>
+          <div class="looks" id="outfits"></div>
+          <div class="look-dots" id="look-dots"></div>
+          <div class="looks-foot" id="looks-foot"></div>
         </section>
 
         <!-- --------------------------------------------- Wardrobe -->

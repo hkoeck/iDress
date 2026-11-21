@@ -40,6 +40,8 @@ With a skirt or a dress, add one item of legwear (tights) when it is cold
 Use only garment ids from the list. Make the outfits clearly different from
 each other; reuse a garment only if there is no alternative.
 
+headline: a title for the look in {language}, 2 to 5 words, like a magazine
+caption (e.g. "Navy on a rainy Monday"), no full stop.
 rationale: one short sentence in {language} saying why the outfit works
 (colours, style, weather). Address the wearer directly, no more than 20 words.
 {history}
@@ -49,6 +51,7 @@ Candidates (JSON):
 
 class ProposedOutfit(BaseModel):
     garment_ids: list[int] = Field(description="ids of the garments in this outfit")
+    headline: str = Field(description="title of the look, 2 to 5 words")
     rationale: str
 
 
@@ -188,7 +191,8 @@ class GeminiComposer:
             ids = frozenset(proposed.garment_ids)
             if ids not in seen:
                 seen.add(ids)
-                outfits.append({"items": items, "rationale": proposed.rationale.strip()})
+                outfits.append({"items": items, "headline": proposed.headline.strip(),
+                                "rationale": proposed.rationale.strip()})
         from_gemini = len(outfits)
 
         # Top up with heuristic outfits when Gemini's answer was short or broken.

@@ -203,7 +203,7 @@ Goal: nothing Gemini decided is final, and no setting needs a server restart.
 - **Done when:** every attribute shown in the sheet can be changed and is validated by the same Pydantic models, and swapping a piece is checked by the composition rules
 - **Notes:** wear counts are now computed from the worn outfits instead of incremented, so undo is exact. Cropping works on the stored 1600 px image; there is no separate original to go back to. Photo URLs carry the file name as a version, so edited photos are never served from the browser cache.
 
-## M8 — Visual redesign
+## M8 — Visual redesign — done (8.4 open)
 
 Goal: from "iOS settings screen" to a calm, image-led wardrobe app.
 
@@ -213,19 +213,25 @@ Goal: from "iOS settings screen" to a calm, image-led wardrobe app.
 - **No identity:** system font, system blue, grouped grey background — it is the look of the iOS Settings app, not of a wardrobe. Neither reference app is special here either (wardrowbe is plain shadcn, Libre Closet a dark admin theme); this is where iDress can be better than both
 - **Settings sit at the bottom of Today**, the dress-code reason is a sentence of grey text, and there is no personal greeting
 
-### 8.1 Background removal
+### 8.1 Background removal — decided: not now
 - Cut-outs as transparent WebP next to the original; the original stays for re-extraction
 - Candidates, measured on the sample set (quality of edges, hangers and hands removed, time per photo, image size): `rembg` with a small model (`u2netp` or `isnet`, CPU, adds onnxruntime), and a Gemini image model (`gemini-*-flash-image`, no new dependency, cost per photo; risk: generative edits change the garment)
 - **Done when:** a comparison sheet of both on all samples exists and the decision is written here
+- **Result (2026-11-21): no background removal for now.** Neither candidate works with the current setup:
+  - `rembg` needs `onnxruntime`, which has no wheels for Python 3.15 yet; using it means going back to Python 3.13 for the whole project.
+  - Gemini image models (`gemini-*-flash-image`) have no free-tier quota on our key (HTTP 429, limit 0); they need a billing account. Cost per photo would be cents.
+  - Segmentation masks from the Flash text models arrive as segment tokens (`<seg_54>…`), not as images, and the boxes are rough.
+  - The redesign therefore works with the photos as they are: uniform tiles on a calm background, plus manual cropping (M7). **Your decision when you want cut-outs:** enable billing for the image model, or accept Python 3.13 for `rembg`.
 
-### 8.2 Design direction
+### 8.2 Design direction — done
 - Two static mockups of Today and Wardrobe, rendered as screenshots for you to choose from:
   - **A "Atelier":** warm off-white background, one deep accent colour, a serif display face for headings (self-hosted, no font CDN), cut-outs on soft tinted tiles
   - **B "Studio":** cool neutral greys, near-black text and buttons, a geometric sans, high contrast, large imagery — closer to wardrowbe, more restrained
 - Both: light and dark, phone and desktop
 - **Done when:** you have picked one (or a mix)
+- **Result:** both styles are built as design tokens over one layout, so the mockups are the real app. Default is **Atelier**; switch under profile → Design (stored per device). Screenshots of both, light and dark, phone and desktop, were reviewed.
 
-### 8.3 Implementation
+### 8.3 Implementation — done
 - Design tokens (colours, type scale, radii, spacing) in one place in `app.css`; fonts self-hosted
 - Today: greeting with name and weather in one line ("Good morning, Kerstin · 5–11° · rain"), dress code as compact pills with the reason on tap, outfits as a swipeable carousel of large flat-lay collages with a Gemini headline, bullets and the three actions
 - Wardrobe: cut-outs on uniform tiles, category tabs, colour filter, badges for "to review", "in the laundry", "never worn"
