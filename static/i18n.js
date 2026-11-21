@@ -80,6 +80,7 @@ const STRINGS = {
 
     "scan.title": "Foto aufnehmen",
     "scan.hint": "Mehrere Teile hintereinander — die Auswertung läuft im Hintergrund nach.",
+    "scan.library": "Fotos auswählen",
     "scan.webcam": "Webcam verwenden",
     "scan.cancel": "Abbrechen",
     "scan.recent": "Zuletzt erfasst",
@@ -371,6 +372,7 @@ const STRINGS = {
 
     "scan.title": "Take a photo",
     "scan.hint": "Several items in a row — the analysis catches up in the background.",
+    "scan.library": "Choose photos",
     "scan.webcam": "Use webcam",
     "scan.cancel": "Cancel",
     "scan.recent": "Recently added",

@@ -129,6 +129,11 @@
           </label>
 
           <div class="scan-actions">
+            <!-- No capture attribute: phones offer the photo library here. -->
+            <label class="btn btn-tinted" id="btn-library">
+              <input type="file" id="library-input" accept="image/*" multiple hidden>
+              <span data-i18n="scan.library">Choose photos</span>
+            </label>
             <button class="btn btn-tinted desktop-only" id="btn-camera" data-i18n="scan.webcam">Use webcam</button>
             <button class="btn btn-tinted" id="btn-manual" data-i18n="scan.manual">Add without photo</button>
           </div>

@@ -38,10 +38,12 @@ export function init() {
 
   $("#scroll").addEventListener("scroll", updateNavbar, { passive: true });
 
-  $("#file-input").onchange = (event) => {
-    uploadFiles(Array.from(event.target.files));
-    event.target.value = "";
-  };
+  ["#file-input", "#library-input"].forEach((input) => {
+    $(input).onchange = (event) => {
+      uploadFiles(Array.from(event.target.files));
+      event.target.value = "";
+    };
+  });
 
   const dropzone = $("#dropzone");
   ["dragenter", "dragover"].forEach((type) =>

@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 from app import db, jobs
 from app.jobs import process_pending_jobs
 from app.models import Category
@@ -182,3 +185,11 @@ def test_index_answers_head_for_site_monitors(client):
     response = client.head("/")
     assert response.status_code == 200
     assert response.content == b""
+
+
+def test_scan_offers_camera_and_photo_library():
+    html = (Path(__file__).resolve().parent.parent / "static" / "index.html").read_text()
+    camera = re.search(r'<input[^>]*id="file-input"[^>]*>', html).group()
+    library = re.search(r'<input[^>]*id="library-input"[^>]*>', html).group()
+    assert "capture=" in camera
+    assert "capture=" not in library and "multiple" in library
