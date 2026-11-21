@@ -66,6 +66,7 @@ export function relocalize() {
   if (state.health) {
     $("#sidebar-foot").textContent = t("foot.status", {
       extractor: state.health.extractor, count: state.health.garments,
+      version: state.health.version,
     });
   }
   closeSheet();

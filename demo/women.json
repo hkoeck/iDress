@@ -1,0 +1,1406 @@
+[
+ {
+  "sample": "tshirt-white-heart",
+  "photo": "photos/tshirt-white-heart.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "T-Shirt",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   },
+   {
+    "name": "Rosa",
+    "hex": "#e06597"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "tshirt-white-print",
+  "photo": "photos/tshirt-white-print.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "T-Shirt",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   },
+   {
+    "name": "Rot",
+    "hex": "#e02830"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "tshirt-black-print",
+  "photo": "photos/tshirt-black-print.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "T-Shirt",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#0f0f0f"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#f1f1f1"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "blouse-cream",
+  "photo": "photos/blouse-cream.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Seidenbluse",
+  "colors": [
+   {
+    "name": "Creme",
+    "hex": "#f7f5ee"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Seide"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "blouse-dark-worn",
+  "photo": "photos/blouse-dark-worn.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Seidenbluse",
+  "colors": [
+   {
+    "name": "Dunkelblau",
+    "hex": "#2c2d38"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Seide"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "blouse-turquoise-worn",
+  "photo": "photos/blouse-turquoise-worn.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Rüschenbluse",
+  "colors": [
+   {
+    "name": "Türkis",
+    "hex": "#30a0d0"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester",
+   "Satin"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "sweater-worn-model",
+  "photo": "photos/sweater-worn-model.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Rollkragenpullover",
+  "colors": [
+   {
+    "name": "Hellgrau",
+    "hex": "#d3d3d3"
+   },
+   {
+    "name": "Dunkelgrau",
+    "hex": "#4f4f4f"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 4,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "sweater-colourful-hanger",
+  "photo": "photos/sweater-colourful-hanger.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Cardigan",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1c24"
+   },
+   {
+    "name": "Blau",
+    "hex": "#2563eb"
+   },
+   {
+    "name": "Gelb",
+    "hex": "#eab308"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 3,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "sweater-striped-turtleneck",
+  "photo": "photos/sweater-striped-turtleneck.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Rollkragenpullover",
+  "colors": [
+   {
+    "name": "Creme",
+    "hex": "#f5f3ed"
+   },
+   {
+    "name": "Altrosa",
+    "hex": "#c28892"
+   },
+   {
+    "name": "Olivgrün",
+    "hex": "#6b7a66"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Wolle"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "sweater-cream-worn",
+  "photo": "photos/sweater-cream-worn.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Skater-Rock",
+  "colors": [
+   {
+    "name": "Weinrot",
+    "hex": "#842533"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester",
+   "Elasthan"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "jeans-inside-out",
+  "photo": "photos/jeans-inside-out.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Jeans",
+  "colors": [
+   {
+    "name": "Hellblau",
+    "hex": "#7697b5"
+   },
+   {
+    "name": "Dunkelblau",
+    "hex": "#121b2a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 3,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "trousers-blue-wide-worn",
+  "photo": "photos/trousers-blue-wide-worn.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Blazer",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester",
+   "Elasthan"
+  ],
+  "warmth": 3,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "skirt-denim",
+  "photo": "photos/skirt-denim.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Jeansrock",
+  "colors": [
+   {
+    "name": "Blau",
+    "hex": "#356488"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle",
+   "Denim"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "skirt-denim-form",
+  "photo": "photos/skirt-denim-form.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Jeansrock",
+  "colors": [
+   {
+    "name": "Blau",
+    "hex": "#48759d"
+   },
+   {
+    "name": "Hellblau",
+    "hex": "#769bb8"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Denim",
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "skirt-pleated-mint",
+  "photo": "photos/skirt-pleated-mint.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Rock",
+  "colors": [
+   {
+    "name": "Hellblau",
+    "hex": "#73A3A6"
+   },
+   {
+    "name": "Taupe",
+    "hex": "#8C8275"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Seide"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "skirt-pleated-black",
+  "photo": "photos/skirt-pleated-black.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Minirock",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#0f0f10"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester",
+   "Elasthan"
+  ],
+  "warmth": 1,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "skirt-pink-mannequin",
+  "photo": "photos/skirt-pink-mannequin.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Plissee-Rock",
+  "colors": [
+   {
+    "name": "Pink",
+    "hex": "#e0529d"
+   },
+   {
+    "name": "Blau",
+    "hex": "#545b73"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "skirt-teal",
+  "photo": "photos/skirt-teal.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Maxi-Rock",
+  "colors": [
+   {
+    "name": "Petrol",
+    "hex": "#436467"
+   },
+   {
+    "name": "Grau",
+    "hex": "#8C969F"
+   },
+   {
+    "name": "Beige",
+    "hex": "#E0DEC5"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Seide",
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "dress-knit-grey-worn",
+  "photo": "photos/dress-knit-grey-worn.jpg",
+  "favorite": false,
+  "category": "onepiece",
+  "subcategory": "Strickkleid",
+  "colors": [
+   {
+    "name": "Dunkelgrau",
+    "hex": "#4a4c52"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 4,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "dress-red-worn",
+  "photo": "photos/dress-red-worn.jpg",
+  "favorite": true,
+  "category": "onepiece",
+  "subcategory": "Skater-Kleid",
+  "colors": [
+   {
+    "name": "Rot",
+    "hex": "#a61d31"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle",
+   "Elasthan"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "dress-wrap-black-worn",
+  "photo": "photos/dress-wrap-black-worn.jpg",
+  "favorite": false,
+  "category": "onepiece",
+  "subcategory": "Wickelkleid",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Samt",
+   "Elasthan"
+  ],
+  "warmth": 3,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "dress-black-mannequin",
+  "photo": "photos/dress-black-mannequin.jpg",
+  "favorite": false,
+  "category": "onepiece",
+  "subcategory": "Wollkleid",
+  "colors": [
+   {
+    "name": "Dunkelgrau",
+    "hex": "#505050"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle"
+  ],
+  "warmth": 4,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "dress-black-long",
+  "photo": "photos/dress-black-long.jpg",
+  "favorite": false,
+  "category": "onepiece",
+  "subcategory": "Historisches Kleid",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1d1c1c"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Seide"
+  ],
+  "warmth": 3,
+  "formality": 5,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "dress-evening-silver",
+  "photo": "photos/dress-evening-silver.jpg",
+  "favorite": false,
+  "category": "onepiece",
+  "subcategory": "Abendkleid",
+  "colors": [
+   {
+    "name": "Silber",
+    "hex": "#c0c0c0"
+   },
+   {
+    "name": "Grau",
+    "hex": "#808080"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Pailletten",
+   "Metall"
+  ],
+  "warmth": 2,
+  "formality": 5,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "dress-evening-corset",
+  "photo": "photos/dress-evening-corset.jpg",
+  "favorite": false,
+  "category": "onepiece",
+  "subcategory": "Abendkleid",
+  "colors": [
+   {
+    "name": "Silber",
+    "hex": "#c0c0c0"
+   },
+   {
+    "name": "Schwarz",
+    "hex": "#2e2b2a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Seide",
+   "Pailletten",
+   "Samt"
+  ],
+  "warmth": 2,
+  "formality": 5,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "suit-plaid-skirt",
+  "photo": "photos/suit-plaid-skirt.jpg",
+  "favorite": false,
+  "category": "onepiece",
+  "subcategory": "Kostüm",
+  "colors": [
+   {
+    "name": "Braun",
+    "hex": "#7f6b5b"
+   },
+   {
+    "name": "Grau",
+    "hex": "#5e6668"
+   }
+  ],
+  "pattern": "checked",
+  "materials": [
+   "Wolle",
+   "Tweed"
+  ],
+  "warmth": 4,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "coat-red-worn",
+  "photo": "photos/coat-red-worn.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Trenchcoat",
+  "colors": [
+   {
+    "name": "Rot",
+    "hex": "#e11d2d"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle",
+   "Polyester"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": true,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "coat-pink-hanger",
+  "photo": "photos/coat-pink-hanger.jpg",
+  "favorite": true,
+  "category": "outer",
+  "subcategory": "Wollmantel",
+  "colors": [
+   {
+    "name": "Rosa",
+    "hex": "#ffb6c1"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle"
+  ],
+  "warmth": 4,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "puffer-navy-worn",
+  "photo": "photos/puffer-navy-worn.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Steppjacke",
+  "colors": [
+   {
+    "name": "Dunkelblau",
+    "hex": "#304364"
+   },
+   {
+    "name": "Pink",
+    "hex": "#c81e74"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester",
+   "Daune"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": true,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "trench-beige-worn",
+  "photo": "photos/trench-beige-worn.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Trenchcoat",
+  "colors": [
+   {
+    "name": "Beige",
+    "hex": "#c4b5a0"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 3,
+  "formality": 4,
+  "water_resistant": true,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "sneakers-pink",
+  "photo": "photos/sneakers-pink.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Sneaker",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   },
+   {
+    "name": "Rosa",
+    "hex": "#f1789c"
+   },
+   {
+    "name": "Blau",
+    "hex": "#1237a3"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder",
+   "Textil",
+   "Synthetik"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "flats-black",
+  "photo": "photos/flats-black.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Pumps",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "flats-red",
+  "photo": "photos/flats-red.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Lackschuhe",
+  "colors": [
+   {
+    "name": "Rot",
+    "hex": "#e30b13"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder",
+   "Lackleder"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "flats-polka",
+  "photo": "photos/flats-polka.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Ballerinas",
+  "colors": [
+   {
+    "name": "Blau",
+    "hex": "#5888C2"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#FFFFFF"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "loafers-brown",
+  "photo": "photos/loafers-brown.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Loafer mit Absatz",
+  "colors": [
+   {
+    "name": "Dunkelbraun",
+    "hex": "#3d231a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "pumps-black",
+  "photo": "photos/pumps-black.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Pumps",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Synthetik"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "pumps-red",
+  "photo": "photos/pumps-red.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Pumps",
+  "colors": [
+   {
+    "name": "Rot",
+    "hex": "#e53935"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "heels-nude",
+  "photo": "photos/heels-nude.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Pumps",
+  "colors": [
+   {
+    "name": "Beige",
+    "hex": "#e0c7b0"
+   },
+   {
+    "name": "Gold",
+    "hex": "#d4af37"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Lackleder",
+   "Kork"
+  ],
+  "warmth": 2,
+  "formality": 5,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "chelsea-boot-women",
+  "photo": "photos/chelsea-boot-women.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Chelsea-Boots",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1b1b1d"
+   },
+   {
+    "name": "Braun",
+    "hex": "#8c5830"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder",
+   "Gummi"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "booties-suede",
+  "photo": "photos/booties-suede.jpg",
+  "favorite": true,
+  "category": "shoes",
+  "subcategory": "Mokassins",
+  "colors": [
+   {
+    "name": "Hellbraun",
+    "hex": "#c49a6c"
+   },
+   {
+    "name": "Dunkelbraun",
+    "hex": "#3d2817"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Veloursleder",
+   "Textil"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "boots-rubber",
+  "photo": "photos/boots-rubber.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Gummistiefel",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#2c2c2c"
+   },
+   {
+    "name": "Grau",
+    "hex": "#8a8d91"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Gummi"
+  ],
+  "warmth": 3,
+  "formality": 2,
+  "water_resistant": true,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "sandals-wedge-worn",
+  "photo": "photos/sandals-wedge-worn.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Pantoletten",
+  "colors": [
+   {
+    "name": "Weiss",
+    "hex": "#ffffff"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Synthetik"
+  ],
+  "warmth": 1,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "tights-worn",
+  "photo": "photos/tights-worn.jpg",
+  "favorite": false,
+  "category": "legwear",
+  "subcategory": "Feinstrumpfhose",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Nylon",
+   "Elasthan"
+  ],
+  "warmth": 1,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "leggings-black-worn",
+  "photo": "photos/leggings-black-worn.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "T-Shirt",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "handbag-green",
+  "photo": "photos/handbag-green.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Handtasche",
+  "colors": [
+   {
+    "name": "Olivgrün",
+    "hex": "#72795e"
+   },
+   {
+    "name": "Gold",
+    "hex": "#d4af37"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "handbag-brown",
+  "photo": "photos/handbag-brown.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Umhängetasche",
+  "colors": [
+   {
+    "name": "Cognac",
+    "hex": "#b3591e"
+   },
+   {
+    "name": "Dunkelbraun",
+    "hex": "#3d1c0f"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "necklace-beads",
+  "photo": "photos/necklace-beads.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Halskette",
+  "colors": [
+   {
+    "name": "Gold",
+    "hex": "#bfa046"
+   },
+   {
+    "name": "Türkis",
+    "hex": "#40b09c"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Metall",
+   "Perlmutt"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "scarf-purple",
+  "photo": "photos/scarf-purple.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Rundschal",
+  "colors": [
+   {
+    "name": "Lila",
+    "hex": "#7b3894"
+   },
+   {
+    "name": "Violett",
+    "hex": "#4b1e5a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "beret-velvet",
+  "photo": "photos/beret-velvet.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Baret",
+  "colors": [
+   {
+    "name": "Purpur",
+    "hex": "#4d1544"
+   },
+   {
+    "name": "Rot",
+    "hex": "#c43b18"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Samt",
+   "Seide"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ }
+]

@@ -2,7 +2,7 @@
 
 import { lang, t, weatherLabel } from "/static/i18n.js";
 import {
-  $, api, closeModal, escapeHtml, garmentName, openModal, photoUrl, state, toast
+  $, api, closeModal, demoOffer, escapeHtml, garmentName, openModal, photoUrl, state, toast, wireDemoButtons
 } from "/static/js/core.js";
 import {
   openSheet
@@ -190,7 +190,15 @@ export async function loadSuggestions({ refresh = false } = {}) {
       escapeHtml(result.wardrobe_size === 0
         ? t("outfit.empty_wardrobe")
         : t("outfit.no_match", { count: result.candidate_count }))
-    }</div>`;
+    }<div class="demo-offer" id="today-demo"></div></div>`;
+    if (result.wardrobe_size === 0) {
+      demoOffer().then((html) => {
+        const offer = $("#today-demo");
+        if (!offer) return;
+        offer.innerHTML = html;
+        wireDemoButtons(offer, () => loadSuggestions({ refresh: true }));
+      }).catch(() => {});
+    }
     return;
   }
 

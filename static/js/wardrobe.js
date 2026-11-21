@@ -2,7 +2,7 @@
 
 import { t } from "/static/i18n.js";
 import {
-  $, FILTERS, api, escapeHtml, garmentName, photoUrl, state, toast
+  $, FILTERS, api, demoOffer, escapeHtml, garmentName, photoUrl, state, toast, wireDemoButtons
 } from "/static/js/core.js";
 import {
   refreshQueue
@@ -60,7 +60,15 @@ export function renderReviewBanner() {
 
 export function renderGrid() {
   const grid = $("#grid");
-  $("#wardrobe-empty").hidden = state.garments.length > 0;
+  const empty = state.garments.length === 0 && state.filter === "all" && !state.query;
+  $("#wardrobe-empty").hidden = !empty;
+  if (empty) {
+    demoOffer().then((html) => {
+      const host = $("#demo-offer");
+      host.innerHTML = html;
+      wireDemoButtons(host, loadGarments);
+    }).catch(() => {});
+  }
   grid.innerHTML = state.garments.map((garment) => {
     const pending = garment.extract_state === "pending";
     const failed = garment.extract_state === "error";

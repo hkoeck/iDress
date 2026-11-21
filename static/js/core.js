@@ -92,6 +92,33 @@ export function renderSegmented(el, items, activeValue, onPick) {
 }
 
 
+/* ------------------------------------------------------------------- Demo */
+
+// An empty profile can load an example wardrobe; the server marks it as demo.
+export async function demoOffer() {
+  const { sets, loaded } = await api("/api/demo");
+  if (loaded || !sets.length) return "";
+  return `
+    <p class="muted">${t("demo.offer")}</p>
+    <div class="demo-buttons">${sets.map((set) => `
+      <button class="btn btn-quiet btn-compact" data-demo="${set.key}">
+        ${t(`demo.set.${set.key}`)} (${set.count})</button>`).join("")}</div>`;
+}
+
+export function wireDemoButtons(host, onLoaded) {
+  host.querySelectorAll("[data-demo]").forEach((button) => {
+    button.onclick = async () => {
+      button.disabled = true;
+      button.textContent = t("demo.loading");
+      try {
+        const { loaded } = await api(`/api/demo/${button.dataset.demo}`, { method: "POST" });
+        toast(t("demo.loaded", { count: loaded }));
+        onLoaded();
+      } catch (error) { toast(error.message); button.disabled = false; }
+    };
+  });
+}
+
 /* ------------------------------------------------------------------ Modal */
 
 export function openModal(html) {

@@ -197,6 +197,23 @@ export function openPersonPicker({ firstStart = false } = {}) {
   };
   $("#picker-close")?.addEventListener("click", () => { host.hidden = true; });
   $("#profile-form")?.addEventListener("submit", saveProfile);
+  if (!firstStart && state.person) {
+    api("/api/demo").then(({ loaded }) => {
+      if (!loaded || host.hidden) return;
+      const button = document.createElement("button");
+      button.className = "btn btn-quiet";
+      button.textContent = t("demo.remove", { count: loaded });
+      button.onclick = async () => {
+        if (!confirm(t("demo.remove_confirm", { count: loaded }))) return;
+        await api("/api/demo", { method: "DELETE" });
+        host.hidden = true;
+        toast(t("demo.removed"));
+        loadGarments();
+        if (state.tab === "today") loadSuggestions({ refresh: true });
+      };
+      $("#profile-form")?.after(button);
+    }).catch(() => {});
+  }
   $("#open-style")?.addEventListener("click", () => { host.hidden = true; openStyleEditor(); });
   if (!firstStart && state.person) {
     renderLangSwitch();

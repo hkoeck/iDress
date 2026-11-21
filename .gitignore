@@ -14,3 +14,8 @@ samples/
 data-draft/
 # Earlier local data kept when the demo wardrobe was reseeded
 data-before-*/
+
+# Built images (podman save)
+dist/
+# Local container environment
+idress.env

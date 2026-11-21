@@ -47,6 +47,22 @@ to each profile and are edited in the app.
 | `NTFY_URL` / `NTFY_TOPIC` / `NTFY_USER` / `NTFY_PASSWORD` | – | only for `IDRESS_NOTIFIER=ntfy` |
 | `IDRESS_PUBLIC_URL` | – | base URL the notification opens |
 
+## Container
+
+```bash
+podman build --format docker -t idress:0.1.0-beta.1 .
+cp deploy/idress.env.example idress.env   # fill in the key and URLs
+podman run -d --name idress -p 8099:8099 -v idress-data:/data \
+  --env-file idress.env idress:0.1.0-beta.1
+```
+
+One container serves API and PWA on port 8099; all state (SQLite, photos,
+VAPID key) lives in the `/data` volume. It runs as an unprivileged user, sets
+`TZ=Europe/Vienna` and has a health check on `/api/health`. Behind a reverse
+proxy it trusts the forwarded headers. Web Push and installing the PWA on an
+iPhone need HTTPS. An empty profile can load a demo wardrobe (men's or
+women's) and remove it again later.
+
 ## Test
 
 ```bash

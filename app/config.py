@@ -5,6 +5,7 @@ call `get_settings.cache_clear()`.
 """
 
 import os
+import tomllib
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -24,6 +25,7 @@ class Settings:
     lon: float
     run_worker: bool
     persons: list[str]
+    version: str
     retry_base_s: float
     notifier: str
     ntfy_url: str | None
@@ -40,6 +42,15 @@ class Settings:
     @property
     def photo_dir(self) -> Path:
         return self.data_dir / "photos"
+
+
+def _version() -> str:
+    """The app version from pyproject.toml (also present in the container)."""
+    try:
+        with open(PROJECT_DIR / "pyproject.toml", "rb") as file:
+            return tomllib.load(file)["project"]["version"]
+    except (OSError, KeyError):
+        return "unknown"
 
 
 @lru_cache
@@ -62,6 +73,7 @@ def get_settings() -> Settings:
         # Profiles created at startup, e.g. "Herwig,Kerstin". Personal settings
         # (temperature offset, morning time, rest days, language) live in the
         # profile and are edited in the app.
+        version=_version(),
         persons=[name.strip() for name in env.get("IDRESS_PERSONS", "").split(",")
                  if name.strip()],
         retry_base_s=float(env.get("IDRESS_RETRY_BASE_S", "10")),

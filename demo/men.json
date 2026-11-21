@@ -1,0 +1,1403 @@
+[
+ {
+  "sample": "tshirt-white",
+  "photo": "photos/tshirt-white.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "T-Shirt",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   },
+   {
+    "name": "Blau",
+    "hex": "#4080c0"
+   },
+   {
+    "name": "Gelb",
+    "hex": "#f0c040"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "tshirt-green",
+  "photo": "photos/tshirt-green.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "T-Shirt",
+  "colors": [
+   {
+    "name": "Dunkelgrün",
+    "hex": "#4a5d3f"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#e5e5e5"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "polo-white-hanger",
+  "photo": "photos/polo-white-hanger.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Polohemd",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   },
+   {
+    "name": "Schwarz",
+    "hex": "#000000"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "shirt-white",
+  "photo": "photos/shirt-white.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Businesshemd",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#f5f3ed"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "shirt-pink-folded",
+  "photo": "photos/shirt-pink-folded.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Hemd",
+  "colors": [
+   {
+    "name": "Rosa",
+    "hex": "#f5b7c3"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "shirt-navy-hanging",
+  "photo": "photos/shirt-navy-hanging.jpg",
+  "favorite": true,
+  "category": "top",
+  "subcategory": "Hemd",
+  "colors": [
+   {
+    "name": "Dunkelblau",
+    "hex": "#2e4265"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "shirt-green-packaged",
+  "photo": "photos/shirt-green-packaged.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Hemd",
+  "colors": [
+   {
+    "name": "Olivgrün",
+    "hex": "#556b2f"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "shirt-checked-flannel",
+  "photo": "photos/shirt-checked-flannel.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Flanellhemd",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1d1d1f"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#f5f5f7"
+   }
+  ],
+  "pattern": "checked",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 3,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "sweater-cream",
+  "photo": "photos/sweater-cream.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Henley-Hemd",
+  "colors": [
+   {
+    "name": "Creme",
+    "hex": "#f5f3e7"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "sweater-white",
+  "photo": "photos/sweater-white.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Kurzarm-Pullover",
+  "colors": [
+   {
+    "name": "Creme",
+    "hex": "#f7f5ef"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "sweater-worn-selfie",
+  "photo": "photos/sweater-worn-selfie.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Strickpullover",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1c1b1d"
+   },
+   {
+    "name": "Olivgrün",
+    "hex": "#5e6945"
+   }
+  ],
+  "pattern": "checked",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 3,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "sweater-grey-worn",
+  "photo": "photos/sweater-grey-worn.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Wollpulli",
+  "colors": [
+   {
+    "name": "Grau",
+    "hex": "#5e5d58"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle"
+  ],
+  "warmth": 4,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "hoodie-black",
+  "photo": "photos/hoodie-black.jpg",
+  "favorite": false,
+  "category": "top",
+  "subcategory": "Kapuzenpullover",
+  "colors": [
+   {
+    "name": "Dunkelgrau",
+    "hex": "#3b3d40"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#e0e2e5"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 3,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "chinos-beige",
+  "photo": "photos/chinos-beige.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Chinos",
+  "colors": [
+   {
+    "name": "Beige",
+    "hex": "#c4beaa"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "chinos-red-tag",
+  "photo": "photos/chinos-red-tag.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Chino-Shorts",
+  "colors": [
+   {
+    "name": "Rosa",
+    "hex": "#d47576"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 1,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "chino-shorts-green-tag",
+  "photo": "photos/chino-shorts-green-tag.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Chino Shorts",
+  "colors": [
+   {
+    "name": "Olivgrün",
+    "hex": "#5f7166"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 1,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "jeans-brown-vintage",
+  "photo": "photos/jeans-brown-vintage.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Hose",
+  "colors": [
+   {
+    "name": "Braun",
+    "hex": "#a36137"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 3,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "trousers-beige-dress",
+  "photo": "photos/trousers-beige-dress.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Stoffhose",
+  "colors": [
+   {
+    "name": "Grau",
+    "hex": "#8a8c8b"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester",
+   "Viskose"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "shorts-orange",
+  "photo": "photos/shorts-orange.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Sporthose",
+  "colors": [
+   {
+    "name": "Orange",
+    "hex": "#ff4500"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester"
+  ],
+  "warmth": 1,
+  "formality": 1,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer"
+  ]
+ },
+ {
+  "sample": "joggers-camo",
+  "photo": "photos/joggers-camo.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Jogginghose",
+  "colors": [
+   {
+    "name": "Dunkelblau",
+    "hex": "#12205a"
+   },
+   {
+    "name": "Hellblau",
+    "hex": "#308ad4"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 1,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "joggers-black-worn",
+  "photo": "photos/joggers-black-worn.jpg",
+  "favorite": false,
+  "category": "bottom",
+  "subcategory": "Jogginghose",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#111111"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Baumwolle",
+   "Polyester"
+  ],
+  "warmth": 2,
+  "formality": 1,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "blazer-navy",
+  "photo": "photos/blazer-navy.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Blazer",
+  "colors": [
+   {
+    "name": "Blau",
+    "hex": "#3d5c88"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle",
+   "Polyester"
+  ],
+  "warmth": 3,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "jacket-dark-hanger",
+  "photo": "photos/jacket-dark-hanger.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Blazer",
+  "colors": [
+   {
+    "name": "Dunkelgrau",
+    "hex": "#363a3d"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Baumwolle"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "bomber-black-worn",
+  "photo": "photos/bomber-black-worn.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Steppweste",
+  "colors": [
+   {
+    "name": "Dunkelgrau",
+    "hex": "#484b4e"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyamid",
+   "Daune"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "raincoat-red",
+  "photo": "photos/raincoat-red.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Regenjacke",
+  "colors": [
+   {
+    "name": "Rot",
+    "hex": "#d32f2f"
+   },
+   {
+    "name": "Schwarz",
+    "hex": "#111111"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Nylon",
+   "Gore-Tex"
+  ],
+  "warmth": 3,
+  "formality": 2,
+  "water_resistant": true,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "down-jacket-patterned",
+  "photo": "photos/down-jacket-patterned.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Daunenjacke",
+  "colors": [
+   {
+    "name": "Dunkelblau",
+    "hex": "#2c313a"
+   },
+   {
+    "name": "Beige",
+    "hex": "#d3c5b4"
+   },
+   {
+    "name": "Rot",
+    "hex": "#b3423f"
+   }
+  ],
+  "pattern": "printed",
+  "materials": [
+   "Polyester",
+   "Daunen"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "down-jacket-worn",
+  "photo": "photos/down-jacket-worn.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Daunenjacke",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester",
+   "Daunen"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": true,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "down-vest-worn",
+  "photo": "photos/down-vest-worn.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Daunenweste",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Polyester",
+   "Daunen"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "overcoat-navy",
+  "photo": "photos/overcoat-navy.jpg",
+  "favorite": true,
+  "category": "outer",
+  "subcategory": "Wollmantel",
+  "colors": [
+   {
+    "name": "Dunkelblau",
+    "hex": "#191d28"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle"
+  ],
+  "warmth": 4,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "overcoat-grey",
+  "photo": "photos/overcoat-grey.jpg",
+  "favorite": false,
+  "category": "outer",
+  "subcategory": "Mantel",
+  "colors": [
+   {
+    "name": "Graugrün",
+    "hex": "#8a968a"
+   },
+   {
+    "name": "Beige",
+    "hex": "#d4ca9b"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle",
+   "Samt"
+  ],
+  "warmth": 4,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "sneakers-white",
+  "photo": "photos/sneakers-white.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Sneaker",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#f5f5f5"
+   },
+   {
+    "name": "Blau",
+    "hex": "#19359e"
+   },
+   {
+    "name": "Orange",
+    "hex": "#e36e1b"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder",
+   "Gummi",
+   "Baumwolle"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "sneakers-two-pairs",
+  "photo": "photos/sneakers-two-pairs.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Klettverschluss-Sneaker",
+  "colors": [
+   {
+    "name": "Weiß",
+    "hex": "#ffffff"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder",
+   "Gummi"
+  ],
+  "warmth": 2,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "chelsea-boot-black",
+  "photo": "photos/chelsea-boot-black.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Chelsea-Boots",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder",
+   "Gummizug"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "chelsea-boots-pair",
+  "photo": "photos/chelsea-boots-pair.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Chelsea-Boots",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1b1c1e"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "chelsea-boot-suede",
+  "photo": "photos/chelsea-boot-suede.jpg",
+  "favorite": true,
+  "category": "shoes",
+  "subcategory": "Chelsea-Boots",
+  "colors": [
+   {
+    "name": "Dunkelbraun",
+    "hex": "#4a2810"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wildleder",
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "loafers-black",
+  "photo": "photos/loafers-black.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Loafer",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "loafers-pair",
+  "photo": "photos/loafers-pair.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Loafer",
+  "colors": [
+   {
+    "name": "Dunkelbraun",
+    "hex": "#422826"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "derbies-brown",
+  "photo": "photos/derbies-brown.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Lederschuhe",
+  "colors": [
+   {
+    "name": "Dunkelbraun",
+    "hex": "#3d231d"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "derbies-suede",
+  "photo": "photos/derbies-suede.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Wildlederschuhe",
+  "colors": [
+   {
+    "name": "Braun",
+    "hex": "#8B5A2B"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wildleder",
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "oxfords-white",
+  "photo": "photos/oxfords-white.jpg",
+  "favorite": false,
+  "category": "shoes",
+  "subcategory": "Schnürschuhe",
+  "colors": [
+   {
+    "name": "Creme",
+    "hex": "#f5f3e9"
+   },
+   {
+    "name": "Braun",
+    "hex": "#8c583f"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 3,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn"
+  ]
+ },
+ {
+  "sample": "belt-black",
+  "photo": "photos/belt-black.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Ledergürtel",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#252528"
+   },
+   {
+    "name": "Silber",
+    "hex": "#c0c0c0"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder",
+   "Metall"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "belt-brown",
+  "photo": "photos/belt-brown.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Ledergürtel",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 2,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "scarf-striped",
+  "photo": "photos/scarf-striped.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Strickschal",
+  "colors": [
+   {
+    "name": "Braun",
+    "hex": "#4a2810"
+   },
+   {
+    "name": "Beige",
+    "hex": "#d4b896"
+   },
+   {
+    "name": "Weiß",
+    "hex": "#f5f5f5"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "scarf-checked",
+  "photo": "photos/scarf-checked.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Kaschmirschal",
+  "colors": [
+   {
+    "name": "Beige",
+    "hex": "#d6c2b1"
+   },
+   {
+    "name": "Schwarz",
+    "hex": "#1a1a1a"
+   },
+   {
+    "name": "Rot",
+    "hex": "#c41e3a"
+   }
+  ],
+  "pattern": "checked",
+  "materials": [
+   "Kaschmir"
+  ],
+  "warmth": 4,
+  "formality": 3,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "beanie-knit",
+  "photo": "photos/beanie-knit.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Mütze",
+  "colors": [
+   {
+    "name": "Olivgrün",
+    "hex": "#5c5c3d"
+   },
+   {
+    "name": "Senfgelb",
+    "hex": "#c4a33b"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Wolle"
+  ],
+  "warmth": 5,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "beanie-striped",
+  "photo": "photos/beanie-striped.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Bommelmütze",
+  "colors": [
+   {
+    "name": "Schwarz",
+    "hex": "#1b202a"
+   },
+   {
+    "name": "Beige",
+    "hex": "#dfd5c4"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Wolle",
+   "Acryl"
+  ],
+  "warmth": 5,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "tie-beige-striped",
+  "photo": "photos/tie-beige-striped.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Krawatte",
+  "colors": [
+   {
+    "name": "Champagner",
+    "hex": "#D1C2A5"
+   },
+   {
+    "name": "Rot",
+    "hex": "#B51A3B"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Seide"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "tie-brown-striped",
+  "photo": "photos/tie-brown-striped.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Krawatte",
+  "colors": [
+   {
+    "name": "Gold",
+    "hex": "#c5b358"
+   },
+   {
+    "name": "Rot",
+    "hex": "#a4062f"
+   },
+   {
+    "name": "Dunkelbraun",
+    "hex": "#3d2726"
+   }
+  ],
+  "pattern": "striped",
+  "materials": [
+   "Seide"
+  ],
+  "warmth": 2,
+  "formality": 4,
+  "water_resistant": false,
+  "layerable": true,
+  "season_tags": [
+   "spring",
+   "summer",
+   "autumn",
+   "winter"
+  ]
+ },
+ {
+  "sample": "gloves-leather",
+  "photo": "photos/gloves-leather.jpg",
+  "favorite": false,
+  "category": "accessory",
+  "subcategory": "Lederhandschuhe",
+  "colors": [
+   {
+    "name": "Beige",
+    "hex": "#e3d1b0"
+   }
+  ],
+  "pattern": "solid",
+  "materials": [
+   "Leder"
+  ],
+  "warmth": 4,
+  "formality": 2,
+  "water_resistant": false,
+  "layerable": false,
+  "season_tags": [
+   "autumn",
+   "winter"
+  ]
+ }
+]

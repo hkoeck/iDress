@@ -93,7 +93,7 @@ export function init() {
     state.health = health;
     renderPush();
     $("#sidebar-foot").textContent = t("foot.status", {
-      extractor: health.extractor, count: health.garments,
+      extractor: health.extractor, count: health.garments, version: health.version,
     });
   }).catch(() => {});
 

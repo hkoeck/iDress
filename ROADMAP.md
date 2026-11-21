@@ -265,6 +265,13 @@ with hard rules first. Taken over where it fits:
 - **Styling principles** in the prompt (colour schemes, at most three colours, texture contrast, balanced volume) and **rotation** (times worn per candidate)
 - Not taken: time of day, body measurements, pair scores from feedback (pairings stay in the backlog)
 
+## Beta 0.1.0-beta.1 — 2026-11-21
+
+- `Containerfile` (python:3.15-slim, uv from the lockfile, unprivileged user, `/data` volume, health check, `TZ=Europe/Vienna`, forwarded headers trusted); built and tested with podman: health, demo wardrobe, Gemini outfits, data kept across container recreation
+- Demo mode: empty profiles can load a bundled men's or women's wardrobe (49 pieces each, attributes extracted beforehand, no model calls), marked as demo and removable in one go (migration 012)
+- Version from `pyproject.toml` in `/api/health` and the sidebar
+- Release: git tag `0.1.0-beta.1` on Forgejo. **The image is not in the Forgejo registry:** `/v2/` sits behind Authelia, so `podman push` from the laptop cannot authenticate. The image is saved as `dist/idress-0.1.0-beta.1.tar` (local only)
+
 ## M5 — Homeserver (plan in detail once M1–M8 run locally)
 
 Starting point, not yet a plan:
