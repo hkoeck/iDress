@@ -175,6 +175,12 @@ class Subscription(BaseModel):
 router = APIRouter(prefix="/api/push", tags=["push"])
 
 
+def reject_in_demo() -> None:
+    """The morning job serves only the real data, so demo mode cannot manage devices."""
+    if db.current_dataset() == "demo":
+        raise HTTPException(409, "push is not available in demo mode")
+
+
 @router.get("/key")
 def push_key() -> dict:
     return {"public_key": public_key()}
@@ -182,6 +188,7 @@ def push_key() -> dict:
 
 @router.post("/subscriptions", status_code=201)
 def push_subscribe(person: Person, subscription: Subscription, request: Request) -> dict:
+    reject_in_demo()
     if not {"p256dh", "auth"} <= subscription.keys.keys():
         raise HTTPException(422, "subscription keys need p256dh and auth")
     save_subscription(subscription.endpoint, subscription.keys["p256dh"],
@@ -200,11 +207,13 @@ def push_status(payload: dict = Body(...)) -> dict:
 
 @router.delete("/subscriptions", status_code=204)
 def push_unsubscribe(payload: dict = Body(...)) -> None:
+    reject_in_demo()
     delete_subscription(str(payload.get("endpoint", "")))
 
 
 @router.post("/test")
 def push_test(person: Person) -> dict:
+    reject_in_demo()
     text = {"de": ("iDress", f"Benachrichtigungen für {person['name']} funktionieren."),
             "en": ("iDress", f"Notifications for {person['name']} work.")}[person["lang"]]
     try:

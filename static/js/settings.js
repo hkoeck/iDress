@@ -67,6 +67,11 @@ export async function renderPush() {
   const morning = state.person?.morning_at;
   hint.textContent = morning ? t("push.at", { time: morning }) : t("push.no_time");
 
+  if (inDemo()) {
+    hint.textContent = t("push.demo");
+    actions.innerHTML = "";
+    return;
+  }
   if (!pushSupported()) {
     hint.textContent = isIos() && !standalone() ? t("push.ios_home") : t("push.unsupported");
     actions.innerHTML = "";

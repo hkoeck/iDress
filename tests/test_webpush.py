@@ -127,3 +127,14 @@ def test_service_worker_alerts_and_always_lands_on_today():
     assert "renotify: true" in source
     assert "client.navigate(target.href).catch" in source
     assert source.index("client.navigate") < source.index("self.clients.openWindow")
+
+
+def test_demo_mode_cannot_change_push_devices(client):
+    client.post("/api/push/subscriptions", json=SUB)
+    assert client.post("/api/demo/on").status_code < 300
+    assert client.post("/api/push/subscriptions", json=SUB).status_code == 409
+    assert client.request("DELETE", "/api/push/subscriptions",
+                          json={"endpoint": SUB["endpoint"]}).status_code == 409
+    assert client.post("/api/push/test", json={}).status_code == 409
+    assert client.post("/api/demo/off").status_code < 300
+    assert len(webpush.subscriptions()) == 1
