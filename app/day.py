@@ -3,7 +3,7 @@
 import datetime as dt
 import json
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
 from . import context, db
 from .models import ContextPatch
@@ -90,16 +90,25 @@ def get_context(person: Person, date: str | None = None) -> dict:
 
 @router.patch("")
 def override_context(person: Person, patch: ContextPatch) -> dict:
-    target = patch.date or dt.date.today()
+    today = dt.date.today()
+    target = patch.date or today
+    if patch.motto is not None and target not in (today, today + dt.timedelta(days=1)):
+        raise HTTPException(422, "A motto can only be set for today or tomorrow")
     level = patch.chosen_formality
     load_context(target, person)  # makes sure the row exists
     with db.connect() as conn:
-        # derived_formality stays untouched: the difference to chosen_formality
-        # is the learning signal (plan §6.1).
-        conn.execute(
-            "UPDATE day_context SET chosen_formality = ?,"
-            " overridden_at = CASE WHEN ? = derived_formality THEN NULL"
-            " ELSE datetime('now') END WHERE date = ? AND person_id = ?",
-            (level, level, target.isoformat(), person["id"]),
-        )
+        if level is not None:
+            # derived_formality stays untouched: the difference to
+            # chosen_formality is the learning signal (plan §6.1).
+            conn.execute(
+                "UPDATE day_context SET chosen_formality = ?,"
+                " overridden_at = CASE WHEN ? = derived_formality THEN NULL"
+                " ELSE datetime('now') END WHERE date = ? AND person_id = ?",
+                (level, level, target.isoformat(), person["id"]),
+            )
+        if patch.motto is not None:
+            conn.execute(
+                "UPDATE day_context SET motto = ? WHERE date = ? AND person_id = ?",
+                (patch.motto, target.isoformat(), person["id"]),
+            )
     return load_context(target, person)

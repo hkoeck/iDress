@@ -240,7 +240,22 @@ h1, h2, h3, p { margin: 0; }
   border-radius: 50%; background: var(--hint);
 }
 .pill.is-active { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
-.reason { font-size: 13px; color: var(--ink-2); margin: 8px 2px 20px; }
+.reason { font-size: 13px; color: var(--ink-2); margin: 8px 2px 12px; }
+
+.day-switch { width: fit-content; margin-bottom: 12px; }
+.day-switch button { min-width: 76px; }
+.motto { position: relative; margin-bottom: 20px; }
+/* 16 px keeps iOS from zooming into the page when the field gets focus. */
+.motto input {
+  width: 100%; box-sizing: border-box; padding: 10px 40px 10px 14px; font: inherit; font-size: 16px;
+  color: var(--ink); background: var(--fill); border: none; border-radius: var(--r-pill);
+}
+.motto input::placeholder { color: var(--ink-2); }
+.motto-clear {
+  position: absolute; top: 50%; right: 4px; width: 34px; height: 34px; transform: translateY(-50%);
+  font-size: 18px; color: var(--ink-2); background: transparent; border-radius: 50%;
+}
+.motto-note { font-size: 13px; color: var(--ink-2); margin: -12px 2px 20px; }
 
 /* Looks: a swipeable row on phones, a grid on wide screens. */
 .looks {

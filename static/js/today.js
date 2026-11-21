@@ -13,10 +13,34 @@ import {
 
 /* ------------------------------------------------------------------ Today */
 
+const dayOffset = () => state.dayOffset || 0;
+
+function dayFromNow(offset) {
+  const day = new Date();
+  day.setDate(day.getDate() + offset);
+  return day;
+}
+
+function isoDate(day) {
+  const pad = (value) => String(value).padStart(2, "0");
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+}
+
+// Opening the tab, for example from a morning notification, always shows today.
 export async function loadToday() {
+  state.dayOffset = 0;
+  await loadDay();
+}
+
+async function loadDay() {
+  const offset = dayOffset();
   renderGreeting();
+  renderDayControls();
   try {
-    state.context = await api("/api/context");
+    await contextQueue;  // a motto or level still being saved belongs in the answer
+    const context = await api(`/api/context?date=${isoDate(dayFromNow(offset))}`);
+    if (offset !== dayOffset()) return;  // another day was chosen in the meantime
+    state.context = context;
     renderWeather();
     renderDresscode();
     loadSuggestions();
@@ -26,14 +50,70 @@ export async function loadToday() {
   }
 }
 
+function switchDay(offset) {
+  if (offset === dayOffset()) return;
+  state.dayOffset = offset;
+  contextVersion++;  // an answer for the previous day must not replace this one
+  loadDay();
+}
+
 export function renderGreeting() {
   const now = new Date();
   const hour = now.getHours();
   const part = hour < 11 ? "morning" : hour < 17 ? "day" : "evening";
   $("#greeting").textContent = t(`greeting.${part}`, { name: state.person?.name || "" });
-  $("#today-date").textContent = now.toLocaleDateString(lang, {
+  $("#today-date").textContent = dayFromNow(dayOffset()).toLocaleDateString(lang, {
     weekday: "long", day: "numeric", month: "long",
   });
+}
+
+function renderDayControls() {
+  const host = $("#day-switch");
+  host.innerHTML = ["today", "tomorrow"].map((day, offset) => `
+    <button type="button" role="tab" data-offset="${offset}"
+            class="${offset === dayOffset() ? "is-active" : ""}">${t(`day.${day}`)}</button>`).join("");
+  host.querySelectorAll("button").forEach((button) => {
+    button.onclick = () => switchDay(Number(button.dataset.offset));
+  });
+
+  const input = $("#motto-input");
+  const clear = $("#motto-clear");
+  const shownDay = state.context?.date === isoDate(dayFromNow(dayOffset()));
+  const motto = shownDay ? state.context.motto || "" : "";
+  input.placeholder = t("motto.placeholder");
+  input.setAttribute("aria-label", t("motto.placeholder"));
+  clear.setAttribute("aria-label", t("motto.clear"));
+  // Never overwrite what is being typed.
+  if (document.activeElement !== input) input.value = motto;
+  clear.hidden = !input.value;
+  input.oninput = () => { clear.hidden = !input.value; };
+  input.onchange = () => saveMotto(input.value.trim());
+  $("#motto-form").onsubmit = (event) => { event.preventDefault(); input.blur(); };
+  clear.onclick = () => { input.value = ""; clear.hidden = true; saveMotto(""); };
+}
+
+function saveMotto(motto) {
+  const ctx = state.context;
+  if (!ctx || motto === (ctx.motto || "")) return;
+  const version = ++contextVersion;
+  state.context = { ...ctx, motto };
+  contextQueue = contextQueue
+    .then(() => api("/api/context", {
+      method: "PATCH",
+      body: JSON.stringify({ date: ctx.date, motto }),
+    }))
+    .then((saved) => {
+      if (version !== contextVersion) return;
+      state.context = saved;
+      renderDresscode();
+      loadSuggestions();
+    })
+    .catch((error) => {
+      toast(error.message);
+      if (version !== contextVersion) return;
+      state.context = { ...state.context, motto: ctx.motto };
+      renderDayControls();
+    });
 }
 
 export function renderWeather() {
@@ -72,6 +152,7 @@ export function renderDresscode() {
   } else {
     el.textContent = t("dresscode.suggested", { reason });
   }
+  renderDayControls();
 }
 
 // Level changes are sent one after another: parallel requests could reach the
@@ -175,6 +256,7 @@ export async function loadSuggestions({ refresh = false } = {}) {
     </article>`;
   $("#look-dots").innerHTML = "";
   $("#looks-foot").innerHTML = "";
+  $("#motto-note").hidden = true;
   let result;
   try {
     result = await api("/api/suggestions", {
@@ -206,6 +288,10 @@ export async function loadSuggestions({ refresh = false } = {}) {
     return;
   }
 
+  const note = $("#motto-note");
+  note.textContent = t("motto.not_applied");
+  note.hidden = !(state.context?.motto && result.source === "heuristic");
+
   host.innerHTML = result.outfits.map((outfit, index) => renderLook(outfit, index, result)).join("");
   host.scrollLeft = 0;
   renderLookDots(result.outfits.length);
@@ -231,7 +317,9 @@ export async function loadSuggestions({ refresh = false } = {}) {
 export const DECISIONS = ["worn", "accepted", "rejected"];
 
 export function renderDecision(outfit) {
-  return DECISIONS.map((decision) => `
+  // Tomorrow is a preview: nothing can have been worn yet.
+  const decisions = dayOffset() > 0 ? DECISIONS.filter((d) => d !== "worn") : DECISIONS;
+  return decisions.map((decision) => `
     <button class="action action-${decision} ${outfit.decision === decision ? "is-active" : ""}"
             data-decision="${decision}">${t(`decision.${decision}`)}</button>`).join("")
     + (outfit.decision === "rejected"

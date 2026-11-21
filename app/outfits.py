@@ -109,10 +109,11 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
     Outfits marked as worn that day always come first.
     """
     level = ctx["chosen_formality"]
+    motto = ctx.get("motto") or ""
     by_id = {g["id"]: g for g in candidates}
     with db.connect() as conn:
         row = conn.execute(
-            "SELECT source, outfits FROM suggestion_set WHERE person_id = ? AND date = ?"
+            "SELECT source, outfits, motto FROM suggestion_set WHERE person_id = ? AND date = ?"
             " AND level = ? AND lang = ?", (person["id"], date, level, lang),
         ).fetchone()
         worn_rows = conn.execute(
@@ -121,19 +122,20 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
         ).fetchall()
 
     outfits, source = None, "heuristic"
-    if row is not None and not refresh:
+    if row is not None and row["motto"] == motto and not refresh:
         outfits = hydrate(json.loads(row["outfits"]), by_id)
         source = row["source"]
     if outfits is None:
         outfits, source = get_composer().compose(
             candidates, cond, ctx["weather_json"], lang,
             history=recent_decisions(person), refresh=refresh, style=person.get("style"),
+            motto=motto,
         )
         with db.connect() as conn:
             conn.execute(
                 "INSERT OR REPLACE INTO suggestion_set (person_id, date, level, lang, source,"
-                " outfits) VALUES (?, ?, ?, ?, ?, ?)",
-                (person["id"], date, level, lang, source, db.dumps(dehydrate(outfits))),
+                " outfits, motto) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (person["id"], date, level, lang, source, db.dumps(dehydrate(outfits)), motto),
             )
 
     # Worn outfits stay visible, whatever the level or a refresh produced.

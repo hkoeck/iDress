@@ -8,7 +8,7 @@ import datetime as dt
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 class Category(StrEnum):
@@ -118,7 +118,15 @@ class StyleProfile(BaseModel):
 
 class ContextPatch(BaseModel):
     date: dt.date | None = None
-    chosen_formality: Level
+    chosen_formality: Level | None = None
+    # An empty string clears the motto; None leaves it alone.
+    motto: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+
+    @model_validator(mode="after")
+    def has_a_change(self) -> ContextPatch:
+        if self.chosen_formality is None and self.motto is None:
+            raise ValueError("chosen_formality or motto is required")
+        return self
 
 
 # Keys the Gemini response schema (an OpenAPI subset) understands.

@@ -23,6 +23,12 @@ const STRINGS = {
     "dresscode.overridden": "Von dir geändert — vorgeschlagen war <strong>{level}</strong> ({reason}).",
     "dresscode.reset": "Zurücksetzen",
 
+    "day.today": "Heute",
+    "day.tomorrow": "Morgen",
+    "motto.placeholder": "Motto des Tages, z. B. alles in Blau",
+    "motto.clear": "Motto entfernen",
+    "motto.not_applied": "Das Motto wirkt nur bei KI-Vorschlägen. Diese Looks sind ohne Motto entstanden.",
+
     "formality.1": "Lounge",
     "formality.2": "Casual",
     "formality.3": "Smart Casual",
@@ -323,6 +329,12 @@ const STRINGS = {
     "dresscode.suggested": "Suggested based on: {reason}",
     "dresscode.overridden": "Changed by you — the suggestion was <strong>{level}</strong> ({reason}).",
     "dresscode.reset": "Reset",
+
+    "day.today": "Today",
+    "day.tomorrow": "Tomorrow",
+    "motto.placeholder": "Motto for the day, e.g. all in blue",
+    "motto.clear": "Remove motto",
+    "motto.not_applied": "The motto only shapes AI suggestions. These looks were made without it.",
 
     "formality.1": "Lounge",
     "formality.2": "Casual",

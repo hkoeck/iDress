@@ -260,6 +260,14 @@ with hard rules first. Taken over where it fits:
 - **Styling principles** in the prompt (colour schemes, at most three colours, texture contrast, balanced volume) and **rotation** (times worn per candidate)
 - Not taken: time of day, body measurements, pair scores from feedback (pairings stay in the backlog)
 
+## M11 — Motto of the day — done
+
+- Each person can set a free-text motto (max 80 characters) for today or tomorrow on the Today screen, so a motto set in the evening reaches the next morning's push (migration 014)
+- The motto steers Gemini within the rules: weather and dress code still filter the candidates and validate the result. It takes priority over the styling advice, and the text must not claim colours the pieces do not have
+- It is the one free text about the day that is sent to Gemini. The heuristic ignores it, and the UI says so
+- Tomorrow is a preview: looks can be edited and rated, but not marked as worn
+- **Checked (2026-11-21):** with "alles in Blau" on a demo wardrobe that has only two blue main pieces, 11 of 24 main pieces across six looks were blue (at most 12 were possible), up from 4 of 24 with the first prompt
+
 ## Beta 0.1.0-beta.1 — 2026-11-21
 
 - `Containerfile` (python:3.15-slim, uv from the lockfile, unprivileged user, `/data` volume, health check, `TZ=Europe/Vienna`, forwarded headers trusted); built and tested with podman: health, demo wardrobe, Gemini outfits, data kept across container recreation
