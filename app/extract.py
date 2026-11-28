@@ -30,21 +30,27 @@ CATEGORIES = [category.value for category in Category]
 SUBCATEGORIES = {
     "top": ["tshirt", "oxford_shirt", "polo", "sweater", "cardigan", "hoodie"],
     "bottom": ["chinos", "jeans", "suit_trousers", "shorts", "corduroys"],
-    "outer": ["blazer", "puffer_jacket", "rain_jacket", "coat", "fleece"],
+    "outer": ["blazer", "puffer_jacket", "rain_jacket", "fleece"],
     "shoes": ["sneakers", "chelsea_boots", "loafers", "running_shoes", "derby"],
     "accessory": ["scarf", "belt", "beanie", "pocket_square"],
-    "onepiece": ["suit", "jumpsuit", "dress"],
+    "onepiece": ["suit", "jumpsuit"],
     "legwear": ["tights", "leggings"],
+    "dress": ["wrap_dress", "knit_dress", "evening_dress"],
+    "skirt": ["mini_skirt", "pleated_skirt", "denim_skirt"],
+    "coat": ["wool_coat", "trench_coat", "parka"],
+    "bag": ["handbag", "shoulder_bag", "backpack"],
 }
 
 WARMTH_POOLS = {
     "top": [1, 2, 3], "bottom": [2, 3], "outer": [3, 4, 5],
     "shoes": [2, 3], "accessory": [2, 4], "onepiece": [3], "legwear": [2, 3],
+    "dress": [2, 3], "skirt": [2, 3], "coat": [4, 5], "bag": [2],
 }
 
 FORMALITY_POOLS = {
     "top": [2, 2, 3, 4], "bottom": [2, 3, 4], "outer": [2, 3, 4],
     "shoes": [2, 3, 4], "accessory": [2, 3], "onepiece": [4, 5], "legwear": [2, 3],
+    "dress": [3, 4, 5], "skirt": [2, 3, 4], "coat": [3, 4], "bag": [2, 3, 4],
 }
 
 MATERIALS = [
@@ -67,13 +73,17 @@ What to ignore:
 category:
 - top: t-shirts, shirts, blouses, polos, sweaters, sweatshirts, hoodies,
   cardigans, camisoles, bodysuits
-- bottom: trousers, jeans, chinos, shorts, skirts
-- outer: worn over other layers: jackets, blazers, coats, trench coats, rain
-  jackets, down jackets, gilets and vests
+- bottom: trousers, jeans, chinos, shorts (not skirts)
+- skirt: all skirts
+- dress: all dresses and gowns
+- outer: jackets worn over other layers: blazers, rain jackets, down jackets,
+  gilets and vests (not coats)
+- coat: coats, trench coats, parkas
 - shoes: all footwear, including heels, pumps, ballet flats, sandals and boots
-- accessory: scarves, hats, berets, beanies, belts, gloves, ties, bags,
-  handbags, jewellery
-- onepiece: dresses, gowns, jumpsuits, and suits shown as a set
+- accessory: scarves, hats, berets, beanies, belts, gloves, ties,
+  jewellery (not bags)
+- bag: handbags, shoulder bags, backpacks, clutches, totes
+- onepiece: jumpsuits, overalls, and suits shown as a set (not dresses)
 - legwear: tights, pantyhose, leggings, knee socks worn as part of the outfit
 
 subcategory: the specific garment type in a few words, e.g. "oxford shirt",
@@ -149,8 +159,8 @@ class FakeExtractor:
             "materials": MATERIALS[(seed >> 13) % len(MATERIALS)],
             "warmth": warmth,
             "formality": formality_pool[(seed >> 17) % len(formality_pool)],
-            "water_resistant": category == "outer" and bool((seed >> 19) & 1),
-            "layerable": category in ("top", "outer"),
+            "water_resistant": category in ("outer", "coat") and bool((seed >> 19) & 1),
+            "layerable": category in ("top", "outer", "coat"),
             "season_tags": SEASON_SETS[(seed >> 23) % len(SEASON_SETS)],
             "_provider": "fake",
         }

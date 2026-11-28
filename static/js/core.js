@@ -2,8 +2,8 @@
 
 import { t, tOr } from "/static/i18n.js";
 
-export const FILTERS = ["all", "unreviewed", "top", "bottom", "onepiece", "outer", "shoes", "accessory", "laundry"];
-export const CATEGORIES = ["top", "bottom", "onepiece", "outer", "shoes", "legwear", "accessory"];
+export const FILTERS = ["all", "unreviewed", "top", "bottom", "skirt", "dress", "onepiece", "outer", "coat", "shoes", "bag", "accessory", "laundry"];
+export const CATEGORIES = ["top", "bottom", "skirt", "dress", "onepiece", "outer", "coat", "shoes", "legwear", "bag", "accessory"];
 export const PATTERNS = ["solid", "striped", "checked", "printed"];
 
 export const state = {

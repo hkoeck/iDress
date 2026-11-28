@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .extract import API_BASE, response_text
 from .models import gemini_schema
-from .suggest import LEGWEAR_BELOW, Conditions, bare_legs, compose_heuristic, outfit_roles
+from .suggest import LEGWEAR_BELOW, Conditions, bare_legs, compose_heuristic, outfit_roles, role_of
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +47,8 @@ Styling:
 
 Each outfit must contain exactly {shape}.
 Optionally add up to {max_accessories} accessories (category "accessory") if they suit it.
-With a skirt or a dress, add one item of legwear (tights) when it is cold
+When the outfit has shoes and the candidates include bags, add exactly one bag
+that suits it. With a skirt or a dress, add one item of legwear (tights) when it is cold
 ({legwear_below} °C or less) and the candidates have some; never with trousers.
 Use only garment ids from the list. Make the outfits clearly different from
 each other; reuse a garment only if there is no alternative.
@@ -91,13 +92,14 @@ def candidate_summary(garment: dict) -> dict[str, Any]:
 
 
 def shape_text(cond: Conditions) -> str:
-    shape = "one top, one bottom (or one onepiece, e.g. a dress, instead of top and bottom)"
+    shape = ("one top, one bottom or skirt (or one dress or onepiece instead of top and"
+             " bottom)")
     if not cond.needs_shoes:
         return shape + ("; this is loungewear for staying at home, so add no shoes"
                         " and no outer layer")
     shape += ", one pair of shoes"
     if cond.needs_outer:
-        shape += " and one outer layer"
+        shape += " and one outer layer (category outer or coat)"
     return shape
 
 
@@ -177,7 +179,7 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     unknown = [i for i in ids if i not in by_id]
     if unknown:
         raise ValueError(f"not a candidate: {unknown}")
-    items = [{"role": by_id[i]["category"], **by_id[i]} for i in ids]
+    items = [{"role": role_of(by_id[i]), **by_id[i]} for i in ids]
     roles = [item["role"] for item in items]
     onepiece = "onepiece" in roles
     required = outfit_roles(cond, onepiece=onepiece)
@@ -187,12 +189,14 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     extra = [r for r in roles if r not in required]
     accessories = extra.count("accessory")
     legwear = extra.count("legwear")
-    if (any(r not in ("accessory", "legwear") for r in extra)
-            or accessories > MAX_ACCESSORIES or legwear > 1):
+    bags = extra.count("bag")
+    if (any(r not in ("accessory", "legwear", "bag") for r in extra)
+            or accessories > MAX_ACCESSORIES or legwear > 1
+            or bags > (1 if cond.needs_shoes else 0)):
         raise ValueError(f"unexpected items: {extra}")
     if legwear and not any(bare_legs(item) for item in items):
         raise ValueError("legwear without a skirt or dress")
-    order = {role: n for n, role in enumerate([*required, "legwear", "accessory"])}
+    order = {role: n for n, role in enumerate([*required, "legwear", "bag", "accessory"])}
     return sorted(items, key=lambda item: order[item["role"]])
 
 

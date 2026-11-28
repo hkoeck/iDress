@@ -19,6 +19,10 @@ class Category(StrEnum):
     accessory = "accessory"
     onepiece = "onepiece"
     legwear = "legwear"
+    dress = "dress"
+    skirt = "skirt"
+    coat = "coat"
+    bag = "bag"
 
 
 class Pattern(StrEnum):

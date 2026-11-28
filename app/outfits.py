@@ -91,7 +91,7 @@ def hydrate(stored: list[dict], by_id: dict[int, dict]) -> list[dict] | None:
     for entry in stored:
         if not all(i in by_id for i in entry["garment_ids"]):
             return None
-        items = [{"role": by_id[i]["category"], **by_id[i]} for i in entry["garment_ids"]]
+        items = [{"role": rules.role_of(by_id[i]), **by_id[i]} for i in entry["garment_ids"]]
         outfits.append({**{k: v for k, v in entry.items() if k != "garment_ids"},
                         "items": items})
     return outfits
@@ -267,7 +267,7 @@ def alternatives(person: Person, role: str, date: str | None = None,
     target = dt.date.fromisoformat(date) if date else dt.date.today()
     level = chosen_formality if chosen_formality and 1 <= chosen_formality <= 5 else None
     _, _, _, candidates = day_candidates(target, person, level)
-    items = [g for g in candidates if g["category"] == role]
+    items = [g for g in candidates if rules.role_of(g) == role]
     return {"items": [public_outfit({"items": [{"role": role, **g}]})["items"][0]
                       for g in items]}
 

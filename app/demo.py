@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Response
 
 from . import db
 from .images import process_upload
+from .suggest import role_of
 
 BUNDLE = Path(__file__).resolve().parent.parent / "demo"
 COOKIE = "idress_demo"
@@ -95,7 +96,7 @@ def _build() -> None:
                          int(item["favorite"]),
                          db.dumps({"_provider": "demo", "sample": item["sample"]})),
                     ).lastrowid
-                ids_by_role.setdefault(item["category"], []).append(garment_id)
+                ids_by_role.setdefault(role_of(item), []).append(garment_id)
             _history(person_id, ids_by_role)
 
 

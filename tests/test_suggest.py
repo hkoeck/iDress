@@ -216,3 +216,39 @@ def test_layerable_pieces_first_on_swinging_days():
     flat = Conditions(temperature=12, wet=False, level=3, season="autumn", swing=3)
     cardigan = {**garment("top"), "layerable": True}
     assert layer_rank(cardigan, swing) == -1 and layer_rank(cardigan, flat) == 0
+
+
+def test_dress_skirt_and_coat_take_their_role_in_an_outfit():
+    from app.suggest import bare_legs
+    items = [garment("top"), garment("skirt", subcategory="A-line"),
+             garment("dress", subcategory="sheath"), garment("shoes"), garment("coat")]
+    outfits = compose_heuristic(candidate_filter(items, cond()), cond())
+    assert sorted([i["category"] for i in o["items"]] for o in outfits) == [
+        ["dress", "shoes", "coat"], ["top", "skirt", "shoes", "coat"]]
+    assert {i["role"] for o in outfits for i in o["items"]} == {
+        "top", "bottom", "onepiece", "shoes", "outer"}
+    # the category alone says that the legs are bare
+    assert bare_legs(items[1]) and bare_legs(items[2])
+
+
+
+def test_one_bag_when_leaving_the_house():
+    items = [garment("top"), garment("bottom"), garment("shoes"), garment("outer"),
+             garment("bag", warmth=2), garment("bag", warmth=2)]
+    for outfit in compose_heuristic(candidate_filter(items, cond()), cond()):
+        assert [i["role"] for i in outfit["items"]].count("bag") == 1
+    lounge = cond(level=1)
+    at_home = [garment("top", formality=1), garment("bottom", formality=1),
+               garment("bag", warmth=2, formality=1)]
+    outfit = compose_heuristic(candidate_filter(at_home, lounge), lounge)[0]
+    assert "bag" not in [i["role"] for i in outfit["items"]]
+
+
+def test_validate_outfit_allows_at_most_one_bag():
+    from app.compose import validate_outfit
+    by_id = {g["id"]: g for g in [garment("top"), garment("bottom"), garment("shoes"),
+                                  garment("outer"), garment("bag"), garment("bag")]}
+    ids = list(by_id)
+    assert [i["role"] for i in validate_outfit(ids[:5], by_id, cond())][-1] == "bag"
+    with pytest.raises(ValueError):
+        validate_outfit(ids, by_id, cond())

@@ -266,7 +266,7 @@
   "sample": "sweater-cream-worn",
   "photo": "photos/sweater-cream-worn.jpg",
   "favorite": false,
-  "category": "bottom",
+  "category": "skirt",
   "subcategory": "Skater-Rock",
   "colors": [
    {
@@ -350,7 +350,7 @@
   "sample": "skirt-denim",
   "photo": "photos/skirt-denim.jpg",
   "favorite": false,
-  "category": "bottom",
+  "category": "skirt",
   "subcategory": "Jeansrock",
   "colors": [
    {
@@ -377,7 +377,7 @@
   "sample": "skirt-denim-form",
   "photo": "photos/skirt-denim-form.jpg",
   "favorite": false,
-  "category": "bottom",
+  "category": "skirt",
   "subcategory": "Jeansrock",
   "colors": [
    {
@@ -408,7 +408,7 @@
   "sample": "skirt-pleated-mint",
   "photo": "photos/skirt-pleated-mint.jpg",
   "favorite": false,
-  "category": "bottom",
+  "category": "skirt",
   "subcategory": "Rock",
   "colors": [
    {
@@ -437,7 +437,7 @@
   "sample": "skirt-pleated-black",
   "photo": "photos/skirt-pleated-black.jpg",
   "favorite": false,
-  "category": "bottom",
+  "category": "skirt",
   "subcategory": "Minirock",
   "colors": [
    {
@@ -463,7 +463,7 @@
   "sample": "skirt-pink-mannequin",
   "photo": "photos/skirt-pink-mannequin.jpg",
   "favorite": false,
-  "category": "bottom",
+  "category": "skirt",
   "subcategory": "Plissee-Rock",
   "colors": [
    {
@@ -492,7 +492,7 @@
   "sample": "skirt-teal",
   "photo": "photos/skirt-teal.jpg",
   "favorite": false,
-  "category": "bottom",
+  "category": "skirt",
   "subcategory": "Maxi-Rock",
   "colors": [
    {
@@ -527,7 +527,7 @@
   "sample": "dress-knit-grey-worn",
   "photo": "photos/dress-knit-grey-worn.jpg",
   "favorite": false,
-  "category": "onepiece",
+  "category": "dress",
   "subcategory": "Strickkleid",
   "colors": [
    {
@@ -553,7 +553,7 @@
   "sample": "dress-red-worn",
   "photo": "photos/dress-red-worn.jpg",
   "favorite": true,
-  "category": "onepiece",
+  "category": "dress",
   "subcategory": "Skater-Kleid",
   "colors": [
    {
@@ -580,7 +580,7 @@
   "sample": "dress-wrap-black-worn",
   "photo": "photos/dress-wrap-black-worn.jpg",
   "favorite": false,
-  "category": "onepiece",
+  "category": "dress",
   "subcategory": "Wickelkleid",
   "colors": [
    {
@@ -606,7 +606,7 @@
   "sample": "dress-black-mannequin",
   "photo": "photos/dress-black-mannequin.jpg",
   "favorite": false,
-  "category": "onepiece",
+  "category": "dress",
   "subcategory": "Wollkleid",
   "colors": [
    {
@@ -631,7 +631,7 @@
   "sample": "dress-black-long",
   "photo": "photos/dress-black-long.jpg",
   "favorite": false,
-  "category": "onepiece",
+  "category": "dress",
   "subcategory": "Historisches Kleid",
   "colors": [
    {
@@ -657,7 +657,7 @@
   "sample": "dress-evening-silver",
   "photo": "photos/dress-evening-silver.jpg",
   "favorite": false,
-  "category": "onepiece",
+  "category": "dress",
   "subcategory": "Abendkleid",
   "colors": [
    {
@@ -689,7 +689,7 @@
   "sample": "dress-evening-corset",
   "photo": "photos/dress-evening-corset.jpg",
   "favorite": false,
-  "category": "onepiece",
+  "category": "dress",
   "subcategory": "Abendkleid",
   "colors": [
    {
@@ -752,7 +752,7 @@
   "sample": "coat-red-worn",
   "photo": "photos/coat-red-worn.jpg",
   "favorite": false,
-  "category": "outer",
+  "category": "coat",
   "subcategory": "Trenchcoat",
   "colors": [
    {
@@ -778,7 +778,7 @@
   "sample": "coat-pink-hanger",
   "photo": "photos/coat-pink-hanger.jpg",
   "favorite": true,
-  "category": "outer",
+  "category": "coat",
   "subcategory": "Wollmantel",
   "colors": [
    {
@@ -833,7 +833,7 @@
   "sample": "trench-beige-worn",
   "photo": "photos/trench-beige-worn.jpg",
   "favorite": false,
-  "category": "outer",
+  "category": "coat",
   "subcategory": "Trenchcoat",
   "colors": [
    {
@@ -1253,7 +1253,7 @@
   "sample": "handbag-green",
   "photo": "photos/handbag-green.jpg",
   "favorite": false,
-  "category": "accessory",
+  "category": "bag",
   "subcategory": "Handtasche",
   "colors": [
    {
@@ -1284,7 +1284,7 @@
   "sample": "handbag-brown",
   "photo": "photos/handbag-brown.jpg",
   "favorite": false,
-  "category": "accessory",
+  "category": "bag",
   "subcategory": "Umhängetasche",
   "colors": [
    {

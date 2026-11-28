@@ -796,7 +796,7 @@
   "sample": "overcoat-navy",
   "photo": "photos/overcoat-navy.jpg",
   "favorite": true,
-  "category": "outer",
+  "category": "coat",
   "subcategory": "Wollmantel",
   "colors": [
    {
@@ -821,7 +821,7 @@
   "sample": "overcoat-grey",
   "photo": "photos/overcoat-grey.jpg",
   "favorite": false,
-  "category": "outer",
+  "category": "coat",
   "subcategory": "Mantel",
   "colors": [
    {

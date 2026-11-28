@@ -26,6 +26,20 @@ BANDS: list[tuple[float, dict[str, set[int]]]] = [
                      "legwear": {3, 4, 5}}),
 ]
 
+# A bag has no thermal effect, so the weather never rules one out.
+for _, windows in BANDS:
+    windows["bag"] = {1, 2, 3, 4, 5}
+
+# The place a category takes in an outfit, where it is not the category itself:
+# a dress replaces top and bottom, a skirt is a bottom, a coat is an outer layer.
+# The warmth windows and all outfit rules work on these roles.
+ROLE_OF_CATEGORY = {"dress": "onepiece", "skirt": "bottom", "coat": "outer"}
+
+
+def role_of(garment: dict) -> str:
+    return ROLE_OF_CATEGORY.get(garment["category"], garment["category"])
+
+
 # Below this, skirts and dresses get tights when the wardrobe has some.
 LEGWEAR_BELOW = 15
 # Skirts and dresses leave the legs bare; trousers and jumpsuits do not. Known
@@ -34,6 +48,8 @@ BARE_LEGS = re.compile(r"rock|skirt|jupe|kleid|dress|gown|robe|shorts", re.I)
 
 
 def bare_legs(garment: dict) -> bool:
+    if garment["category"] in ("dress", "skirt"):
+        return True
     return (garment["category"] in ("bottom", "onepiece")
             and bool(BARE_LEGS.search(garment.get("subcategory") or "")))
 
@@ -114,7 +130,7 @@ def warmth_windows(temperature: float) -> dict[str, set[int]]:
 def resting(garment: dict, date: str | None, rest_days: int) -> bool:
     """Worn within `rest_days` before `date` (ISO dates compare as strings)."""
     worn = garment.get("last_worn_at")
-    if not date or not worn or rest_days <= 0 or garment["category"] not in RESTING_ROLES:
+    if not date or not worn or rest_days <= 0 or role_of(garment) not in RESTING_ROLES:
         return False
     earliest = (dt.date.fromisoformat(date) - dt.timedelta(days=rest_days)).isoformat()
     return earliest <= worn < date
@@ -130,17 +146,17 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
             continue
         if resting(garment, date, rest_days):
             continue
-        category, warmth = garment["category"], garment["warmth"]
+        role, warmth = role_of(garment), garment["warmth"]
         if garment["formality"] is None or abs(garment["formality"] - cond.level) > 1:
             continue
-        rain_jacket = (cond.wet and category == "outer" and garment["water_resistant"]
+        rain_jacket = (cond.wet and role == "outer" and garment["water_resistant"]
                        and warmth <= RAIN_OUTER_MAX_WARMTH)
-        window = windows.get(category, set())
-        if cond.level >= DRESSY_FROM and category in DRESSY_ROLES and window:
+        window = windows.get(role, set())
+        if cond.level >= DRESSY_FROM and role in DRESSY_ROLES and window:
             window = set(range(1, max(window) + 1))
         if warmth not in window and not rain_jacket:
             continue
-        if cond.wet and category == "shoes" and warmth == 1:
+        if cond.wet and role == "shoes" and warmth == 1:
             continue  # sandals and the like
         # Season is a soft hint (plan §7): it only lowers the ranking.
         tags = garment["season_tags"] or []
@@ -158,7 +174,7 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
 
     They are marked `_relaxed`, rank last and go to the model as such.
     """
-    present = {g["category"] for g in out}
+    present = {role_of(g) for g in out}
     needed = []
     if not ({"top", "bottom"} <= present or "onepiece" in present):
         needed += [r for r in ("top", "bottom") if r not in present]
@@ -172,7 +188,7 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
     for role in needed:
         window = windows.get(role) or {3}
         pool = [g for g in garments
-                if g["category"] == role and g["status"] == "active"
+                if role_of(g) == role and g["status"] == "active"
                 and g["extract_state"] == "done" and g["formality"] is not None
                 and not resting(g, date, rest_days)]
         pool.sort(key=lambda g: (
@@ -183,11 +199,11 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
     return out
 
 
-def _prefer_water_resistant(garments: list[dict], category: str) -> list[dict]:
-    """In rain, drop the non-water-resistant items of a category if any are left."""
-    if not any(g["category"] == category and g["water_resistant"] for g in garments):
+def _prefer_water_resistant(garments: list[dict], role: str) -> list[dict]:
+    """In rain, drop the non-water-resistant items of a role if any are left."""
+    if not any(role_of(g) == role and g["water_resistant"] for g in garments):
         return garments
-    return [g for g in garments if g["category"] != category or g["water_resistant"]]
+    return [g for g in garments if role_of(g) != role or g["water_resistant"]]
 
 
 def outfit_roles(cond: Conditions, onepiece: bool) -> list[str]:
@@ -220,7 +236,7 @@ def style_rank(garment: dict, style: dict | None) -> int:
 
 def layer_rank(garment: dict, cond: Conditions) -> int:
     """On days with a big swing, layerable tops and outer layers come first."""
-    if cond.layered and garment["category"] in ("top", "outer") and garment.get("layerable"):
+    if cond.layered and role_of(garment) in ("top", "outer") and garment.get("layerable"):
         return -1
     return 0
 
@@ -230,7 +246,7 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
     """Up to `count` complete outfits, rotating through the best-ranked items."""
     by_role: dict[str, list[dict]] = {}
     for garment in candidates:
-        by_role.setdefault(garment["category"], []).append(garment)
+        by_role.setdefault(role_of(garment), []).append(garment)
     for items in by_role.values():
         items.sort(key=lambda g: (
             g.get("_relaxed", False), style_rank(g, style), layer_rank(g, cond),
@@ -252,6 +268,10 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
             continue
         rank = index // len(shapes)
         items = [{"role": role, **by_role[role][rank % len(by_role[role])]} for role in roles]
+        # One bag when leaving the house, if the wardrobe has one.
+        if cond.needs_shoes and by_role.get("bag"):
+            bags = by_role["bag"]
+            items.append({"role": "bag", **bags[rank % len(bags)]})
         if (cond.temperature < LEGWEAR_BELOW and by_role.get("legwear")
                 and any(bare_legs(item) for item in items)):
             legwear = by_role["legwear"]

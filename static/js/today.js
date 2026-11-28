@@ -210,7 +210,7 @@ function stopgapNote(outfit) {
 function renderLook(outfit, index, result) {
   const headline = outfit.headline
     || t("outfit.headline", { level: t(`formality.${result.chosen_formality}`) });
-  const order = ["onepiece", "top", "bottom", "outer", "shoes", "legwear", "accessory"];
+  const order = ["onepiece", "top", "bottom", "outer", "shoes", "legwear", "bag", "accessory"];
   const items = [...outfit.items].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
   const canAdd = outfit.decision !== "worn";
   const places = collageLayout([...items.map(pieceSize), ...(canAdd ? [{ w: 1, h: 1, grow: false }] : [])]);
@@ -368,7 +368,7 @@ export function wireDecision(el, outfit, result) {
 
 /* ---------------------------------------------------------- Outfit editing */
 
-export const OPTIONAL_ROLES = ["accessory", "legwear"];
+export const OPTIONAL_ROLES = ["bag", "accessory", "legwear"];
 
 export async function saveOutfit(result, outfit, garmentIds) {
   try {

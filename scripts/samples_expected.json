@@ -431,7 +431,7 @@
  },
  "overcoat-grey": {
   "category": [
-   "outer"
+   "coat"
   ],
   "main_color": [
    "gray",
@@ -452,7 +452,7 @@
  },
  "overcoat-navy": {
   "category": [
-   "outer"
+   "coat"
   ],
   "main_color": [
    "navy",
@@ -473,7 +473,7 @@
  },
  "raincoat-red": {
   "category": [
-   "outer"
+   "coat"
   ],
   "main_color": [
    "red"
@@ -874,7 +874,7 @@
  },
  "dress-evening-corset": {
   "category": [
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "gray",
@@ -898,7 +898,7 @@
  },
  "dress-evening-silver": {
   "category": [
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "gray",
@@ -919,7 +919,7 @@
  },
  "dress-black-mannequin": {
   "category": [
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "black",
@@ -939,7 +939,7 @@
  },
  "dress-black-long": {
   "category": [
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "black"
@@ -958,7 +958,7 @@
  },
  "skirt-pleated-mint": {
   "category": [
-   "bottom"
+   "skirt"
   ],
   "main_color": [
    "teal",
@@ -982,7 +982,7 @@
  },
  "skirt-teal": {
   "category": [
-   "bottom"
+   "skirt"
   ],
   "main_color": [
    "teal",
@@ -1005,7 +1005,7 @@
  },
  "skirt-denim": {
   "category": [
-   "bottom"
+   "skirt"
   ],
   "main_color": [
    "blue",
@@ -1025,7 +1025,7 @@
  },
  "skirt-denim-form": {
   "category": [
-   "bottom"
+   "skirt"
   ],
   "main_color": [
    "blue",
@@ -1208,7 +1208,7 @@
   "category": [
    "legwear",
    "top",
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "black",
@@ -1231,7 +1231,7 @@
  },
  "handbag-green": {
   "category": [
-   "accessory"
+   "bag"
   ],
   "main_color": [
    "green",
@@ -1251,7 +1251,7 @@
  },
  "handbag-brown": {
   "category": [
-   "accessory"
+   "bag"
   ],
   "main_color": [
    "brown",
@@ -1298,7 +1298,7 @@
  },
  "coat-red-worn": {
   "category": [
-   "outer"
+   "coat"
   ],
   "main_color": [
    "red"
@@ -1723,7 +1723,7 @@
  "blouse-turquoise-worn": {
   "category": [
    "top",
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "teal",
@@ -1792,7 +1792,7 @@
   "category": [
    "top",
    "bottom",
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "white",
@@ -1839,7 +1839,7 @@
  },
  "skirt-pleated-black": {
   "category": [
-   "bottom"
+   "skirt"
   ],
   "main_color": [
    "black"
@@ -1859,7 +1859,7 @@
  },
  "skirt-pink-mannequin": {
   "category": [
-   "bottom"
+   "skirt"
   ],
   "main_color": [
    "pink",
@@ -1881,7 +1881,7 @@
  },
  "dress-knit-grey-worn": {
   "category": [
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "gray",
@@ -1901,7 +1901,7 @@
  },
  "dress-red-worn": {
   "category": [
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "red",
@@ -1921,7 +1921,7 @@
  },
  "dress-wrap-black-worn": {
   "category": [
-   "onepiece"
+   "dress"
   ],
   "main_color": [
    "black"
@@ -1941,7 +1941,7 @@
  },
  "coat-pink-hanger": {
   "category": [
-   "outer"
+   "coat"
   ],
   "main_color": [
    "pink",
@@ -1982,7 +1982,7 @@
  },
  "trench-beige-worn": {
   "category": [
-   "outer"
+   "coat"
   ],
   "main_color": [
    "brown",
