@@ -1,3 +1,5 @@
+import datetime as dt
+
 from app import db
 from tests.conftest import MONDAY, seed_garment, upload
 
@@ -12,7 +14,9 @@ def test_demo_is_off_by_default(client):
     assert names(client) == ["Herwig", "Kerstin"]
 
 
-def test_demo_mode_switches_to_a_separate_world(client, isolated_settings):
+def test_demo_mode_switches_to_a_separate_world(client, isolated_settings, monkeypatch):
+    # The seeded wear history must end before the day asked for below, on any date.
+    monkeypatch.setattr("app.demo._today", lambda: dt.date.fromisoformat(MONDAY))
     own = seed_garment(subcategory="mein Hemd")
     response = client.post("/api/demo/on")
     assert response.json() == {"active": True}

@@ -99,11 +99,16 @@ def _build() -> None:
             _history(person_id, ids_by_role)
 
 
+def _today() -> dt.date:
+    """The day the seeded history ends before; tests pin it."""
+    return dt.date.today()
+
+
 def _history(person_id: int, ids_by_role: dict[str, list[int]]) -> None:
     """A few worn days before today, so wear counts and rotation show something."""
     from .outfits import outfit_key, recompute_wear
 
-    today = dt.date.today()
+    today = _today()
     with db.connect() as conn:
         for day in range(HISTORY_DAYS, 0, -1):
             garment_ids = [ids[(day * (n + 2)) % len(ids)]
