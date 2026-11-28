@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.7 — 2026-11-28
+
+- **Outfit with this piece:** open a garment and let the app build today's look around it
+- One of the day's looks uses a dress or skirt when one suits the weather and dress code
+- The AI is offered the pieces that have not been suggested for the longest time. Your style profile still applies, so a strict "rather not" list limits the variety
+- Wardrobe: filters for legwear, colour and "not worn lately" (30 days), and a "never worn" badge
+- Morning notification: a "Worn it" button records the outfit. Android and desktop only, iOS does not show notification buttons
+
+**Upgrade:** no migration and no configuration changes. The app shell changes, so installed apps update their cached files on the next start.
+
 ## 0.1.6 — 2026-11-28
 
 - Suggestions vary more: pieces proposed in the last three days are used less, and asking for new suggestions avoids what is on screen

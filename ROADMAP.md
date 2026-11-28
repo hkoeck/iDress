@@ -310,6 +310,10 @@ with hard rules first. Taken over where it fits:
 
 - More varied suggestions: memory of recent days, wider choice where only one piece fits
 
+## Release 0.1.7 — 2026-11-28
+
+- Wardrobe rotation, a dress or skirt look, outfit around a garment, more filters, "worn" from the notification
+
 ## CI and releases — done
 
 - Forgejo Actions with a runner on the homeserver (infra#471). The chain: tag `X.Y.Z` → runner tests and builds → registry → `container_sources.yml` picks up the tag like for any upstream image
