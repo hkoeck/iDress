@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.6 — 2026-11-28
+
+- Suggestions vary more: pieces proposed in the last three days are used less, and asking for new suggestions avoids what is on screen
+- When only one coat, jacket or pair of shoes fits the weather, slightly lighter ones join, so the same piece is not in every outfit. On cold days this can mean a thinner jacket
+
+**Upgrade:** no migration and no configuration changes. Suggestions already stored for a day stay until you ask for new ones.
+
 ## 0.1.5 — 2026-11-28
 
 - New wardrobe categories **dress**, **skirt**, **coat** and **bag**, each with its own filter. "Dress/one-piece" is now "One-piece/suit"
