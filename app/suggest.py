@@ -72,6 +72,9 @@ SWING_FOR_LAYERS = 8
 # pieces of that role come back, so a day is never without an outfit just
 # because nothing fits perfectly (wardrowbe keeps 4 per essential role).
 FALLBACK_PER_ROLE = 2
+# A needed role with only one fitting piece would put it into every outfit, so
+# pieces one warmth step lighter join until there are this many.
+MIN_CHOICES = 3
 
 # Below this an outer layer belongs to a complete outfit; in rain always.
 OUTER_BELOW = 17
@@ -165,7 +168,38 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
     if cond.wet:
         out = _prefer_water_resistant(out, "outer")
         out = _prefer_water_resistant(out, "shoes")
+    out = _widen_single_choices(out, garments, cond, date, rest_days)
     return _fill_empty_roles(out, garments, cond, date, rest_days)
+
+
+def _widen_single_choices(out: list[dict], garments: list[dict], cond: Conditions,
+                          date: str | None, rest_days: int) -> list[dict]:
+    """Add slightly lighter pieces to a needed role that has a single candidate.
+
+    They keep the dress code and are marked `_lighter`. In rain, a role with a
+    water-resistant piece only gains water-resistant ones.
+    """
+    needed = ["shoes"] if cond.needs_shoes else []
+    if cond.needs_outer:
+        needed.append("outer")
+    windows = warmth_windows(cond.temperature)
+    for role in needed:
+        present = [g for g in out if role_of(g) == role]
+        if len(present) != 1 or not windows.get(role):
+            continue
+        lighter = min(windows[role]) - 1
+        pool = [g for g in garments
+                if role_of(g) == role and g["id"] != present[0]["id"]
+                and g["status"] == "active" and g["extract_state"] == "done"
+                and g["warmth"] == lighter and g["formality"] is not None
+                and abs(g["formality"] - cond.level) <= 1
+                and (not (cond.wet and present[0]["water_resistant"]) or g["water_resistant"])
+                and not (cond.wet and role == "shoes" and g["warmth"] == 1)
+                and not resting(g, date, rest_days)]
+        pool.sort(key=lambda g: (abs(g["formality"] - cond.level), g["wear_count"], g["id"]))
+        out = out + [{**g, "_season_fit": cond.season in (g["season_tags"] or [cond.season]),
+                      "_lighter": True} for g in pool[:MIN_CHOICES - 1]]
+    return out
 
 
 def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
@@ -242,14 +276,17 @@ def layer_rank(garment: dict, cond: Conditions) -> int:
 
 
 def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
-                      style: dict | None = None) -> list[dict]:
+                      style: dict | None = None,
+                      recent: dict[int, int] | None = None) -> list[dict]:
     """Up to `count` complete outfits, rotating through the best-ranked items."""
     by_role: dict[str, list[dict]] = {}
     for garment in candidates:
         by_role.setdefault(role_of(garment), []).append(garment)
     for items in by_role.values():
         items.sort(key=lambda g: (
-            g.get("_relaxed", False), style_rank(g, style), layer_rank(g, cond),
+            # Each recent day a piece was suggested counts against it.
+            g.get("_relaxed", False), style_rank(g, style) + (recent or {}).get(g["id"], 0),
+            g.get("_lighter", False), layer_rank(g, cond),
             not g["_season_fit"], abs(g["formality"] - cond.level), g["wear_count"], g["id"],
         ))
 

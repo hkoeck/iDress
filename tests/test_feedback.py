@@ -187,3 +187,18 @@ def test_an_empty_day_is_composed_again(client, monkeypatch):
     outfit_ids()
     assert len(client.post("/api/suggestions", json={"date": MONDAY}).json()["outfits"]) == 1
     assert len(calls) == 2
+
+
+def test_recently_suggested_counts_days_not_sets(client):
+    from app.outfits import recently_suggested
+
+    with db.connect() as conn:
+        for date, level in (("2026-11-20", 3), ("2026-11-22", 2), ("2026-11-22", 3),
+                            ("2026-11-23", 3)):
+            conn.execute(
+                "INSERT INTO suggestion_set (person_id, date, level, lang, source, outfits)"
+                " VALUES (1, ?, ?, 'de', 'heuristic', ?)",
+                (date, level, db.dumps([{"garment_ids": [7]}])))
+    person = {"id": 1}
+    assert recently_suggested(person, MONDAY) == {7: 2}
+    assert recently_suggested(person, MONDAY, include_day=True) == {7: 3}

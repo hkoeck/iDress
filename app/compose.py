@@ -44,6 +44,10 @@ Styling:
   other way round.
 - Prefer pieces worn less often (times_worn) when they are equally good.
   Pieces marked stopgap only fill a gap; use them only if nothing else works.
+- Vary from day to day: recently_suggested counts the last days a piece was
+  already proposed. Choose other pieces where they work as well.
+- Pieces marked slightly_light are a bit thin for today but fine to wear; use
+  them for variety, preferably over a warm top.
 
 Each outfit must contain exactly {shape}.
 Optionally add up to {max_accessories} accessories (category "accessory") if they suit it.
@@ -72,7 +76,7 @@ class Proposal(BaseModel):
     outfits: list[ProposedOutfit]
 
 
-def candidate_summary(garment: dict) -> dict[str, Any]:
+def candidate_summary(garment: dict, recent: dict[int, int] | None = None) -> dict[str, Any]:
     """What the model needs to know about a garment, nothing more."""
     return {
         "id": garment["id"],
@@ -86,6 +90,9 @@ def candidate_summary(garment: dict) -> dict[str, Any]:
         "times_worn": garment.get("wear_count", 0),
         **({"layerable": True} if garment.get("layerable") else {}),
         **({"favorite": True} if garment.get("favorite") else {}),
+        **({"recently_suggested": recent[garment["id"]]}
+           if recent and garment["id"] in recent else {}),
+        **({"slightly_light": True} if garment.get("_lighter") else {}),
         # Kept only because nothing in this role fits the day well.
         **({"stopgap": True} if garment.get("_relaxed") else {}),
     }
@@ -139,7 +146,8 @@ def motto_text(motto: str) -> str:
 
 def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: str,
                  count: int, history: list[dict] | None = None,
-                 style: dict | None = None, motto: str = "") -> str:
+                 style: dict | None = None, motto: str = "",
+                 recent: dict[int, int] | None = None) -> str:
     feels = ""
     if abs(cond.temperature - (weather["temp_min"] + weather["temp_max"]) / 2) >= 1:
         feels = f" (feels like {cond.temperature:.0f} °C for this person)"
@@ -168,7 +176,8 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
         style=style_text(style),
         motto=motto_text(motto),
         layers=layers,
-        candidates=json.dumps([candidate_summary(g) for g in candidates], ensure_ascii=False),
+        candidates=json.dumps([candidate_summary(g, recent) for g in candidates],
+                              ensure_ascii=False),
     )
 
 
@@ -228,22 +237,25 @@ class GeminiComposer:
     def compose(self, candidates: list[dict], cond: Conditions, weather: dict, lang: str,
                 count: int = 3, history: list[dict] | None = None,
                 refresh: bool = False, style: dict | None = None,
-                motto: str = "") -> tuple[list[dict], str]:
+                motto: str = "",
+                recent: dict[int, int] | None = None) -> tuple[list[dict], str]:
         """Outfits and their source: `gemini`, `mixed` or `heuristic`."""
-        fallback = compose_heuristic(candidates, cond, count, style)
+        fallback = compose_heuristic(candidates, cond, count, style, recent)
         if not fallback:
             return [], "heuristic"  # not even one complete outfit is possible
 
         key = (cond, lang, count, tuple(sorted(
             (g["id"], g.get("updated_at"), g["wear_count"]) for g in candidates)),
-            json.dumps(history, sort_keys=True), json.dumps(style, sort_keys=True), motto)
+            json.dumps(history, sort_keys=True), json.dumps(style, sort_keys=True), motto,
+            tuple(sorted((recent or {}).items())))
         if not refresh and key in self._cache:
             return self._cache[key], "gemini"
 
         by_id = {g["id"]: g for g in candidates}
         try:
             proposal = self.propose(
-                build_prompt(candidates, cond, weather, lang, count, history, style, motto))
+                build_prompt(candidates, cond, weather, lang, count, history, style, motto,
+                             recent))
         except (httpx.HTTPError, ValidationError, ValueError, RuntimeError) as exc:
             log.warning("composition fell back to the heuristic: %s", exc)
             return fallback, "heuristic"
@@ -283,8 +295,8 @@ class HeuristicComposer:
     name = "heuristic"
 
     def compose(self, candidates, cond, weather, lang, count=3, history=None, refresh=False,
-                style=None, motto=""):
-        return compose_heuristic(candidates, cond, count, style), "heuristic"
+                style=None, motto="", recent=None):
+        return compose_heuristic(candidates, cond, count, style, recent), "heuristic"
 
 
 _composer: GeminiComposer | HeuristicComposer | None = None

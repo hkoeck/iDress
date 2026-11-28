@@ -15,6 +15,8 @@ from .models import Feedback
 from .persons import Person
 
 HISTORY_SIZE = 8
+# Days before the target whose suggestions count as "recently suggested".
+RECENT_DAYS = 3
 
 router = APIRouter(prefix="/api/suggestions", tags=["suggestions"])
 
@@ -129,7 +131,7 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
         outfits, source = get_composer().compose(
             candidates, cond, ctx["weather_json"], lang,
             history=recent_decisions(person), refresh=refresh, style=person.get("style"),
-            motto=motto,
+            motto=motto, recent=recently_suggested(person, date, include_day=refresh),
         )
         with db.connect() as conn:
             conn.execute(
@@ -149,6 +151,28 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
     pinned_keys = {outfit_key(i["id"] for i in o["items"]) for o in pinned}
     rest = [o for o in outfits if outfit_key(i["id"] for i in o["items"]) not in pinned_keys]
     return pinned + rest, source
+
+
+def recently_suggested(person: dict, date: str, include_day: bool = False) -> dict[int, int]:
+    """Garment id -> number of recent days it was suggested to the person.
+
+    `include_day` also counts what is stored for `date` itself: a refresh asks
+    for something else than what is on screen.
+    """
+    day = dt.date.fromisoformat(date)
+    first = (day - dt.timedelta(days=RECENT_DAYS)).isoformat()
+    last = (day if include_day else day - dt.timedelta(days=1)).isoformat()
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT date, outfits FROM suggestion_set WHERE person_id = ?"
+            " AND date BETWEEN ? AND ?", (person["id"], first, last),
+        ).fetchall()
+    seen = {(row["date"], garment_id) for row in rows
+            for outfit in json.loads(row["outfits"]) for garment_id in outfit["garment_ids"]}
+    counts: dict[int, int] = {}
+    for _, garment_id in seen:
+        counts[garment_id] = counts.get(garment_id, 0) + 1
+    return counts
 
 
 def outfit_key(ids) -> str:

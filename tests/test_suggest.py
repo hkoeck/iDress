@@ -252,3 +252,29 @@ def test_validate_outfit_allows_at_most_one_bag():
     assert [i["role"] for i in validate_outfit(ids[:5], by_id, cond())][-1] == "bag"
     with pytest.raises(ValueError):
         validate_outfit(ids, by_id, cond())
+
+
+def test_recently_suggested_pieces_move_back():
+    items = [garment("top"), garment("top"), garment("bottom"), garment("shoes"),
+             garment("outer")]
+    first = compose_heuristic(items_ok := candidate_filter(items, cond()), cond())[0]
+    assert first["items"][0]["id"] == items[0]["id"]
+    again = compose_heuristic(items_ok, cond(), recent={items[0]["id"]: 1})[0]
+    assert again["items"][0]["id"] == items[1]["id"]
+
+
+def test_a_single_coat_gets_lighter_company():
+    coat = garment("coat", warmth=4)
+    jackets = [garment("outer"), garment("outer"), garment("outer")]
+    thin = garment("outer", warmth=2)
+    formal = garment("outer", formality=5)
+    frost = cond(temperature=-4)
+    found = candidate_filter([coat, *jackets, thin, formal], frost)
+    assert [g["id"] for g in found] == [coat["id"], jackets[0]["id"], jackets[1]["id"]]
+    assert not any(g.get("_relaxed") for g in found)
+    # the warm piece still comes first
+    items = [garment("top"), garment("bottom"), garment("shoes"), coat, *jackets]
+    first = compose_heuristic(candidate_filter(items, frost), frost)[0]
+    assert first["items"][-1]["id"] == coat["id"]
+    # two fitting pieces are already a choice
+    assert len(candidate_filter([coat, garment("coat", warmth=4), *jackets], frost)) == 2
