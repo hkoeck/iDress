@@ -302,6 +302,10 @@ with hard rules first. Taken over where it fits:
 
 - Motto of the day for today or tomorrow (M11, migration 014)
 
+## Release 0.1.5 — 2026-11-28
+
+- Categories dress, skirt, coat and bag (migrations 015 and 016)
+
 ## CI and releases — done
 
 - Forgejo Actions with a runner on the homeserver (infra#471). The chain: tag `X.Y.Z` → runner tests and builds → registry → `container_sources.yml` picks up the tag like for any upstream image

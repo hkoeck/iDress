@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5 — 2026-11-28
+
+- New wardrobe categories **dress**, **skirt**, **coat** and **bag**, each with its own filter. "Dress/one-piece" is now "One-piece/suit"
+- Outfits leaving the house include one bag if a suitable one exists. It no longer uses up an accessory slot
+- Existing garments move to the new categories by their type name; anything not recognised can be changed in the app
+
+**Upgrade:** database migrations 015 and 016 run on start and change garment categories. Back up the data first: an older version cannot handle the new categories, so a downgrade needs that backup. No configuration changes. The app shell changes, so installed apps update their cached files on the next start.
+
 ## 0.1.4 — 2026-11-21
 
 - **Motto of the day:** set a free-text motto such as "all in blue" on the Today
