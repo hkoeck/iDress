@@ -19,7 +19,16 @@ from pydantic import BaseModel, Field, ValidationError
 
 from .extract import API_BASE, response_text
 from .models import gemini_schema
-from .suggest import LEGWEAR_BELOW, Conditions, bare_legs, compose_heuristic, outfit_roles, role_of
+from .suggest import (
+    LEGWEAR_BELOW,
+    Conditions,
+    bare_legs,
+    compose_heuristic,
+    outfit_roles,
+    preselect,
+    role_of,
+    with_dress_look,
+)
 
 log = logging.getLogger(__name__)
 
@@ -147,7 +156,7 @@ def motto_text(motto: str) -> str:
 def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: str,
                  count: int, history: list[dict] | None = None,
                  style: dict | None = None, motto: str = "",
-                 recent: dict[int, int] | None = None) -> str:
+                 recent: dict[int, int] | None = None, anchor: int | None = None) -> str:
     feels = ""
     if abs(cond.temperature - (weather["temp_min"] + weather["temp_max"]) / 2) >= 1:
         feels = f" (feels like {cond.temperature:.0f} °C for this person)"
@@ -162,6 +171,13 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
             "\nRecent decisions of the wearer on earlier suggestions (learn their taste "
             "from these):\n" + "\n".join(lines) + "\n"
         )
+    must = ""
+    if anchor is not None:
+        must = f"\nEvery outfit must include the garment with id {anchor}.\n"
+    elif count > 1 and not motto and any(
+            g["category"] in ("dress", "skirt") and not g.get("_relaxed") for g in candidates):
+        must = ("\nAt least one outfit uses a garment of category dress or skirt, unless the"
+                " wearer's own rules forbid it.\n")
     return PROMPT.format(
         count=count,
         temp_min=weather["temp_min"], temp_max=weather["temp_max"], feels=feels,
@@ -174,7 +190,7 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
         language=LANGUAGES.get(lang, "English"),
         history=history_text,
         style=style_text(style),
-        motto=motto_text(motto),
+        motto=motto_text(motto) + must,
         layers=layers,
         candidates=json.dumps([candidate_summary(g, recent) for g in candidates],
                               ensure_ascii=False),
@@ -238,24 +254,31 @@ class GeminiComposer:
                 count: int = 3, history: list[dict] | None = None,
                 refresh: bool = False, style: dict | None = None,
                 motto: str = "",
-                recent: dict[int, int] | None = None) -> tuple[list[dict], str]:
+                recent: dict[int, int] | None = None,
+                last_seen: dict[int, str] | None = None,
+                anchor: int | None = None) -> tuple[list[dict], str]:
         """Outfits and their source: `gemini`, `mixed` or `heuristic`."""
-        fallback = compose_heuristic(candidates, cond, count, style, recent)
+        fallback = compose_heuristic(candidates, cond, count, style, recent, anchor)
+        if not motto and anchor is None:
+            fallback = with_dress_look(fallback, candidates, cond, count, style, recent)
         if not fallback:
             return [], "heuristic"  # not even one complete outfit is possible
 
         key = (cond, lang, count, tuple(sorted(
             (g["id"], g.get("updated_at"), g["wear_count"]) for g in candidates)),
             json.dumps(history, sort_keys=True), json.dumps(style, sort_keys=True), motto,
-            tuple(sorted((recent or {}).items())))
+            tuple(sorted((recent or {}).items())), anchor)
         if not refresh and key in self._cache:
             return self._cache[key], "gemini"
 
         by_id = {g["id"]: g for g in candidates}
+        # A motto may ask for any piece, so it gets the whole wardrobe.
+        shown = candidates if motto else preselect(
+            candidates, cond, last_seen or {}, style, anchor)
         try:
             proposal = self.propose(
-                build_prompt(candidates, cond, weather, lang, count, history, style, motto,
-                             recent))
+                build_prompt(shown, cond, weather, lang, count, history, style, motto,
+                             recent, anchor))
         except (httpx.HTTPError, ValidationError, ValueError, RuntimeError) as exc:
             log.warning("composition fell back to the heuristic: %s", exc)
             return fallback, "heuristic"
@@ -264,6 +287,8 @@ class GeminiComposer:
         for proposed in proposal.outfits[:count]:
             try:
                 items = validate_outfit(proposed.garment_ids, by_id, cond)
+                if anchor is not None and anchor not in proposed.garment_ids:
+                    raise ValueError("the chosen garment is missing")
             except ValueError as exc:
                 log.warning("dropped a proposed outfit: %s", exc)
                 continue
@@ -295,8 +320,11 @@ class HeuristicComposer:
     name = "heuristic"
 
     def compose(self, candidates, cond, weather, lang, count=3, history=None, refresh=False,
-                style=None, motto="", recent=None):
-        return compose_heuristic(candidates, cond, count, style, recent), "heuristic"
+                style=None, motto="", recent=None, last_seen=None, anchor=None):
+        outfits = compose_heuristic(candidates, cond, count, style, recent, anchor)
+        if not motto and anchor is None:
+            outfits = with_dress_look(outfits, candidates, cond, count, style, recent)
+        return outfits, "heuristic"
 
 
 _composer: GeminiComposer | HeuristicComposer | None = None

@@ -128,7 +128,10 @@ class WebPushNotifier:
         """
         settings = get_settings()
         payload = json.dumps({"title": notification.title, "body": notification.message,
-                              "url": notification.click or "/#today"})
+                              "url": notification.click or "/#today",
+                              **({"worn": notification.worn,
+                                  "worn_label": notification.worn_label}
+                                 if notification.worn else {})})
         subject = settings.vapid_subject or (settings.public_url or "mailto:idress@example.com")
         if day and person:
             targets = undelivered(person["id"], day)

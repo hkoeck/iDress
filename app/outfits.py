@@ -17,6 +17,8 @@ from .persons import Person
 HISTORY_SIZE = 8
 # Days before the target whose suggestions count as "recently suggested".
 RECENT_DAYS = 3
+# How far back the rotation looks for when a piece was last suggested.
+ROTATION_DAYS = 21
 
 router = APIRouter(prefix="/api/suggestions", tags=["suggestions"])
 
@@ -125,13 +127,17 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
 
     outfits, source = None, "heuristic"
     if row is not None and row["motto"] == motto and not refresh:
-        outfits = hydrate(json.loads(row["outfits"]), by_id)
+        stored = json.loads(row["outfits"])
+        anchors = {entry.get("anchor") for entry in stored}
+        chosen = {g["id"]: g for g in garments if g["id"] in anchors and g["status"] == "active"}
+        outfits = hydrate(stored, {**chosen, **by_id})
         source = row["source"]
     if outfits is None:
         outfits, source = get_composer().compose(
             candidates, cond, ctx["weather_json"], lang,
             history=recent_decisions(person), refresh=refresh, style=person.get("style"),
             motto=motto, recent=recently_suggested(person, date, include_day=refresh),
+            last_seen=last_suggested(person, date, include_day=refresh),
         )
         with db.connect() as conn:
             conn.execute(
@@ -173,6 +179,20 @@ def recently_suggested(person: dict, date: str, include_day: bool = False) -> di
     for _, garment_id in seen:
         counts[garment_id] = counts.get(garment_id, 0) + 1
     return counts
+
+
+def last_suggested(person: dict, date: str, include_day: bool = False) -> dict[int, str]:
+    """Garment id -> the latest day it was suggested within the rotation window."""
+    day = dt.date.fromisoformat(date)
+    first = (day - dt.timedelta(days=ROTATION_DAYS)).isoformat()
+    last = (day if include_day else day - dt.timedelta(days=1)).isoformat()
+    with db.connect() as conn:
+        rows = conn.execute(
+            "SELECT date, outfits FROM suggestion_set WHERE person_id = ?"
+            " AND date BETWEEN ? AND ? ORDER BY date", (person["id"], first, last),
+        ).fetchall()
+    return {garment_id: row["date"] for row in rows
+            for outfit in json.loads(row["outfits"]) for garment_id in outfit["garment_ids"]}
 
 
 def outfit_key(ids) -> str:
@@ -217,6 +237,52 @@ def recent_decisions(person: dict) -> list[dict]:
             if parts:
                 history.append({"decision": row["decision"], "summary": summary})
     return history
+
+
+class Around(BaseModel):
+    garment_id: int
+    lang: Literal["de", "en"] = "de"
+
+
+@router.post("/around")
+def outfit_around(person: Person, around: Around) -> dict:
+    """A look for today that contains the chosen garment, put first."""
+    today = dt.date.today()
+    ctx, cond, garments, candidates = day_candidates(today, person)
+    garment = next((g for g in garments if g["id"] == around.garment_id), None)
+    if garment is None:
+        raise HTTPException(404, "unknown garment")
+    if garment["status"] != "active" or garment["extract_state"] != "done":
+        raise HTTPException(409, "garment is not available")
+    role = rules.role_of(garment)
+    if (role == "outer" and not cond.needs_outer) or (role == "shoes" and not cond.needs_shoes):
+        raise HTTPException(409, "not needed for today's weather and dress code")
+    if all(g["id"] != garment["id"] for g in candidates):
+        candidates = [*candidates, {**garment, "_season_fit": True}]
+    looks, _ = get_composer().compose(
+        candidates, cond, ctx["weather_json"], around.lang, count=1,
+        style=person.get("style"), recent=recently_suggested(person, today.isoformat(), True),
+        anchor=garment["id"],
+    )
+    if not looks:
+        raise HTTPException(409, "no complete outfit with this garment")
+
+    # The day's set must exist before the new look can join it.
+    build_suggestions(today, person, around.lang)
+    entry = {**dehydrate(looks[:1])[0], "anchor": garment["id"]}
+    key = (person["id"], today.isoformat(), ctx["chosen_formality"], around.lang)
+    with db.connect() as conn:
+        row = conn.execute(
+            "SELECT outfits FROM suggestion_set WHERE person_id = ? AND date = ? AND level = ?"
+            " AND lang = ?", key,
+        ).fetchone()
+        rest = [o for o in json.loads(row["outfits"])
+                if outfit_key(o["garment_ids"]) != outfit_key(entry["garment_ids"])]
+        conn.execute(
+            "UPDATE suggestion_set SET outfits = ? WHERE person_id = ? AND date = ?"
+            " AND level = ? AND lang = ?", (db.dumps([entry, *rest]), *key),
+        )
+    return public_outfit(looks[0])
 
 
 @router.post("/feedback")

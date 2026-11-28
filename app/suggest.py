@@ -75,6 +75,11 @@ FALLBACK_PER_ROLE = 2
 # A needed role with only one fitting piece would put it into every outfit, so
 # pieces one warmth step lighter join until there are this many.
 MIN_CHOICES = 3
+# The model sees at most this many pieces per category, the longest unseen
+# first; with the whole wardrobe it keeps reaching for the same ones.
+PRESELECT_PER_CATEGORY = 8
+# One look of the day uses one of these when the weather and dress code allow.
+DRESS_CATEGORIES = ("dress", "skirt")
 
 # Below this an outer layer belongs to a complete outfit; in rain always.
 OUTER_BELOW = 17
@@ -275,9 +280,46 @@ def layer_rank(garment: dict, cond: Conditions) -> int:
     return 0
 
 
+def preselect(candidates: list[dict], cond: Conditions, last_seen: dict[int, str],
+              style: dict | None = None, anchor: int | None = None) -> list[dict]:
+    """Rotate the wardrobe: per category the pieces not suggested for longest.
+
+    Favourites and the anchor always stay. `last_seen` maps ids to ISO dates.
+    """
+    groups: dict[str, list[dict]] = {}
+    for garment in candidates:
+        groups.setdefault(garment["category"], []).append(garment)
+    keep = set()
+    for items in groups.values():
+        items = sorted(items, key=lambda g: (
+            g.get("_relaxed", False), max(style_rank(g, style), 0), last_seen.get(g["id"], ""),
+            abs(g["formality"] - cond.level), g["wear_count"], g["id"]))
+        keep.update(g["id"] for g in items[:PRESELECT_PER_CATEGORY])
+        keep.update(g["id"] for g in items if g.get("favorite") or g["id"] == anchor)
+    return [g for g in candidates if g["id"] in keep]
+
+
+def with_dress_look(outfits: list[dict], candidates: list[dict], cond: Conditions,
+                    count: int, style: dict | None, recent: dict[int, int] | None) -> list[dict]:
+    """Make sure one look uses a dress or skirt, if one fits the day."""
+    fitting = [g for g in candidates
+               if g["category"] in DRESS_CATEGORIES and not g.get("_relaxed")]
+    if count < 2 or not outfits or not fitting or any(
+            item["category"] in DRESS_CATEGORIES for o in outfits for item in o["items"]):
+        return outfits
+    fitting.sort(key=lambda g: (
+        style_rank(g, style) + (recent or {}).get(g["id"], 0), g["wear_count"], g["id"]))
+    for garment in fitting:
+        look = compose_heuristic(candidates, cond, 1, style, recent, anchor=garment["id"])
+        if look:
+            return outfits[:count - 1] + look
+    return outfits
+
+
 def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
                       style: dict | None = None,
-                      recent: dict[int, int] | None = None) -> list[dict]:
+                      recent: dict[int, int] | None = None,
+                      anchor: int | None = None) -> list[dict]:
     """Up to `count` complete outfits, rotating through the best-ranked items."""
     by_role: dict[str, list[dict]] = {}
     for garment in candidates:
@@ -290,10 +332,19 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
             not g["_season_fit"], abs(g["formality"] - cond.level), g["wear_count"], g["id"],
         ))
 
+    # An anchor is the only choice of its role, and every look contains it.
+    fixed = next((g for g in candidates if g["id"] == anchor), None)
+    fixed_role = role_of(fixed) if fixed else None
+    if fixed:
+        by_role[fixed_role] = [fixed]
+        if fixed_role == "legwear":
+            for role in ("bottom", "onepiece"):
+                by_role[role] = [g for g in by_role.get(role, []) if bare_legs(g)]
+
     shapes = []
-    if by_role.get("top") and by_role.get("bottom"):
+    if by_role.get("top") and by_role.get("bottom") and fixed_role != "onepiece":
         shapes.append(outfit_roles(cond, onepiece=False))
-    if by_role.get("onepiece"):
+    if by_role.get("onepiece") and fixed_role not in ("top", "bottom"):
         shapes.append(outfit_roles(cond, onepiece=True))
 
     outfits, seen = [], set()
@@ -309,10 +360,14 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         if cond.needs_shoes and by_role.get("bag"):
             bags = by_role["bag"]
             items.append({"role": "bag", **bags[rank % len(bags)]})
-        if (cond.temperature < LEGWEAR_BELOW and by_role.get("legwear")
-                and any(bare_legs(item) for item in items)):
+        if ((cond.temperature < LEGWEAR_BELOW or fixed_role == "legwear")
+                and by_role.get("legwear") and any(bare_legs(item) for item in items)):
             legwear = by_role["legwear"]
             items.append({"role": "legwear", **legwear[rank % len(legwear)]})
+        if fixed and all(item["id"] != anchor for item in items):
+            if fixed_role not in ("accessory", "bag"):
+                continue
+            items.append({"role": fixed_role, **fixed})
         key = tuple(sorted(item["id"] for item in items))
         if key in seen:
             continue

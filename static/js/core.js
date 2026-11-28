@@ -2,7 +2,7 @@
 
 import { t, tOr } from "/static/i18n.js";
 
-export const FILTERS = ["all", "unreviewed", "top", "bottom", "skirt", "dress", "onepiece", "outer", "coat", "shoes", "bag", "accessory", "laundry"];
+export const FILTERS = ["all", "unreviewed", "top", "bottom", "skirt", "dress", "onepiece", "outer", "coat", "shoes", "legwear", "bag", "accessory", "stale", "laundry"];
 export const CATEGORIES = ["top", "bottom", "skirt", "dress", "onepiece", "outer", "coat", "shoes", "legwear", "bag", "accessory"];
 export const PATTERNS = ["solid", "striped", "checked", "printed"];
 
@@ -13,6 +13,7 @@ export const state = {
   pending: 0,
   unreviewed: 0,
   filter: "all",
+  color: null,
   query: "",
   queue: [],
   pollTimer: null,

@@ -20,6 +20,9 @@ class Notification:
     message: str
     click: str | None = None  # URL opened when the notification is tapped
     tags: tuple[str, ...] = ()
+    # The suggested look, so a notification button can mark it as worn.
+    worn: dict | None = None
+    worn_label: str | None = None
 
 
 class LogNotifier:
@@ -73,10 +76,10 @@ def get_notifier():
 # The notification is the one server-side text the user reads; like the UI
 # strings in static/i18n.js, the German texts are locale data.
 TEXTS = {
-    "de": {"title": "Heute: {level}", "rain": "Regen", "dry": "trocken",
+    "de": {"title": "Heute: {level}", "worn": "Getragen", "rain": "Regen", "dry": "trocken",
            "levels": {1: "Lounge", 2: "Casual", 3: "Smart Casual", 4: "Business", 5: "Festlich"},
            "empty": "Kein passendes Outfit — für heute fehlen Teile in der Garderobe."},
-    "en": {"title": "Today: {level}", "rain": "rain", "dry": "dry",
+    "en": {"title": "Today: {level}", "worn": "Worn it", "rain": "rain", "dry": "dry",
            "levels": {1: "Lounge", 2: "Casual", 3: "Smart casual", 4: "Business", 5: "Formal"},
            "empty": "No matching outfit — the wardrobe is missing items for today."},
 }
@@ -90,7 +93,12 @@ def morning_notification(suggestions: dict, weather: dict, lang: str,
     wet = weather["precip_probability"] >= 40 or weather["precipitation"] >= 1.0
     lines = [f"{weather['temp_min']:.0f}–{weather['temp_max']:.0f} °C, "
              f"{texts['rain'] if wet else texts['dry']}"]
+    worn = None
     if suggestions["outfits"]:
+        first = suggestions["outfits"][0]["items"]
+        if "person_id" in suggestions and all("id" in item for item in first):
+            worn = {"person_id": suggestions["person_id"], "date": suggestions["date"],
+                    "garment_ids": [item["id"] for item in first]}
         outfit = suggestions["outfits"][0]
         lines.append(", ".join(item["subcategory"] or item["category"]
                                for item in outfit["items"]))
@@ -100,4 +108,4 @@ def morning_notification(suggestions: dict, weather: dict, lang: str,
         lines.append(texts["empty"])
     click = f"{public_url.rstrip('/')}/#today" if public_url else None
     return Notification(title=texts["title"].format(level=level), message="\n".join(lines),
-                        click=click, tags=("shirt",))
+                        click=click, tags=("shirt",), worn=worn, worn_label=texts["worn"])

@@ -1,0 +1,86 @@
+import datetime as dt
+
+import pytest
+
+from app import db
+from app.notify import morning_notification
+from app.suggest import Conditions, compose_heuristic, preselect, with_dress_look
+from tests.conftest import seed_garment
+
+COND = Conditions(temperature=12.0, wet=False, level=3, season="autumn")
+
+
+def piece(garment_id, category, **extra):
+    return {"id": garment_id, "category": category, "warmth": 3, "formality": 3, "wear_count": 0,
+            "_season_fit": True, **extra}
+
+
+def test_preselect_rotates_and_keeps_favourites_and_the_anchor():
+    tops = [piece(i, "top", favorite=i == 1) for i in range(1, 13)]
+    seen = {i: "2026-11-20" for i in range(1, 5)}
+    ids = {g["id"] for g in preselect(tops, COND, seen, anchor=2)}
+    assert ids == {1, 2, *range(5, 13)}  # unseen ones, plus favourite and anchor
+
+
+def test_one_look_uses_a_dress_or_skirt():
+    wardrobe = [piece(1, "top"), piece(2, "bottom"), piece(3, "shoes"), piece(4, "outer"),
+                piece(5, "skirt")]
+    looks = compose_heuristic(wardrobe[:4], COND)
+    changed = with_dress_look(looks, wardrobe, COND, 3, None, None)
+    assert 5 in {item["id"] for look in changed for item in look["items"]}
+    assert len(changed) <= 3
+    assert with_dress_look(looks, wardrobe[:4], COND, 3, None, None) == looks
+
+
+@pytest.mark.parametrize("category", ["top", "bottom", "dress", "skirt", "shoes", "coat",
+                                      "bag", "accessory", "legwear"])
+def test_every_look_contains_the_anchor(category):
+    wardrobe = [piece(1, "top"), piece(2, "bottom"), piece(3, "shoes"), piece(4, "outer"),
+                piece(5, "skirt", subcategory="skirt"), piece(9, category, subcategory=category)]
+    looks = compose_heuristic(wardrobe, COND, anchor=9)
+    assert looks
+    assert all(9 in {item["id"] for item in look["items"]} for look in looks)
+
+
+def test_outfit_around_a_garment_comes_first_and_stays(client):
+    ids = [seed_garment(category=c, warmth=3, formality=3)
+           for c in ("top", "top", "bottom", "shoes", "outer")]
+    today = dt.date.today().isoformat()
+    level = client.get(f"/api/context?date={today}").json()["chosen_formality"]
+    with db.connect() as conn:
+        conn.execute("UPDATE garment SET formality = ?", (level,))
+        # Far outside the dress code: only the anchor keeps it in the look.
+        conn.execute("UPDATE garment SET formality = ? WHERE id = ?",
+                     (1 if level > 2 else 5, ids[1]))
+    response = client.post("/api/suggestions/around", json={"garment_id": ids[1]})
+    assert response.status_code == 200, response.text
+    for _ in range(2):
+        outfits = client.post("/api/suggestions", json={"date": today, "lang": "de"}).json()
+        assert ids[1] in [item["id"] for item in outfits["outfits"][0]["items"]]
+    assert client.post("/api/suggestions/around", json={"garment_id": 999}).status_code == 404
+
+
+def test_stale_and_colour_filters(client):
+    fresh = seed_garment(category="top")
+    old = seed_garment(category="top")
+    never = seed_garment(category="top")
+    today = dt.date.today()
+    with db.connect() as conn:
+        for garment_id, age in ((fresh, 2), (old, 45)):
+            conn.execute("UPDATE garment SET last_worn_at = ?, wear_count = 1 WHERE id = ?",
+                         ((today - dt.timedelta(days=age)).isoformat(), garment_id))
+        conn.execute("UPDATE garment SET colors = ? WHERE id = ?",
+                     (db.dumps([{"name": "Rot", "hex": "#d01010"}]), never))
+    listed = client.get("/api/garments?stale=true").json()["items"]
+    assert {g["id"] for g in listed} == {old, never}
+    assert [g["id"] for g in client.get("/api/garments?color=red").json()["items"]] == [never]
+
+
+def test_morning_notification_carries_the_look_to_mark_as_worn():
+    suggestions = {"chosen_formality": 3, "person_id": 2, "date": "2026-11-23",
+                   "outfits": [{"items": [
+                       {"id": 4, "subcategory": "Jeans", "category": "bottom"}]}]}
+    weather = {"temp_min": 1, "temp_max": 5, "precip_probability": 0, "precipitation": 0}
+    note = morning_notification(suggestions, weather, "de", None)
+    assert note.worn == {"person_id": 2, "date": "2026-11-23", "garment_ids": [4]}
+    assert note.worn_label == "Getragen"

@@ -66,15 +66,36 @@ self.addEventListener("push", (event) => {
     badge: "/static/icon-192.png",
     tag: "idress-morning",  // a newer suggestion replaces the older one
     renotify: true,         // and still alerts when the older one is unread
-    data: { url: data.url || "/#today" },
+    data: { url: data.url || "/#today", worn: data.worn },
+    // Shown on Android and desktop; iOS has no notification buttons.
+    actions: data.worn ? [{ action: "worn", title: data.worn_label }] : [],
   }));
 });
+
+/* "Worn it": record without opening the app. False if that did not work, for
+   example when the login has expired. */
+async function markWorn({ person_id, date, garment_ids }) {
+  try {
+    const response = await fetch("/api/suggestions/feedback", {
+      method: "POST",
+      redirect: "manual",
+      headers: { "Content-Type": "application/json", "X-Person": String(person_id) },
+      body: JSON.stringify({ date, garment_ids, decision: "worn" }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
 
 /* Tapping the notification focuses an open window or opens a new one. */
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const target = new URL(event.notification.data?.url || "/#today", self.location.origin);
   event.waitUntil((async () => {
+    const worn = event.notification.data?.worn;
+    // If recording fails, open the app so that it can be done there.
+    if (event.action === "worn" && worn && await markWorn(worn)) return undefined;
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
       if (new URL(client.url).origin === target.origin) {

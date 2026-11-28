@@ -8,6 +8,9 @@ import {
   refreshQueue
 } from "/static/js/scan.js";
 import {
+  COLOR_SWATCHES
+} from "/static/js/settings.js";
+import {
   closeSheet, openSheet
 } from "/static/js/sheet.js";
 
@@ -17,7 +20,9 @@ export async function loadGarments() {
   const params = new URLSearchParams();
   if (state.filter === "unreviewed") params.set("unconfirmed", "true");
   else if (state.filter === "laundry") params.set("status", "laundry");
+  else if (state.filter === "stale") params.set("stale", "true");
   else if (state.filter !== "all") params.set("category", state.filter);
+  if (state.color) params.set("color", state.color);
   if (state.query) params.set("q", state.query);
 
   const result = await api(`/api/garments?${params}`);
@@ -25,6 +30,7 @@ export async function loadGarments() {
   state.pending = result.pending;
   state.unreviewed = result.unreviewed;
   renderFilters();
+  renderColorFilter();
   renderReviewBanner();
   renderGrid();
   renderBadges();
@@ -49,6 +55,20 @@ export function renderFilters() {
   });
 }
 
+export function renderColorFilter() {
+  const host = $("#color-filters");
+  host.innerHTML = Object.entries(COLOR_SWATCHES).map(([key, value]) => `
+    <button type="button" class="color-chip ${state.color === key ? "is-active" : ""}"
+            data-color="${key}" aria-label="${t(`color.${key}`)}" title="${t(`color.${key}`)}"
+            aria-pressed="${state.color === key}" style="background:${value}"></button>`).join("");
+  host.querySelectorAll("[data-color]").forEach((chip) => {
+    chip.onclick = () => {
+      state.color = state.color === chip.dataset.color ? null : chip.dataset.color;
+      loadGarments();
+    };
+  });
+}
+
 export function renderReviewBanner() {
   const banner = $("#review-banner");
   banner.hidden = state.unreviewed === 0;
@@ -60,7 +80,7 @@ export function renderReviewBanner() {
 
 export function renderGrid() {
   const grid = $("#grid");
-  const empty = state.garments.length === 0 && state.filter === "all" && !state.query;
+  const empty = state.garments.length === 0 && state.filter === "all" && !state.query && !state.color;
   $("#wardrobe-empty").hidden = !empty;
   if (empty) {
     const host = $("#demo-offer");
@@ -79,7 +99,8 @@ export function renderGrid() {
     return `
       <button class="tile ${pending ? "is-pending" : ""}" data-id="${garment.id}">
         <span class="tile-photo"
-              style="background-image:url('${photoUrl(garment)}')"></span>
+              style="background-image:url('${photoUrl(garment)}')">
+          ${!pending && !failed && !garment.wear_count ? `<span class="tile-new">${t("tile.never_worn")}</span>` : ""}</span>
         ${garment.confirmed_at || pending ? "" : `<span class="tile-dot"></span>`}
         ${garment.status !== "active" ? `<span class="tile-flag">${t(`status.${garment.status}`)}</span>` : ""}
         <div class="tile-name">${garment.favorite ? '<span class="fav">★</span> ' : ""}${escapeHtml(name)}</div>

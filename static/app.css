@@ -952,3 +952,10 @@ h1, h2, h3, p { margin: 0; }
   [data-style="ios"] .tabbar, [data-style="ios"] .navbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   [data-style="ios"] .tabbar { box-shadow: inset 0 0 0 1px var(--ink); }
 }
+
+/* Wardrobe: colour filter and the never-worn mark on a tile. */
+#color-filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 6px 2px; }
+#color-filters .color-chip { flex: none; }
+.tile-photo { position: relative; }
+.tile-new { position: absolute; left: 8px; bottom: 8px; font-size: 10px; font-weight: 700;
+  padding: 3px 8px; border-radius: 999px; background: var(--surface); color: var(--ink-2); }

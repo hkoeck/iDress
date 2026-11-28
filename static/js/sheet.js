@@ -5,6 +5,9 @@ import {
   $, CATEGORIES, PATTERNS, api, colorLabel, escapeHtml, garmentName, photoUrl, state, subLabel, toast
 } from "/static/js/core.js";
 import {
+  setTab
+} from "/static/js/nav.js";
+import {
   loadSuggestions
 } from "/static/js/today.js";
 import {
@@ -87,6 +90,9 @@ export function renderDetail(g) {
       <button class="btn btn-plain btn-compact" data-tool="crop-cancel">${t("scan.cancel")}</button>
       <button class="btn btn-filled btn-compact" data-tool="crop-apply">${t("photo.crop_apply")}</button>
     </div>
+
+    ${!pending && g.status === "active" ? `
+      <button class="btn btn-filled" id="btn-around" style="width:100%">${t("detail.around")}</button>` : ""}
 
     ${pending ? `<div class="card"><div class="weather-meta">${
       g.extract_state === "error" ? t("detail.failed") : t("detail.pending")
@@ -378,6 +384,20 @@ export function wireDetail(garment) {
     };
   });
 
+  body.querySelector("#btn-around")?.addEventListener("click", async (event) => {
+    event.currentTarget.disabled = true;
+    try {
+      await api("/api/suggestions/around", {
+        method: "POST", body: JSON.stringify({ garment_id: garment.id, lang }),
+      });
+    } catch (error) {
+      toast(error.message);
+      $("#btn-around").disabled = false;
+      return;
+    }
+    closeSheet();
+    setTab("today");
+  });
   body.querySelector('[data-tool="rotate"]')?.addEventListener("click", async () => {
     await api(`/api/garments/${garment.id}/photo/edit`, {
       method: "POST", body: JSON.stringify({ rotate: 90 }),

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from . import db
-from .images import PLACEHOLDER_SVG, process_upload, transform
+from .images import PLACEHOLDER_SVG, color_key, process_upload, transform
 from .jobs import enqueue_extraction
 from .models import GarmentAttributes, GarmentPatch
 from .persons import Person, get_person
@@ -21,6 +21,8 @@ from .persons import Person, get_person
 JSON_FIELDS = {"colors", "materials", "season_tags"}
 # A phone photo is a few MB; anything far beyond that is a mistake.
 MAX_UPLOAD = 25 * 1024 * 1024
+# Not worn for this long counts as "not worn lately".
+STALE_DAYS = 30
 
 router = APIRouter(prefix="/api/garments", tags=["garments"])
 
@@ -71,6 +73,8 @@ def list_garments(
     status: str | None = None,
     unconfirmed: bool = False,
     q: str | None = None,
+    color: str | None = None,
+    stale: bool = False,
 ) -> dict:
     sql = "SELECT * FROM garment WHERE owner_id = ?"
     params: list = [person["id"]]
@@ -85,6 +89,10 @@ def list_garments(
     if q:
         sql += " AND (subcategory LIKE ? OR user_notes LIKE ? OR colors LIKE ?)"
         params.extend([f"%{q}%"] * 3)
+    if stale:
+        sql += (" AND extract_state = 'done' AND status = 'active'"
+                " AND (last_worn_at IS NULL OR last_worn_at < date('now', ?))")
+        params.append(f"-{STALE_DAYS} days")
     sql += " ORDER BY id DESC"
 
     with db.connect() as conn:
@@ -95,8 +103,13 @@ def list_garments(
             " FROM garment WHERE owner_id = ?", (person["id"],),
         ).fetchone()
 
+    items = [db.row_to_dict(row) for row in rows]
+    if color:
+        items = [g for g in items
+                 if any(color_key(c.get("hex", "")) == color for c in g["colors"] or [])]
+
     return {
-        "items": [db.row_to_dict(row) for row in rows],
+        "items": items,
         "pending": counts["pending"] or 0,
         "unreviewed": counts["unreviewed"] or 0,
     }

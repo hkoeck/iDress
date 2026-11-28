@@ -84,6 +84,10 @@ const STRINGS = {
     "filter.bag": "Taschen",
     "filter.accessory": "Accessoires",
     "filter.laundry": "Wäsche",
+    "filter.legwear": "Strumpfhosen",
+    "filter.stale": "Lange nicht getragen",
+    "tile.never_worn": "Nie getragen",
+    "detail.around": "Outfit mit diesem Teil",
 
     "tile.pending": "wird ausgewertet…",
     "tile.failed": "Auswertung fehlgeschlagen",
@@ -403,6 +407,10 @@ const STRINGS = {
     "filter.bag": "Bags",
     "filter.accessory": "Accessories",
     "filter.laundry": "Laundry",
+    "filter.legwear": "Legwear",
+    "filter.stale": "Not worn lately",
+    "tile.never_worn": "Never worn",
+    "detail.around": "Build an outfit with this",
 
     "tile.pending": "analysing…",
     "tile.failed": "analysis failed",
