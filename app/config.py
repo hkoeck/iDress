@@ -65,7 +65,7 @@ def get_settings() -> Settings:
             "GEMINI_COMPOSE_MODEL", env.get("GEMINI_MODEL", "gemini-flash-lite-latest")
         ),
         composer=env.get("IDRESS_COMPOSER", "heuristic").lower(),
-        # Placeholder location (Vienna) until the real one is known.
+        # Location of the household (Vienna).
         lat=float(env.get("IDRESS_LAT", "48.21")),
         lon=float(env.get("IDRESS_LON", "16.37")),
         # Tests switch the background worker off and run jobs synchronously.

@@ -1,6 +1,6 @@
 # iDress — Implementation plan
 
-**First written:** 2026-10-17 · **Updated:** 2026-11-20
+**First written:** 2026-10-17 · **Updated:** 2026-12-03
 
 This document holds the design and the reasons behind it. The working plan
 (what gets done next, in which order, with acceptance checks) is
@@ -319,7 +319,7 @@ snapshot. Solution: a small dump script before the restic run (`sqlite3
 
 ## 10. Open points
 
-Tracked in [ROADMAP.md](ROADMAP.md#open-questions). Deliberately left open:
+Deliberately left open:
 
 - A persistent style profile ("rather classic", "no patterns") is **not** asked
   up front. It makes more sense to propose it after a few weeks from the
@@ -328,22 +328,40 @@ Tracked in [ROADMAP.md](ROADMAP.md#open-questions). Deliberately left open:
 
 ## 11. Current state
 
-The repo contains a runnable app from phase 1 plus §6.1, without a container,
-started with `./run-dev.sh` on port 8099:
+iDress runs in production on the homeserver (ROADMAP.md, M5): one container
+behind Traefik and Authelia ForwardAuth, built from `Containerfile`, with
+`/data` as the only volume (SQLite, photos, VAPID key) and backed up there.
+A tag `X.Y.Z` makes Forgejo Actions test and build the image and push it to
+the Forgejo registry; the homeserver pins that tag. Locally the app starts
+with `./run-dev.sh` on port 8099.
 
 ```
-app/config.py     settings from the environment
-app/main.py       FastAPI: wardrobe API, day context, suggestions, job worker
-app/db.py         SQLite schema and access
+app/main.py       FastAPI app: routers, lifespan, serves the PWA
+app/config.py     settings from the environment (server things only)
+app/db.py         SQLite access; app/migrations/ numbered SQL migrations
+app/persons.py    profiles and their personal settings
+app/garments.py   wardrobe API: upload, list, edit, delete, photos
 app/images.py     HEIC/EXIF/resize/thumbnail, dominant colours
+app/jobs.py       background extraction jobs
 app/extract.py    extraction: provider `fake` (no key) or `gemini`
-app/context.py    Open-Meteo, mocked calendar, dress-code rules
-static/           PWA: iOS design language, sidebar from 900px, i18n de/en
-scripts/          sample photo fetcher
-tests/            pytest suite
+app/models.py     Pydantic models, the source of the Gemini schema
+app/context.py    day context: Open-Meteo, mocked calendar, dress code
+app/day.py        household weather and each person's dress code
+app/suggest.py    stage 1 candidate filter and the heuristic composer
+app/compose.py    stage 2: Gemini composes outfits
+app/outfits.py    suggestions, feedback and wear tracking
+app/style.py      style profile suggested from feedback
+app/morning.py    daily suggestion per person at their own time
+app/notify.py     notifiers: log, ntfy, webpush (app/webpush.py)
+app/demo.py       demo mode with its own data set
+static/           PWA without a build step, i18n de/en
+scripts/          sample fetcher, extraction eval, demo export
+tests/            pytest suite, no network
+deploy/           env example for the homeserver
+.forgejo/         CI (ruff, pytest) and the release workflow
 ```
 
-What is done and what comes next is tracked step by step in ROADMAP.md.
+What changed per release is in CHANGELOG.md; what comes next is in ROADMAP.md.
 
 ## 12. What this plan does not contain
 
