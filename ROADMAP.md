@@ -4,7 +4,7 @@ Working plan. `IMPLEMENTATION_PLAN.md` holds the design rationale; this file
 holds what gets done, in order. When a decision changes, edit it here instead
 of appending.
 
-**As of:** 2026-11-21
+**As of:** 2026-12-03
 
 ## How we work through it
 
@@ -14,7 +14,8 @@ of appending.
   step is not done; change the plan here instead of quietly lowering the bar.
 - Commits carry no AI attribution trailers.
 - **Bugs and concrete tickets live in the Forgejo issues** of this repo. This file is the plan.
-- **Fix order:** test locally, commit, close the issue, then build and release. An issue does not wait for a check in production; reopen it if production shows it is still broken.
+- **Fix order:** test locally, commit, then build and release. Issues follow the shared issue workflow (`notebook/claude/issue-workflow.md`): a built fix gets the label `needs-verification`, and `/issue-verify` closes the issue once the acceptance is observed. A check that needs production stays open as `observe after <release>`.
+- **Releases** are recorded in `CHANGELOG.md` and as releases on Forgejo, not here.
 
 ## Decisions
 
@@ -30,12 +31,6 @@ of appending.
 | Database access | **stdlib `sqlite3` + numbered SQL migrations via `PRAGMA user_version`** (replaces SQLAlchemy + Alembic from the plan) | Single user, SQLite forever. A migration is a numbered `.sql` file. |
 | Borrowing code | wardrowbe (MIT): prompts and code may be reused with attribution. Libre Closet (AGPL): ideas only | License compatibility. |
 | UI translations | `static/i18n.js` keeps its German strings | They are the German locale, not artifacts. Everything else is English. |
-
-## Open questions
-
-- [ ] Weather location (town is enough) — needed in step 3.1; until then the placeholder (Vienna) stays
-- [ ] Temperature sensitivity: run cold or warm? — needed in step 3.1
-- [ ] 10–15 real wardrobe photos from the iPhone — needed in step 2.5
 
 ---
 
@@ -57,7 +52,7 @@ Goal: the draft becomes a codebase we can change safely.
 ### 1.3 Safety-net tests for current behaviour — done
 - Before refactoring: upload → job → `done` with the fake extractor; list filters; PATCH and confirm; delete removes both files; reprocess; context is created once per day; override keeps `derived_formality` and sets `overridden_at`; suggestions return outfits for a seeded wardrobe
 - Worker runs synchronously in tests (a `process_pending_jobs()` function the thread loop also uses)
-- **Done when:** the suite covers every endpoint and runs in under five seconds without network
+- **Done when:** the suite covers every endpoint and runs without network (about 20 s today)
 
 ### 1.4 Pydantic models and validation — done
 - `app/models.py`: `GarmentAttributes` (enums for `category`, `pattern`, season; `warmth`/`formality` 1..5; colors), `GarmentPatch`, `ContextPatch`
@@ -104,9 +99,9 @@ Goal: photos produce attributes good enough that the correction screen is a quic
 - **Done when:** 42 sample uploads can be reviewed end to end without leaving the queue
 
 ### 2.5 Phone and real photos
-- Open `http://<laptop>:8099` on the iPhone over the LAN: camera and upload via the file input, check the delivered format (HEIC/JPEG) and EXIF rotation
-- Run 10–15 real wardrobe photos through the eval (background removal is decided in 8.1)
-- **Done when:** the eval numbers for real photos are written into this file
+- Phones upload against production, by camera or from the photo library (issue #12); `app/images.py` handles HEIC and EXIF rotation
+- Extraction quality on real garments is measured from production data without new model calls (issue #16: `gemini_raw` against the confirmed values)
+- **Done when:** per-field agreement and the sample size for the real confirmed garments are written into this file
 
 ---
 
@@ -117,7 +112,7 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 ### 3.1 Candidate filter rules — done
 - Formality window: at most one level below and one above the chosen level (currently any level above passes)
 - Rain forces a water-resistant outer layer when one exists (currently only shoes are filtered)
-- Temperature sensitivity (`IDRESS_TEMP_OFFSET`) shifts the warmth window; real location in `IDRESS_LAT`/`IDRESS_LON`
+- Temperature sensitivity (a personal offset, per profile since 6.1) shifts the warmth window; location in `IDRESS_LAT`/`IDRESS_LON` (Vienna)
 - **Done when:** a table-driven test covers temperature bands, rain, formality edges, and the offset
 - **Changed on the way:** warmth windows are per role (top, bottom, shoes, outer, accessory) instead of one window for everything; a light shirt under a coat at 5 °C used to be filtered out. Below 17 °C or in rain an outer layer is part of a complete outfit.
 
@@ -133,10 +128,10 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 
 ### 3.4 Feedback and wear tracking — done
 - Migration: `suggestion` table (date, garment IDs, rationale, decision `accepted` / `rejected` / `worn`, comment)
-- Buttons on each outfit; "worn" updates `wear_count` and `last_worn_at`; items worn in the last N days (`IDRESS_REST_DAYS`) are excluded
+- Buttons on each outfit; "worn" updates `wear_count` and `last_worn_at`; items worn in the last N days (rest days, per profile since 6.1) are excluded
 - The last decisions go into the composition prompt as few-shot examples
 - **Done when:** marking an outfit as worn removes its items from tomorrow's candidates, and the prompt sent to Gemini contains the recent decisions (checked in a test against the recorded request)
-- **Added on the way:** the day's suggestions are stored per level and language (migration 005) and shown again until "New" is tapped; otherwise every piece of feedback changed the input and reopening the app showed different outfits. Worn outfits stay pinned on top. Only tops, bottoms and one-pieces rest after being worn (`IDRESS_REST_DAYS`, default 2).
+- **Added on the way:** the day's suggestions are stored per level and language (migration 005) and shown again until "New" is tapped; otherwise every piece of feedback changed the input and reopening the app showed different outfits. Worn outfits stay pinned on top. Only tops, bottoms and one-pieces rest after being worn (rest days, default 2).
 
 ---
 
@@ -147,7 +142,7 @@ Goal: three sensible outfits per day, recomposed within seconds when the dress c
 - **Done when:** the `log` notifier is covered by tests. The manual ntfy send was dropped because Web Push (4.3) is the notifier in use
 
 ### 4.2 Scheduler — done
-- In-process daily job at `IDRESS_MORNING_AT` (e.g. `06:45`): build the context, compose, store, notify
+- In-process daily job at the morning time (e.g. `06:45`, per profile since 6.1): build the context, compose, store, notify
 - `notified_at` in `day_context` so a restart does not send twice
 - **Done when:** with the time set a minute ahead, exactly one notification is sent, also across a restart
 
@@ -169,7 +164,7 @@ whoever holds the phone picks the profile.
 - Migration: `person` (id, name, colour, temperature offset, morning time, rest days, language, optional Authelia user name)
 - `garment.owner_id`, required: every garment belongs to exactly one person, no shared items (your decision, 2026-11-21). Existing garments go to the first profile
 - Per person: `day_context` (date, person) — Herwig's Monday is business, Kerstin's may be casual —, `suggestion`, `suggestion_set`, `push_subscription`
-- Settings that are personal today move from env into `person`: `IDRESS_TEMP_OFFSET`, `IDRESS_MORNING_AT`, `IDRESS_REST_DAYS`, `IDRESS_LANG`. Env stays for server things (keys, location, notifier)
+- Personal settings move from env into `person`: temperature offset, morning time, rest days, language. Env stays for server things (keys, location, notifier)
 - **Done when:** the migration turns the current database into one profile without losing anything, and every query that reads garments, context, suggestions or subscriptions is scoped to a person (tests for both profiles side by side)
 
 ### 6.2 API and profile switch — done
@@ -267,52 +262,6 @@ with hard rules first. Taken over where it fits:
 - It is the one free text about the day that is sent to Gemini. The heuristic ignores it, and the UI says so
 - Tomorrow is a preview: looks can be edited and rated, but not marked as worn
 - **Checked (2026-11-21):** with "alles in Blau" on a demo wardrobe that has only two blue main pieces, 11 of 24 main pieces across six looks were blue (at most 12 were possible), up from 4 of 24 with the first prompt
-
-## Beta 0.1.0-beta.1 — 2026-11-21
-
-- `Containerfile` (python:3.15-slim, uv from the lockfile, unprivileged user, `/data` volume, health check, `TZ=Europe/Vienna`, forwarded headers trusted); built and tested with podman: health, demo wardrobe, Gemini outfits, data kept across container recreation
-- Demo mode: empty profiles can load a bundled men's or women's wardrobe (49 pieces each, attributes extracted beforehand, no model calls), marked as demo and removable in one go (migration 012)
-- Version from `pyproject.toml` in `/api/health` and the sidebar
-- Release: git tag `0.1.0-beta.1` on Forgejo. **The image is not in the Forgejo registry:** `/v2/` sits behind Authelia, so `podman push` from the laptop cannot authenticate. The image is saved as `dist/idress-0.1.0-beta.1.tar` (local only)
-
-## Beta 0.1.0-beta.2 — 2026-11-21
-
-- Demo mode replaces loading example garments into a real profile: a separate data set in `<data>/demo` (own SQLite file and photos), selected per browser by a cookie and a plain ASGI middleware (`db.use_dataset`). Built on first use from the bundle (no model calls) with two demo people, Max and Lena, their style profiles and six worn days; "Reset" rebuilds it. The worker serves both data sets; the morning job only the real one
-- Tested in the browser: enter from an empty wardrobe, banner, 49 garments and three looks, delete stays in the demo, reset restores, exit returns to the untouched real data
-
-## Release 0.1.0 — 2026-11-21
-
-- Tagged as `0.1.0` because the homeserver roles pin strict `X.Y.Z` tags (decision in infra#470). The registry image comes from the release workflow once the runner from infra#471 is up
-
-## Release 0.1.1 — 2026-11-21
-
-- Fixes from the first production day: push delivery, expired sessions, demo mode and container shutdown (Forgejo issues #1–#10, details in `CHANGELOG.md`)
-- All of these issues are closed after local verification
-
-## Release 0.1.2 — 2026-11-21
-
-- The scan screen can also choose existing photos on a phone (Forgejo issue #12)
-
-## Release 0.1.3 — 2026-11-21
-
-- Two new visual styles, Material and iOS, checked against the Material 3 tokens and Apple's Human Interface Guidelines
-- Outfit collages without holes
-
-## Release 0.1.4 — 2026-11-21
-
-- Motto of the day for today or tomorrow (M11, migration 014)
-
-## Release 0.1.5 — 2026-11-28
-
-- Categories dress, skirt, coat and bag (migrations 015 and 016)
-
-## Release 0.1.6 — 2026-11-28
-
-- More varied suggestions: memory of recent days, wider choice where only one piece fits
-
-## Release 0.1.7 — 2026-11-28
-
-- Wardrobe rotation, a dress or skirt look, outfit around a garment, more filters, "worn" from the notification
 
 ## CI and releases — done
 

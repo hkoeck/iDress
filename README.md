@@ -4,8 +4,7 @@ Outfit suggestions from the weather, the day's dress code and your own
 photographed wardrobe. A PWA for the iPhone, a FastAPI backend, Gemini for
 reading the photos and composing outfits.
 
-- **[ROADMAP.md](ROADMAP.md)** — the working plan: decisions, open questions,
-  numbered steps with acceptance checks.
+- **[ROADMAP.md](ROADMAP.md)** — the working plan: decisions and numbered steps with acceptance checks.
 - **[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)** — the design and the
   reasons behind it.
 
