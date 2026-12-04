@@ -1,0 +1,92 @@
+# iDress — Design
+
+Why iDress is built the way it is. How to run and configure it is in
+[README.md](README.md), what changed per release in [CHANGELOG.md](CHANGELOG.md),
+and what comes next in the Forgejo issues and milestones of `hkoeck/iDress`.
+When a decision changes, rewrite it here.
+
+An installable web app (PWA) that suggests what to wear today from each
+person's photographed wardrobe, the weather and the day's dress code. Gemini
+reads the photos and composes the outfits.
+
+## Decisions
+
+| Topic | Decision | Why, and what was rejected |
+|---|---|---|
+| Build or adopt | **Build iDress, borrow ideas** | wardrowbe is too heavy for the homeserver (Next.js, Postgres, Redis, workers). Libre Closet is light but has no AI tagging, suggestions or dress code. wardrobe-hq and WardrobeManager are small manual catalogues. |
+| Borrowing code | wardrowbe (MIT): prompts and code may be reused with attribution. Libre Closet (AGPL): ideas only | License compatibility. |
+| Client | **PWA** on the home screen | Native iOS needs a Mac or xtool/rcodesign, a 10 GB Xcode SDK and weekly re-signing with a free Apple ID. The only real loss is a home-screen widget; a native app could use the same backend later, with its own bearer token, because ForwardAuth redirects API calls from apps to the login page. |
+| Stack | **Python 3.15 + FastAPI**, PWA as native ES modules without a build step, `uv` | Image handling (Pillow, pillow-heif) is first-class in Python. Two users, so runtime performance is irrelevant. |
+| Processes | **One container**: FastAPI serves the API and the PWA | Same origin, no CORS, one router, one image. |
+| Database | **SQLite (WAL)** through stdlib `sqlite3`, numbered SQL migrations via `PRAGMA user_version` | Two users, about a hundred garments each. Postgres would be a second container doing nothing; SQLAlchemy and Alembic were dropped for the same reason. |
+| Background jobs | **Job table in SQLite + in-process worker** | No Celery, no Redis. Jobs are Gemini calls of a few seconds. |
+| AI | **Gemini via AI Studio**, plain REST with `httpx`, no SDK; `gemini-flash-lite-latest` for extraction and composition, overridable per task | Plain REST keeps the image small. A bigger model only when a measurement shows a concrete failure: the lite model met every target on the sample set (`docs/eval/`). |
+| Auth | **Authelia ForwardAuth** in front of everything | A PWA is a browser context, so session cookies work. No token of its own and no bypass on `/api/*`. |
+| Profiles | **Persons without accounts**: whoever holds the phone picks the profile, each device remembers it, every request names the person (`X-Person`) | Two people share one installation. Every garment has exactly one owner, nothing is shared. Personal settings (temperature offset, morning time, rest days, language, style) live in the profile; env holds server settings only. |
+| Weather | **Open-Meteo**, feels-like temperature | Free, no key. |
+| Calendar | **Deferred**; the dress-code control covers it by hand | When it comes: CalDAV against iCloud, server-side, because browsers have no calendar API and EventKit only sees the device while the app is open. Fallback: an ICS subscription. |
+| Notifications | **Web Push from the PWA** (VAPID, `pywebpush`); `ntfy` and `log` stay as alternatives | The push comes from iDress with its own icon and opens the app. Needs iOS ≥ 16.4, HTTPS and the app on the home screen. |
+| Background removal | **Not now** | `rembg` needs `onnxruntime`, which has no Python 3.15 wheels; Gemini image models need billing (no free-tier quota on the key). Cut-outs come back when one of these changes; until then uniform tiles and manual cropping. |
+| Embeddings | **None** | Gemini reasons over extracted attributes. Visual similarity and duplicate detection are not problems yet; no speculative column. |
+| Languages | **Nothing language-dependent in the database** | Categories, patterns, seasons and colours are keys; reasons are a key plus parameters. The frontend translates (`static/i18n.js`, German and English). Exception: `subcategory` and colour names from Gemini are free text in the language active while scanning. |
+
+## Scanning
+
+Nobody waits for Gemini after each photo. The upload stores the file, answers
+`202` and queues an extraction job. Images get their EXIF orientation applied,
+the rest of the EXIF (GPS) stripped, and are resized to 1600 px plus a thumbnail.
+
+`gemini_raw` keeps the original extraction, so the whole wardrobe can be
+re-evaluated when the prompt improves, and corrections stay comparable to what
+the model said. Every new garment goes through the review queue (`confirmed_at`),
+because the suggestion rules rest on `warmth` and `formality`, the two fields a
+model misjudges most.
+
+## Dress code
+
+The dress code is derived, but visible and changeable with one tap. A wrong
+guess becomes a two-second correction instead of a wrong outfit with no
+visible reason. Both values are stored, `derived_formality` and
+`chosen_formality`, so systematic corrections show up and can become rules.
+
+Levels are the same scale as `formality`: 1 lounge, 2 casual, 3 smart casual,
+4 business, 5 formal. Sport is a separate axis, not a level, because a scale
+with sport in the middle cannot be ordered.
+
+## Suggestions
+
+**Stage 1, rules in Python.** Hard rules belong in code:
+- formality within one level of the chosen one
+- warmth windows per role (top, bottom, shoes, outer, accessory), shifted by
+  the person's temperature offset
+- above lounge, an outer layer below 17 °C or in rain, water-resistant in rain
+- tops, bottoms and one-pieces rest for the person's rest days after being worn
+- a role the rules leave empty gets the two closest pieces back as stopgaps,
+  ranked last and named in the UI
+
+**Stage 2, Gemini composes** three outfits from the candidates only, with a
+headline and a rationale. The answer is validated against the rules, and a
+broken answer falls back to the heuristic composer. Taste goes to the model:
+styling principles, rotation, the person's style (soft preferences, never
+filters), favourites, the last decisions as few-shot examples and the motto of
+the day. Sending the whole wardrobe would cost more and give worse outfits.
+
+The day's suggestions are stored per level and language and shown again until
+"New" is tapped; worn outfits stay pinned.
+
+## Privacy
+
+Gemini gets abstracted context: temperatures, rain, dress-code level, season.
+Calendar titles never leave the house. The motto is the only free text about
+the day that is sent, and the UI says so.
+
+## Production
+
+One container on the homeserver behind Traefik and Authelia, with `/data` as
+the only volume (SQLite, photos, VAPID key). A tag `X.Y.Z` makes Forgejo Actions
+test, build and push the image to the Forgejo registry; the homeserver pins the
+tag. The service itself (role `idress`, image pin, backups, secrets) lives in
+the homeserver repos and is changed only through a ticket there
+(`/issue-create homeserver`). Two constraints for that side: secrets go in via
+`env_file`, because systemd `Environment=` splits JSON values; and a backup
+must take a consistent SQLite dump, never a copy of the live file.

@@ -1,6 +1,6 @@
 """Day context: weather, events, derived dress-code level.
 
-No calendar is connected yet (CalDAV is deferred, see ROADMAP.md); the level
+No calendar is connected yet (CalDAV is deferred, see DESIGN.md); the level
 starts from each person's usual workday or weekend level. Weather comes from
 Open-Meteo, with mock values as a fallback when there is no network.
 

@@ -1,7 +1,7 @@
 """SQLite access.
 
 stdlib `sqlite3` on purpose: a single user, a handful of tables, and SQLite
-for good (see the decision in ROADMAP.md).
+for good (see the decision in DESIGN.md).
 """
 
 import contextlib

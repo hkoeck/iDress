@@ -4,9 +4,9 @@ Outfit suggestions from the weather, the day's dress code and your own
 photographed wardrobe. A PWA for the iPhone, a FastAPI backend, Gemini for
 reading the photos and composing outfits.
 
-- **[ROADMAP.md](ROADMAP.md)** — the working plan: decisions and numbered steps with acceptance checks.
-- **[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)** — the design and the
-  reasons behind it.
+- **[DESIGN.md](DESIGN.md)** — the decisions and the reasons behind them.
+- **[CHANGELOG.md](CHANGELOG.md)** — what changed per release.
+- What comes next: the issues and milestones of `hkoeck/iDress` in Forgejo.
 
 ## Run it
 
@@ -49,10 +49,10 @@ to each profile and are edited in the app.
 ## Container
 
 ```bash
-podman build --format docker -t idress:0.1.0-beta.1 .
+podman build --format docker -t idress:dev .
 cp deploy/idress.env.example idress.env   # fill in the key and URLs
 podman run -d --name idress -p 8099:8099 -v idress-data:/data \
-  --env-file idress.env idress:0.1.0-beta.1
+  --env-file idress.env idress:dev
 ```
 
 One container serves API and PWA on port 8099; all state (SQLite, photos,
