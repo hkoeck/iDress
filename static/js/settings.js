@@ -230,6 +230,7 @@ export function openPersonPicker({ firstStart = false } = {}) {
   $("#picker-close")?.addEventListener("click", () => { host.hidden = true; });
   $("#profile-form")?.addEventListener("submit", saveProfile);
   $("#demo-switch")?.addEventListener("click", () => setDemo(!inDemo()));
+  $("#seed-request")?.addEventListener("click", requestSeed);
   $("#open-style")?.addEventListener("click", () => { host.hidden = true; openStyleEditor(); });
   if (!firstStart && state.person) {
     renderLangSwitch();
@@ -371,7 +372,22 @@ export function renderAppSettings() {
       <div class="setting-row" id="push-row">
         <span>${t("settings.push")}<br><span class="muted" id="push-hint"></span></span>
         <div class="push-actions" id="push-actions"></div></div>
+      ${state.health?.seed_request ? `
+      <div class="setting-row"><span>${t("seed.title")}<br>
+          <span class="muted">${t("seed.hint")}</span></span>
+        <button class="btn btn-plain btn-compact" id="seed-request">${t("seed.button")}</button></div>` : ""}
     </div>`;
+}
+
+/* Preview only: replace this instance's data with a fresh copy of production. */
+export async function requestSeed() {
+  if (!confirm(t("seed.confirm"))) return;
+  try {
+    await api("/api/seed-request", { method: "POST", body: "{}" });
+    toast(t("seed.requested"), 8000);
+  } catch (error) {
+    toast(error.message);
+  }
 }
 
 export function renderStyleSwitch() {

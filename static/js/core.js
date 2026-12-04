@@ -85,12 +85,12 @@ export async function api(path, options = {}) {
 }
 
 export let toastTimer;
-export function toast(message) {
+export function toast(message, ms = 2200) {
   const el = $("#toast");
   el.textContent = message;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
 export const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>

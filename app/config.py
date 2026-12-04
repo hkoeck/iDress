@@ -34,6 +34,7 @@ class Settings:
     ntfy_password: str | None
     public_url: str | None
     vapid_subject: str | None
+    seed_request: bool
 
     @property
     def db_path(self) -> Path:
@@ -87,4 +88,7 @@ def get_settings() -> Settings:
         # Contact claim in Web Push requests ("mailto:..." or an https URL);
         # defaults to IDRESS_PUBLIC_URL.
         vapid_subject=env.get("IDRESS_VAPID_SUBJECT") or None,
+        # Preview only: the app may ask the host to reload the production data
+        # (POST /api/seed-request writes <data_dir>/.seed-request).
+        seed_request=env.get("IDRESS_SEED_REQUEST") == "1",
     )

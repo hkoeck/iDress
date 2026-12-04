@@ -29,7 +29,7 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("IDRESS_PERSONS", "Herwig,Kerstin")
     for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_COMPOSE_MODEL", "IDRESS_COMPOSER",
                  "IDRESS_NOTIFIER", "IDRESS_PUBLIC_URL", "IDRESS_VAPID_SUBJECT",
-                 "NTFY_URL", "NTFY_TOPIC", "NTFY_USER", "NTFY_PASSWORD"):
+                 "IDRESS_SEED_REQUEST", "NTFY_URL", "NTFY_TOPIC", "NTFY_USER", "NTFY_PASSWORD"):
         monkeypatch.delenv(name, raising=False)
     get_settings.cache_clear()
     yield get_settings()

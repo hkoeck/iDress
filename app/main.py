@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from http.cookies import SimpleCookie
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
@@ -72,7 +72,21 @@ def health() -> dict:
     return {"status": "ok", "version": settings.version, "demo": db.current_dataset() == "demo",
             "garments": count,
             "extractor": get_extractor().name, "composer": settings.composer,
-            "notifier": settings.notifier}
+            "notifier": settings.notifier, "seed_request": settings.seed_request}
+
+
+@app.post("/api/seed-request", status_code=202)
+def seed_request() -> dict:
+    """Ask the host to replace the preview data with a copy of production.
+
+    Only the preview sets IDRESS_SEED_REQUEST=1; elsewhere the route answers 404.
+    A host path unit watches the file, stops the container and reseeds it.
+    """
+    settings = get_settings()
+    if not settings.seed_request:
+        raise HTTPException(404, "Not Found")
+    (settings.data_dir / ".seed-request").touch()
+    return {"requested": True}
 
 
 @app.api_route("/", methods=["GET", "HEAD"])  # site monitors probe with HEAD

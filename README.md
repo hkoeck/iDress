@@ -86,6 +86,9 @@ pushes it as `forgejo.home.int.hkoeck.com/hkoeck/idress:preview`
 homeserver's preview instance (infra#482) picks up a new `:preview` within
 about two minutes at `https://idress-preview.home.int.hkoeck.com`, with its own
 data and `fake` + `heuristic` by default (never the production Gemini key).
+Its profile menu offers "Produktionsdaten neu laden", which replaces the preview
+data with a fresh copy of production (only with `IDRESS_SEED_REQUEST=1`, which
+production never sets).
 
 ```bash
 git push origin HEAD:preview            # current commit
