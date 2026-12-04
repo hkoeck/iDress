@@ -1,7 +1,6 @@
 # Lint and tests on every push to main. No pull_request trigger on purpose:
-# the runner uses the host executor, and steps there can reach Forgejo's port
-# 3000, which trusts the Remote-User header, so code from a pull request must
-# never run on it.
+# the runner uses the host executor, so code from a pull request must never
+# run on it: a host step runs on the server as the runner user.
 # Runner contract: infra#471 (label "podman": git, rootless podman, network).
 # ruff and pytest stay inside a container: never --network=host, never run
 # repository code or its dependencies directly in a host step.
