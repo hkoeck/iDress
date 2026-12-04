@@ -1,0 +1,45 @@
+# Preview: on a push to branch "preview", test, build the image and push it to
+# the Forgejo registry as idress:preview. The homeserver's preview instance
+# (idress-preview, infra#482) pulls that tag; releases stay on X.Y.Z tags.
+# No pull_request trigger on purpose: the runner uses the host executor, so
+# code from a pull request must never run on it: a host step runs on the
+# server as the runner user.
+# Runner contract: infra#471 (label "podman"; secrets.REGISTRY_TOKEN may push
+# to hkoeck's packages).
+name: preview
+
+on:
+  push:
+    branches: [preview]
+
+env:
+  REGISTRY: forgejo.home.int.hkoeck.com
+  IMAGE: forgejo.home.int.hkoeck.com/hkoeck/idress
+
+jobs:
+  image:
+    runs-on: podman
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ruff and pytest
+        run: |
+          podman run --rm -v "$PWD":/src:Z -w /src docker.io/library/python:3.15-slim \
+            sh -c 'pip install --quiet uv && uv sync --frozen && uv run ruff check && uv run pytest -q'
+
+      - name: build
+        run: |
+          podman build --format docker \
+            --label org.opencontainers.image.version=preview \
+            --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
+            --label org.opencontainers.image.source="${{ github.server_url }}/${{ github.repository }}" \
+            -t "$IMAGE:preview" .
+
+      - name: push
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | podman login --username hkoeck --password-stdin "$REGISTRY"
+          podman push --digestfile digest "$IMAGE:preview"
+          echo "pushed $IMAGE:preview @ $(cat digest)"
+          podman logout "$REGISTRY"

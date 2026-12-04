@@ -70,11 +70,30 @@ CI and releases run on Forgejo Actions (runner: infra#471):
 - every push to `main`: `ruff` and `pytest` (`.forgejo/workflows/ci.yml`)
 - a tag `X.Y.Z`: tests, image build, push to
   `forgejo.home.int.hkoeck.com/hkoeck/idress:X.Y.Z` (`.forgejo/workflows/release.yml`)
+- a push to `preview`: tests, image build, push to `…/idress:preview` (see below)
 
 To release: set `version` in `pyproject.toml`, add a `CHANGELOG.md` entry, commit,
 then `git tag -a X.Y.Z -m "…" && git push origin X.Y.Z`. The workflow refuses a tag
 that does not match the version in `pyproject.toml`. An existing tag can be
 rebuilt by starting the release workflow by hand with that tag.
+
+### Preview
+
+Web Push and the installed iPhone PWA need HTTPS, so they cannot be tested with
+`run-dev.sh`. A push to the branch `preview` runs the tests, builds the image and
+pushes it as `forgejo.home.int.hkoeck.com/hkoeck/idress:preview`
+(`.forgejo/workflows/preview.yml`); a failing test publishes nothing. The
+homeserver's preview instance (infra#482) picks up a new `:preview` within
+about two minutes at `https://idress-preview.home.int.hkoeck.com`, with its own
+data and `fake` + `heuristic` by default (never the production Gemini key).
+
+```bash
+git push origin HEAD:preview            # current commit
+git push --force origin <commit>:preview  # any commit, e.g. back to main
+```
+
+`preview` is a deploy branch without history of its own; releases still come
+only from `X.Y.Z` tags.
 
 ## Test
 
