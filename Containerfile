@@ -2,7 +2,9 @@
 # Build:  podman build --format docker -t idress:<version> .   (docker format keeps HEALTHCHECK)
 # Run:    podman run -d -p 8099:8099 -v idress-data:/data --env-file idress.env idress:<version>
 
-FROM docker.io/library/python:3.15-slim
+# Pinned to the patch release and the same base as f1-board, so the host shares
+# its layers; CI tests on the same tag. A base bump ships with the next release.
+FROM docker.io/library/python:3.15.2-slim
 
 # tzdata: the morning notification and "today" follow local time (TZ).
 RUN apt-get update \

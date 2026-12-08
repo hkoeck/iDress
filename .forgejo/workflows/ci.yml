@@ -15,7 +15,7 @@ jobs:
     runs-on: podman
     steps:
       - uses: actions/checkout@v4
-      - name: ruff and pytest in python:3.15-slim
+      - name: ruff and pytest in python:3.15.2-slim
         run: |
-          podman run --rm -v "$PWD":/src:Z -w /src docker.io/library/python:3.15-slim \
+          podman run --rm -v "$PWD":/src:Z -w /src docker.io/library/python:3.15.2-slim \
             sh -c 'pip install --quiet uv && uv sync --frozen && uv run ruff check && uv run pytest -q'
