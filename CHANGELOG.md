@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9 — 2026-12-08
+
+- After an update, the installed app loads the new version. Before, phones kept running the old app files from the browser cache, so frontend changes did not arrive and the 0.1.8 overview never appeared (#28)
+- The settings show the app version, so it is visible on phones too, not only in the desktop sidebar (#27)
+- A fresh device no longer shows the "what's new" overview on its first start when a profile is picked automatically (#24)
+
+**Upgrade:** no migration and no configuration changes. Static files now send `Cache-Control: no-cache`. A device that still holds files from an earlier release runs the old frontend once more on the first start after the update and the new one from the next start. The image is built on `python:3.15.2-slim`.
+
 ## 0.1.8 — 2026-12-08
 
 - Suggestions vary more. The AI is offered the pieces that suit the day and have not been suggested for the longest time. On cold days that means the warm pieces take turns (#22)
