@@ -23,6 +23,8 @@ import {
 /* ------------------------------------------------------------------- Setup */
 
 export function init() {
+  // Read before loadPersons() runs: it may pick a profile on a fresh device.
+  const knownDevice = hasChosenProfile();
   setLang(lang);
   applyStaticStrings();
   renderLangSwitch();
@@ -99,7 +101,7 @@ export function init() {
     $("#sidebar-foot").textContent = t("foot.status", {
       extractor: health.extractor, count: health.garments, version: health.version,
     });
-    showWhatsNew(health.version);
+    showWhatsNew(health.version, knownDevice);
   }).catch(() => {});
 
   $$(".avatar-button").forEach((button) => {
@@ -127,22 +129,25 @@ export function init() {
   }
 }
 
-/* What's new, once per device after an update. A device that has never
- * chosen a profile is a fresh install: nothing is new to it. A version without
- * notes in i18n.js shows nothing. */
-export function showWhatsNew(version) {
+/* What's new, once per device after an update. A device that had no chosen
+ * profile when the app started is a fresh install: nothing is new to it, even
+ * if a profile is picked for it automatically while the app loads. A version
+ * without notes in i18n.js shows nothing. */
+export function showWhatsNew(version, knownDevice) {
   const notes = `whatsnew.${version}`;
   let seen;
-  let known;
   try {
     seen = localStorage.getItem("idress.seen_version");
-    known = localStorage.getItem("idress.person") !== null;
     localStorage.setItem("idress.seen_version", version);
   } catch { return; /* private mode */ }
-  if (seen === version || (seen === null && !known) || t(notes) === notes) return;
+  if (seen === version || (seen === null && !knownDevice) || t(notes) === notes) return;
   const items = t(notes).split("\n").map((line) => `<li>${escapeHtml(line)}</li>`).join("");
   openModal(`<h2 class="picker-title">${t("whatsnew.title", { version: escapeHtml(version) })}</h2>
     <ul class="whatsnew">${items}</ul>`, t("whatsnew.ok"));
+}
+
+function hasChosenProfile() {
+  try { return localStorage.getItem("idress.person") !== null; } catch { return false; }
 }
 
 document.addEventListener("DOMContentLoaded", init);
