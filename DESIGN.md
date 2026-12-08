@@ -70,6 +70,10 @@ broken answer falls back to the heuristic composer. Taste goes to the model:
 styling principles, rotation, the person's style (soft preferences, never
 filters), favourites, the last decisions as few-shot examples and the motto of
 the day. Sending the whole wardrobe would cost more and give worse outfits.
+The model sees at most eight pieces per category: of those that suit the day
+(on cold days the warm ones), the pieces not suggested for longest. The style
+only breaks ties there; ranked first, an avoided pattern once kept the same
+eight tops on screen every day.
 
 The day's suggestions are stored per level and language and shown again until
 "New" is tapped; worn outfits stay pinned.

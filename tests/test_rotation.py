@@ -22,6 +22,31 @@ def test_preselect_rotates_and_keeps_favourites_and_the_anchor():
     assert ids == {1, 2, *range(5, 13)}  # unseen ones, plus favourite and anchor
 
 
+def test_preselect_rotates_past_an_avoided_pattern():
+    # 8 avoided pieces never shown, 4 others shown yesterday: rotation wins (#22).
+    tops = [piece(i, "top", pattern="solid" if i <= 8 else "printed") for i in range(1, 13)]
+    seen = {i: "2026-12-07" for i in range(9, 13)}
+    style = {"patterns_avoid": ["solid"]}
+    assert {g["id"] for g in preselect(tops, COND, seen, style)} == set(range(1, 9))
+
+
+def test_preselect_keeps_warm_pieces_on_cold_days():
+    cold = Conditions(temperature=-5.0, wet=False, level=3, season="winter")
+    light = [piece(i, "top", warmth=2) for i in range(1, 9)]  # never shown
+    warm = [piece(i, "top", warmth=3) for i in range(9, 19)]
+    seen = {g["id"]: "2026-12-07" for g in warm}
+    ids = {g["id"] for g in preselect(light + warm, cold, seen)}
+    assert ids <= {g["id"] for g in warm} and len(ids) == 8
+    # Above the cold threshold the light ones rotate in as usual.
+    assert {g["id"] for g in preselect(light + warm, COND, seen)} == set(range(1, 9))
+
+
+def test_preselect_puts_slightly_light_pieces_last():
+    shoes = [piece(i, "shoes") for i in range(1, 9)] + [piece(9, "shoes", _lighter=True)]
+    seen = {i: "2026-12-07" for i in range(1, 9)}
+    assert 9 not in {g["id"] for g in preselect(shoes, COND, seen)}
+
+
 def test_one_look_uses_a_dress_or_skirt():
     wardrobe = [piece(1, "top"), piece(2, "bottom"), piece(3, "shoes"), piece(4, "outer"),
                 piece(5, "skirt")]

@@ -78,6 +78,12 @@ MIN_CHOICES = 3
 # The model sees at most this many pieces per category, the longest unseen
 # first; with the whole wardrobe it keeps reaching for the same ones.
 PRESELECT_PER_CATEGORY = 8
+# Below this temperature the model takes warm clothes, so light tops, bottoms
+# and one-pieces (below WARM_FROM) come after the warmer ones in the
+# preselection. Otherwise the rotation fills the slots with T-shirts it never uses.
+COLD_BELOW = 3
+WARM_FROM = 3
+WARM_ROLES = {"top", "bottom", "onepiece"}
 # One look of the day uses one of these when the weather and dress code allow.
 DRESS_CATEGORIES = ("dress", "skirt")
 
@@ -284,15 +290,23 @@ def preselect(candidates: list[dict], cond: Conditions, last_seen: dict[int, str
               style: dict | None = None, anchor: int | None = None) -> list[dict]:
     """Rotate the wardrobe: per category the pieces not suggested for longest.
 
-    Favourites and the anchor always stay. `last_seen` maps ids to ISO dates.
+    Rotation runs among the pieces that suit the day: stopgaps, slightly light
+    pieces and, on cold days, light clothes come last. The style is a soft
+    preference, so an avoided colour or pattern only loses ties. Favourites and
+    the anchor always stay. `last_seen` maps ids to ISO dates.
     """
+    def too_light(garment: dict) -> bool:
+        return (cond.temperature < COLD_BELOW and role_of(garment) in WARM_ROLES
+                and garment["warmth"] < WARM_FROM)
+
     groups: dict[str, list[dict]] = {}
     for garment in candidates:
         groups.setdefault(garment["category"], []).append(garment)
     keep = set()
     for items in groups.values():
         items = sorted(items, key=lambda g: (
-            g.get("_relaxed", False), max(style_rank(g, style), 0), last_seen.get(g["id"], ""),
+            g.get("_relaxed", False), g.get("_lighter", False), too_light(g),
+            last_seen.get(g["id"], ""), max(style_rank(g, style), 0),
             abs(g["formality"] - cond.level), g["wear_count"], g["id"]))
         keep.update(g["id"] for g in items[:PRESELECT_PER_CATEGORY])
         keep.update(g["id"] for g in items if g.get("favorite") or g["id"] == anchor)
