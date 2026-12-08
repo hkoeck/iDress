@@ -376,6 +376,8 @@ export function renderAppSettings() {
       <div class="setting-row"><span>${t("seed.title")}<br>
           <span class="muted">${t("seed.hint")}</span></span>
         <button class="btn btn-plain btn-compact" id="seed-request">${t("seed.button")}</button></div>` : ""}
+      <div class="setting-row"><span>${t("settings.version")}</span>
+        <span class="muted" id="app-version">${escapeHtml(state.health?.version ?? "")}</span></div>
     </div>`;
 }
 
