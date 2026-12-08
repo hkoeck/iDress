@@ -11,6 +11,7 @@ completely.
 
 import json
 import logging
+import time
 from collections import OrderedDict
 from typing import Any
 
@@ -225,28 +226,41 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     return sorted(items, key=lambda item: order[item["role"]])
 
 
+# Gemini answers 503 when the model is overloaded and 429 when the quota is
+# full; a second try a moment later usually works. No retry after a timeout:
+# the user is already waiting on screen.
+RETRY_DELAY_S = 2
+
+
 class GeminiComposer:
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str, client: httpx.Client | None = None):
+    def __init__(self, api_key: str, model: str, client: httpx.Client | None = None,
+                 retry_delay: float = RETRY_DELAY_S):
         self.api_key = api_key
         self.model = model
         self.client = client or httpx.Client(timeout=45)
+        self.retry_delay = retry_delay
         self._cache: OrderedDict[tuple, list[dict]] = OrderedDict()
 
     def propose(self, prompt: str) -> Proposal:
-        response = self.client.post(
-            f"{API_BASE}/models/{self.model}:generateContent",
-            json={
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {
-                    "responseMimeType": "application/json",
-                    "responseSchema": gemini_schema(Proposal),
-                    "temperature": 0.7,
-                },
+        body = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseSchema": gemini_schema(Proposal),
+                "temperature": 0.7,
             },
-            headers={"x-goog-api-key": self.api_key},
-        )
+        }
+        for attempt in range(2):
+            response = self.client.post(
+                f"{API_BASE}/models/{self.model}:generateContent",
+                json=body, headers={"x-goog-api-key": self.api_key},
+            )
+            if attempt or not (response.status_code == 429 or response.status_code >= 500):
+                break
+            log.info("Gemini answered %s, trying once more", response.status_code)
+            time.sleep(self.retry_delay)
         response.raise_for_status()
         return Proposal.model_validate_json(response_text(response.json()))
 

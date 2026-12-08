@@ -28,7 +28,7 @@ def composer(handler, calls=None):
         return handler(request)
 
     client = httpx.Client(transport=httpx.MockTransport(counting))
-    return GeminiComposer("test-key", "test-model", client=client)
+    return GeminiComposer("test-key", "test-model", client=client, retry_delay=0)
 
 
 def answer(outfits):
@@ -81,6 +81,20 @@ def test_failures_fall_back_to_the_heuristic(response):
     outfits, source = composer(lambda r: response).compose(CANDIDATES, COND, WEATHER, "en")
     assert source == "heuristic"
     assert outfits
+
+
+def test_an_overloaded_model_is_asked_once_more():
+    calls, replies = [], [httpx.Response(503, json={}), httpx.Response(200, json=RECORDED)]
+    _, source = composer(lambda r: replies.pop(0), calls).compose(CANDIDATES, COND, WEATHER, "de")
+    assert (source, len(calls)) == ("gemini", 2)
+
+
+@pytest.mark.parametrize("status, requests", [(503, 2), (429, 2), (400, 1)])
+def test_retry_only_for_overload_and_quota(status, requests):
+    calls = []
+    _, source = composer(lambda r: httpx.Response(status, json={}), calls).compose(
+        CANDIDATES, COND, WEATHER, "de")
+    assert (source, len(calls)) == ("heuristic", requests)
 
 
 def test_answers_are_cached_until_refresh():
