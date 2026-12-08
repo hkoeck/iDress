@@ -539,6 +539,8 @@ h1, h2, h3, p { margin: 0; }
           box-shadow: var(--shadow-sheet); }
 .picker-title { font-family: var(--font-display); font-weight: var(--display-weight);
                 letter-spacing: var(--display-tracking); font-size: 26px; }
+.whatsnew { text-align: left; margin: 0; padding-left: 1.2em; line-height: 1.45; }
+.whatsnew li + li { margin-top: 8px; }
 .picker-list { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; }
 .picker-person { display: grid; justify-items: center; gap: 8px; font-size: 15px; font-weight: 650;
                  padding: 10px 14px; border-radius: var(--r-md); }

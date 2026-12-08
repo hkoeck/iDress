@@ -135,10 +135,10 @@ export function wireDemoButton(host) {
 
 /* ------------------------------------------------------------------ Modal */
 
-export function openModal(html) {
+export function openModal(html, closeLabel = t("scan.cancel")) {
   const host = $("#modal");
   host.innerHTML = `<div class="picker">${html}
-    <button class="btn btn-plain" id="modal-close">${t("scan.cancel")}</button></div>`;
+    <button class="btn btn-plain" id="modal-close">${closeLabel}</button></div>`;
   host.hidden = false;
   $("#modal-close").onclick = closeModal;
   host.onclick = (event) => { if (event.target === host) closeModal(); };

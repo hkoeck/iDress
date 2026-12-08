@@ -2,7 +2,7 @@
 
 import { applyStaticStrings, lang, setLang, t } from "/static/i18n.js";
 import {
-  $, $$, api, inDemo, setDemo, state, toast
+  $, $$, api, escapeHtml, inDemo, openModal, setDemo, state, toast
 } from "/static/js/core.js";
 import {
   setTab, tabFromHash, updateNavbar
@@ -99,6 +99,7 @@ export function init() {
     $("#sidebar-foot").textContent = t("foot.status", {
       extractor: health.extractor, count: health.garments, version: health.version,
     });
+    showWhatsNew(health.version);
   }).catch(() => {});
 
   $$(".avatar-button").forEach((button) => {
@@ -124,6 +125,24 @@ export function init() {
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
+}
+
+/* What's new, once per device after an update. A device that has never
+ * chosen a profile is a fresh install: nothing is new to it. A version without
+ * notes in i18n.js shows nothing. */
+export function showWhatsNew(version) {
+  const notes = `whatsnew.${version}`;
+  let seen;
+  let known;
+  try {
+    seen = localStorage.getItem("idress.seen_version");
+    known = localStorage.getItem("idress.person") !== null;
+    localStorage.setItem("idress.seen_version", version);
+  } catch { return; /* private mode */ }
+  if (seen === version || (seen === null && !known) || t(notes) === notes) return;
+  const items = t(notes).split("\n").map((line) => `<li>${escapeHtml(line)}</li>`).join("");
+  openModal(`<h2 class="picker-title">${t("whatsnew.title", { version: escapeHtml(version) })}</h2>
+    <ul class="whatsnew">${items}</ul>`, t("whatsnew.ok"));
 }
 
 document.addEventListener("DOMContentLoaded", init);
