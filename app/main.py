@@ -112,4 +112,18 @@ def service_worker() -> Response:
                     headers={"Cache-Control": "no-cache"})
 
 
-app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+class ShellStaticFiles(StaticFiles):
+    """Static files the browser must revalidate before each use.
+
+    Without Cache-Control, browsers apply heuristic freshness and keep running the
+    old JavaScript after an update. With no-cache they ask with the ETag first,
+    which costs a 304 per file on the LAN.
+    """
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/static", ShellStaticFiles(directory=STATIC_DIR), name="static")

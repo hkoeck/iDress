@@ -26,7 +26,9 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(ASSETS)));
+  // "reload" bypasses the HTTP cache, so a new worker never stores stale files.
+  const fresh = ASSETS.map((url) => new Request(url, { cache: "reload" }));
+  event.waitUntil(caches.open(SHELL).then((cache) => cache.addAll(fresh)));
   self.skipWaiting();
 });
 

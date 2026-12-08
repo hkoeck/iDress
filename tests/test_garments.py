@@ -153,6 +153,20 @@ def test_index_and_service_worker_are_served(client):
     assert "javascript" in response.headers["content-type"]
 
 
+def test_static_files_are_revalidated(client):
+    # Without Cache-Control, phones kept the old JavaScript after an update (#28).
+    response = client.get("/static/js/app.js")
+    assert response.headers["cache-control"] == "no-cache"
+    again = client.get("/static/js/app.js", headers={"If-None-Match": response.headers["etag"]})
+    assert again.status_code == 304
+
+
+def test_service_worker_installs_past_the_http_cache(client):
+    source = client.get("/sw.js").text
+    assert 'cache: "reload"' in source
+    assert "cache.addAll(fresh)" in source
+
+
 def test_jpeg_helper_produces_an_image():
     assert jpeg_bytes().startswith(b"\xff\xd8")
 
