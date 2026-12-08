@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8 — 2026-12-08
+
+- Suggestions vary more. The AI is offered the pieces that suit the day and have not been suggested for the longest time. On cold days that means the warm pieces take turns (#22)
+- The style profile is a preference, not a filter. Before, a "rather not" pattern that covered most of the wardrobe kept the same eight tops in the selection every day (#22)
+- When Gemini is briefly overloaded (503) or rate-limited (429), the app asks once more before falling back to plain suggestions (#23)
+- After an update, the app shows once per device what is new, in its language. A fresh install shows nothing (#24)
+
+**Upgrade:** no migration and no configuration changes. The app shell changes, so installed apps update their cached files on the next start.
+
 ## 0.1.7 — 2026-11-28
 
 - **Outfit with this piece:** open a garment and let the app build today's look around it

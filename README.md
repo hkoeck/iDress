@@ -72,7 +72,9 @@ CI and releases run on Forgejo Actions (runner: infra#471):
   `forgejo.home.int.hkoeck.com/hkoeck/idress:X.Y.Z` (`.forgejo/workflows/release.yml`)
 - a push to `preview`: tests, image build, push to `…/idress:preview` (see below)
 
-To release: set `version` in `pyproject.toml`, add a `CHANGELOG.md` entry, commit,
+To release: set `version` in `pyproject.toml` (and `uv lock`), add a `CHANGELOG.md` entry
+and the in-app notes `whatsnew.X.Y.Z` in `static/i18n.js` (German and English; a test
+checks them), commit,
 then `git tag -a X.Y.Z -m "…" && git push origin X.Y.Z`. The workflow refuses a tag
 that does not match the version in `pyproject.toml`. An existing tag can be
 rebuilt by starting the release workflow by hand with that tag.
