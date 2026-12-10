@@ -27,7 +27,6 @@ const STRINGS = {
     "day.tomorrow": "Morgen",
     "motto.placeholder": "Motto des Tages, z. B. alles in Blau",
     "motto.clear": "Motto entfernen",
-    "motto.not_applied": "Das Motto wirkt nur bei KI-Vorschlägen. Diese Looks sind ohne Motto entstanden.",
 
     "formality.1": "Lounge",
     "formality.2": "Casual",
@@ -60,9 +59,8 @@ const STRINGS = {
     "decision.why": "Warum nicht? (optional, hilft beim nächsten Mal)",
     "toast.worn": "Eingetragen",
     "toast.noted": "Gemerkt",
-    "outfit.source.gemini": "Zusammengestellt von Gemini.",
-    "outfit.source.mixed": "Teils von Gemini, teils automatisch.",
-    "outfit.source.heuristic": "Automatisch zusammengestellt.",
+    "compose.failed": "Gemini ist gerade nicht erreichbar ({error}).",
+    "outfit.retry": "Erneut versuchen",
     "outfit.no_match": "Keine passende Kombination aus {count} Kandidaten. Für diese Stufe fehlen Teile.",
     "outfit.candidates": "{count} von {total} Teilen passen zu Wetter und Stufe.",
 
@@ -360,7 +358,6 @@ const STRINGS = {
     "day.tomorrow": "Tomorrow",
     "motto.placeholder": "Motto for the day, e.g. all in blue",
     "motto.clear": "Remove motto",
-    "motto.not_applied": "The motto only shapes AI suggestions. These looks were made without it.",
 
     "formality.1": "Lounge",
     "formality.2": "Casual",
@@ -393,9 +390,8 @@ const STRINGS = {
     "decision.why": "Why not? (optional, helps next time)",
     "toast.worn": "Logged",
     "toast.noted": "Noted",
-    "outfit.source.gemini": "Put together by Gemini.",
-    "outfit.source.mixed": "Partly by Gemini, partly automatic.",
-    "outfit.source.heuristic": "Put together automatically.",
+    "compose.failed": "Gemini can't be reached right now ({error}).",
+    "outfit.retry": "Try again",
     "outfit.no_match": "No workable combination among {count} candidates. Items are missing for this level.",
     "outfit.candidates": "{count} of {total} items match the weather and level.",
 

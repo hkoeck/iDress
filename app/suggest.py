@@ -1,8 +1,10 @@
-"""Outfit suggestions, stage 1 and the heuristic composer.
+"""Outfit suggestions, stage 1 and the rule-based composer behind `fake`.
 
 Stage 1 (plan §7) filters the wardrobe with hard rules in Python: weather,
-dress-code level, status. Stage 2 composes outfits from the candidates; the
-heuristic here is the fallback for the Gemini composer.
+dress-code level, status. Stage 2 composes outfits from the candidates: Gemini
+in production. The rule-based composer here serves the `fake` composer (tests,
+development, preview) and tells whether a complete outfit is possible at all;
+its outfits are never shown in place of Gemini's.
 """
 
 import datetime as dt
@@ -84,9 +86,6 @@ PRESELECT_PER_CATEGORY = 8
 COLD_BELOW = 3
 WARM_FROM = 3
 WARM_ROLES = {"top", "bottom", "onepiece"}
-# One look of the day uses one of these when the weather and dress code allow.
-DRESS_CATEGORIES = ("dress", "skirt")
-
 # Below this an outer layer belongs to a complete outfit; in rain always.
 OUTER_BELOW = 17
 # Rain jackets are worn in warm rain too, as long as they are not warm themselves.
@@ -311,23 +310,6 @@ def preselect(candidates: list[dict], cond: Conditions, last_seen: dict[int, str
         keep.update(g["id"] for g in items[:PRESELECT_PER_CATEGORY])
         keep.update(g["id"] for g in items if g.get("favorite") or g["id"] == anchor)
     return [g for g in candidates if g["id"] in keep]
-
-
-def with_dress_look(outfits: list[dict], candidates: list[dict], cond: Conditions,
-                    count: int, style: dict | None, recent: dict[int, int] | None) -> list[dict]:
-    """Make sure one look uses a dress or skirt, if one fits the day."""
-    fitting = [g for g in candidates
-               if g["category"] in DRESS_CATEGORIES and not g.get("_relaxed")]
-    if count < 2 or not outfits or not fitting or any(
-            item["category"] in DRESS_CATEGORIES for o in outfits for item in o["items"]):
-        return outfits
-    fitting.sort(key=lambda g: (
-        style_rank(g, style) + (recent or {}).get(g["id"], 0), g["wear_count"], g["id"]))
-    for garment in fitting:
-        look = compose_heuristic(candidates, cond, 1, style, recent, anchor=garment["id"])
-        if look:
-            return outfits[:count - 1] + look
-    return outfits
 
 
 def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,

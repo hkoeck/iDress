@@ -3,8 +3,9 @@ import datetime as dt
 import pytest
 
 from app import db
+from app.compose import build_prompt
 from app.notify import morning_notification
-from app.suggest import Conditions, compose_heuristic, preselect, with_dress_look
+from app.suggest import Conditions, compose_heuristic, preselect
 from tests.conftest import seed_garment
 
 COND = Conditions(temperature=12.0, wet=False, level=3, season="autumn")
@@ -47,14 +48,16 @@ def test_preselect_puts_slightly_light_pieces_last():
     assert 9 not in {g["id"] for g in preselect(shoes, COND, seen)}
 
 
-def test_one_look_uses_a_dress_or_skirt():
-    wardrobe = [piece(1, "top"), piece(2, "bottom"), piece(3, "shoes"), piece(4, "outer"),
-                piece(5, "skirt")]
-    looks = compose_heuristic(wardrobe[:4], COND)
-    changed = with_dress_look(looks, wardrobe, COND, 3, None, None)
-    assert 5 in {item["id"] for look in changed for item in look["items"]}
-    assert len(changed) <= 3
-    assert with_dress_look(looks, wardrobe[:4], COND, 3, None, None) == looks
+def test_the_prompt_asks_for_a_dress_or_skirt_look():
+    described = {"subcategory": "x", "pattern": "solid", "colors": []}
+    wardrobe = [piece(1, "top", **described), piece(2, "bottom", **described),
+                piece(3, "shoes", **described), piece(4, "outer", **described),
+                piece(5, "skirt", **described)]
+    weather = {"temp_min": 8, "temp_max": 14, "wind_max": 10}
+    ask = "At least one outfit uses a garment of category dress or skirt"
+    assert ask in build_prompt(wardrobe, COND, weather, "en", 3)
+    assert ask not in build_prompt(wardrobe[:4], COND, weather, "en", 3)
+    assert ask not in build_prompt(wardrobe, COND, weather, "en", 3, motto="all black")
 
 
 @pytest.mark.parametrize("category", ["top", "bottom", "dress", "skirt", "shoes", "coat",

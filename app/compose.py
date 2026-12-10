@@ -4,9 +4,10 @@ Gemini gets the candidates as structured attributes plus an abstracted day
 context (temperatures, rain, dress-code level, season); no event titles leave
 the house. The day's motto is the one free text about the day that is sent,
 because the wearer types it for exactly this purpose. The answer is checked
-against the same composition rules as the heuristic; whatever does not pass is
-replaced by heuristic outfits, and any failure falls back to the heuristic
-completely.
+against the composition rules; outfits that do not pass are dropped. Only
+Gemini composes: a failure or an answer without one valid outfit is a
+ComposeError, never a set from another engine. `fake` stands in for Gemini in
+tests, development and the preview instance.
 """
 
 import json
@@ -28,7 +29,6 @@ from .suggest import (
     outfit_roles,
     preselect,
     role_of,
-    with_dress_look,
 )
 
 log = logging.getLogger(__name__)
@@ -226,6 +226,21 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     return sorted(items, key=lambda item: order[item["role"]])
 
 
+class ComposeError(Exception):
+    """Gemini gave no usable outfits: an error, or none of its outfits passed the rules."""
+
+
+def failure_reason(exc: Exception) -> str:
+    """A short reason for the UI; the log keeps the whole error."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "timeout"
+    if isinstance(exc, httpx.HTTPError):
+        return "network error"
+    return "invalid answer"
+
+
 # Gemini answers 503 when the model is overloaded and 429 when the quota is
 # full; a second try a moment later usually works. No retry after a timeout:
 # the user is already waiting on screen.
@@ -271,19 +286,20 @@ class GeminiComposer:
                 recent: dict[int, int] | None = None,
                 last_seen: dict[int, str] | None = None,
                 anchor: int | None = None) -> tuple[list[dict], str]:
-        """Outfits and their source: `gemini`, `mixed` or `heuristic`."""
-        fallback = compose_heuristic(candidates, cond, count, style, recent, anchor)
-        if not motto and anchor is None:
-            fallback = with_dress_look(fallback, candidates, cond, count, style, recent)
-        if not fallback:
-            return [], "heuristic"  # not even one complete outfit is possible
+        """Gemini's valid outfits, possibly fewer than `count`, and the source `gemini`.
+
+        Raises ComposeError when Gemini fails or none of its outfits is valid.
+        """
+        # The rules alone tell when not even one complete outfit is possible.
+        if not compose_heuristic(candidates, cond, 1, anchor=anchor):
+            return [], self.name
 
         key = (cond, lang, count, tuple(sorted(
             (g["id"], g.get("updated_at"), g["wear_count"]) for g in candidates)),
             json.dumps(history, sort_keys=True), json.dumps(style, sort_keys=True), motto,
             tuple(sorted((recent or {}).items())), anchor)
         if not refresh and key in self._cache:
-            return self._cache[key], "gemini"
+            return self._cache[key], self.name
 
         by_id = {g["id"]: g for g in candidates}
         # A motto may ask for any piece, so it gets the whole wardrobe.
@@ -294,8 +310,8 @@ class GeminiComposer:
                 build_prompt(shown, cond, weather, lang, count, history, style, motto,
                              recent, anchor))
         except (httpx.HTTPError, ValidationError, ValueError, RuntimeError) as exc:
-            log.warning("composition fell back to the heuristic: %s", exc)
-            return fallback, "heuristic"
+            log.warning("composition failed: %s", exc)
+            raise ComposeError(failure_reason(exc)) from exc
 
         outfits, seen = [], set()
         for proposed in proposal.outfits[:count]:
@@ -311,49 +327,41 @@ class GeminiComposer:
                 seen.add(ids)
                 outfits.append({"items": items, "headline": proposed.headline.strip(),
                                 "rationale": proposed.rationale.strip()})
-        from_gemini = len(outfits)
+        if not outfits:
+            raise ComposeError("no proposed outfit passed the rules")
 
-        # Top up with heuristic outfits when Gemini's answer was short or broken.
-        for outfit in fallback:
-            ids = frozenset(item["id"] for item in outfit["items"])
-            if len(outfits) < count and ids not in seen:
-                seen.add(ids)
-                outfits.append(outfit)
-
-        if from_gemini == 0:
-            return outfits, "heuristic"
-        if from_gemini < len(outfits):
-            return outfits, "mixed"
         self._cache[key] = outfits
         while len(self._cache) > 64:
             self._cache.popitem(last=False)
-        return outfits, "gemini"
+        return outfits, self.name
 
 
-class HeuristicComposer:
-    name = "heuristic"
+class FakeComposer:
+    """Rule-based stand-in for Gemini: tests, development and the preview instance."""
+
+    name = "fake"
 
     def compose(self, candidates, cond, weather, lang, count=3, history=None, refresh=False,
                 style=None, motto="", recent=None, last_seen=None, anchor=None):
-        outfits = compose_heuristic(candidates, cond, count, style, recent, anchor)
-        if not motto and anchor is None:
-            outfits = with_dress_look(outfits, candidates, cond, count, style, recent)
-        return outfits, "heuristic"
+        return compose_heuristic(candidates, cond, count, style, recent, anchor), self.name
 
 
-_composer: GeminiComposer | HeuristicComposer | None = None
+COMPOSERS = ("gemini", "fake")
+_composer: GeminiComposer | FakeComposer | None = None
 
 
-def get_composer() -> GeminiComposer | HeuristicComposer:
+def get_composer() -> GeminiComposer | FakeComposer:
     """One composer per process, so the Gemini answer cache survives requests."""
     global _composer
     from .config import get_settings
 
     settings = get_settings()
     wanted = settings.composer
+    if wanted not in COMPOSERS:
+        raise RuntimeError(f"IDRESS_COMPOSER={wanted} is unknown; use gemini or fake")
     if wanted == "gemini" and not settings.gemini_api_key:
         raise RuntimeError("IDRESS_COMPOSER=gemini but GEMINI_API_KEY is not set")
     if _composer is None or _composer.name != wanted:
         _composer = (GeminiComposer(settings.gemini_api_key, settings.gemini_compose_model)
-                     if wanted == "gemini" else HeuristicComposer())
+                     if wanted == "gemini" else FakeComposer())
     return _composer

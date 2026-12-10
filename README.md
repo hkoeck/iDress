@@ -38,7 +38,7 @@ to each profile and are edited in the app.
 | `IDRESS_EXTRACTOR` | `fake` | `fake` or `gemini` |
 | `GEMINI_API_KEY` | – | AI Studio key |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | model for extraction |
-| `IDRESS_COMPOSER` | `heuristic` | `heuristic` or `gemini` for outfit composition |
+| `IDRESS_COMPOSER` | `fake` | `gemini` for outfit composition; `fake` (rule-based) for tests, development and preview |
 | `GEMINI_COMPOSE_MODEL` | `GEMINI_MODEL` | model for composition |
 | `IDRESS_LAT` / `IDRESS_LON` | Vienna | weather location |
 | `IDRESS_NOTIFIER` | `log` | `webpush`, `ntfy` or `log` |
@@ -87,7 +87,7 @@ pushes it as `forgejo.home.int.hkoeck.com/hkoeck/idress:preview`
 (`.forgejo/workflows/preview.yml`); a failing test publishes nothing. The
 homeserver's preview instance (infra#482) picks up a new `:preview` within
 about two minutes at `https://idress-preview.home.int.hkoeck.com`, with its own
-data and `fake` + `heuristic` by default (never the production Gemini key).
+data and `fake` for extraction and composition (never the production Gemini key).
 Its profile menu offers "Produktionsdaten neu laden", which replaces the preview
 data with a fresh copy of production (only with `IDRESS_SEED_REQUEST=1`, which
 production never sets).
@@ -142,11 +142,11 @@ app/extract.py     attribute extraction: provider fake | gemini
 app/images.py      HEIC/EXIF/resize/thumbnail, rotate/crop, colour keys
 app/day.py         household weather and each person's dress code
 app/context.py     Open-Meteo and the dress-code rules
-app/suggest.py     stage 1 (candidate rules) and the heuristic composer
+app/suggest.py     stage 1 (candidate rules) and the rule-based composer behind `fake`
 app/compose.py     stage 2: Gemini composes, checked against the rules
 app/outfits.py     suggestions, stored day sets, feedback, outfit edits
 app/style.py       style profile proposal from feedback
-app/morning.py     daily notification per person
+app/morning.py     daily set prepared ahead, then the notification per person
 app/notify.py      notifiers: log, ntfy; app/webpush.py: Web Push
 static/js/         PWA as native ES modules (no build step):
                    app (entry), core (state, api, helpers), nav, today,

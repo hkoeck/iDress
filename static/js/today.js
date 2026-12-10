@@ -256,7 +256,6 @@ export async function loadSuggestions({ refresh = false } = {}) {
     </article>`;
   $("#look-dots").innerHTML = "";
   $("#looks-foot").innerHTML = "";
-  $("#motto-note").hidden = true;
   let result;
   try {
     result = await api("/api/suggestions", {
@@ -267,9 +266,17 @@ export async function loadSuggestions({ refresh = false } = {}) {
       }),
     });
   } catch (error) {
-    if (request === suggestionRequest) {
-      host.innerHTML = `<div class="notice">${escapeHtml(error.message)}</div>`;
+    if (request !== suggestionRequest) return;
+    if (refresh && error.composeFailed) {
+      // "New" failed: the stored set is still there and is shown again.
+      toast(error.message);
+      loadSuggestions();
+      return;
     }
+    host.innerHTML = `<div class="notice">${escapeHtml(error.message)}${error.composeFailed
+      ? `<div><button class="btn btn-quiet btn-compact" id="btn-retry">
+          <svg class="icon"><use href="#i-redo"/></svg> ${t("outfit.retry")}</button></div>` : ""}</div>`;
+    $("#btn-retry")?.addEventListener("click", () => loadSuggestions());
     return;
   }
   if (request !== suggestionRequest) return;
@@ -288,17 +295,13 @@ export async function loadSuggestions({ refresh = false } = {}) {
     return;
   }
 
-  const note = $("#motto-note");
-  note.textContent = t("motto.not_applied");
-  note.hidden = !(state.context?.motto && result.source === "heuristic");
-
   host.innerHTML = result.outfits.map((outfit, index) => renderLook(outfit, index, result)).join("");
   host.scrollLeft = 0;
   renderLookDots(result.outfits.length);
   $("#looks-foot").innerHTML = `
     <p class="muted">${escapeHtml(t("outfit.candidates", {
       count: result.candidate_count, total: result.wardrobe_size,
-    }))} ${escapeHtml(t(`outfit.source.${result.source}`))}</p>
+    }))}</p>
     <button class="btn btn-quiet btn-compact" id="btn-refresh">
       <svg class="icon"><use href="#i-redo"/></svg> ${t("outfit.refresh")}
     </button>`;

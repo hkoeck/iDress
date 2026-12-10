@@ -65,8 +65,12 @@ with sport in the middle cannot be ordered.
   ranked last and named in the UI
 
 **Stage 2, Gemini composes** three outfits from the candidates only, with a
-headline and a rationale. The answer is validated against the rules, and a
-broken answer falls back to the heuristic composer. Taste goes to the model:
+headline and a rationale. The answer is validated against the rules; outfits
+that fail are dropped and the valid ones are shown, even if fewer than three.
+Only Gemini composes: an error or an answer without one valid outfit is no
+result, never replaced by rule-based outfits, and never overwrites a stored
+set. The rule-based composer exists only as `fake`, for tests, development
+and the preview instance. Taste goes to the model:
 styling principles, rotation, the person's style (soft preferences, never
 filters), favourites, the last decisions as few-shot examples and the motto of
 the day. Sending the whole wardrobe would cost more and give worse outfits.
@@ -76,7 +80,13 @@ only breaks ties there; ranked first, an avoided pattern once kept the same
 eight tops on screen every day.
 
 The day's suggestions are stored per level and language and shown again until
-"New" is tapped; worn outfits stay pinned.
+"New" is tapped; worn outfits stay pinned. A stored set counts only if the
+active composer made it. The morning job composes the day's set from an hour
+before the person's morning time and retries every five minutes while Gemini
+fails; the push from the morning time on only sends a stored set. Without one
+(Gemini down all morning) there is no push, only warnings in the log. Opening
+the app without a stored set composes it; if Gemini fails, the view says so
+and offers a retry, and a failed "New" keeps the current set.
 
 ## Privacy
 

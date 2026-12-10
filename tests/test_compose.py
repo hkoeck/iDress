@@ -1,13 +1,14 @@
 """GeminiComposer against a recorded response; no real API calls."""
 
+import datetime as dt
 import json
 from pathlib import Path
 
 import httpx
 import pytest
 
-from app import compose
-from app.compose import GeminiComposer, build_prompt, validate_outfit
+from app import compose, db
+from app.compose import ComposeError, GeminiComposer, build_prompt, validate_outfit
 from app.config import get_settings
 from app.suggest import Conditions
 from tests.conftest import MONDAY, seed_garment
@@ -55,32 +56,42 @@ def test_prompt_has_context_but_no_event_titles():
     assert '"photo_path"' not in prompt
 
 
-def test_unknown_ids_fall_back_to_the_heuristic():
-    outfits, source = composer(lambda r: answer([
-        {"garment_ids": [99999, 1], "rationale": "x"},
-    ])).compose(CANDIDATES, COND, WEATHER, "en")
-    assert source == "heuristic"
-    assert outfits and all("rationale_key" in o for o in outfits)
+RECORDED_OUTFITS = json.loads(RECORDED["candidates"][0]["content"]["parts"][0]["text"])["outfits"]
 
 
-def test_a_short_answer_is_topped_up():
-    first = json.loads(RECORDED["candidates"][0]["content"]["parts"][0]["text"])["outfits"][0]
-    outfits, source = composer(lambda r: answer([first])).compose(
+def test_no_valid_outfit_is_no_result():
+    with pytest.raises(ComposeError, match="passed the rules"):
+        composer(lambda r: answer([
+            {"garment_ids": [99999, 1], "headline": "x", "rationale": "x"},
+        ])).compose(CANDIDATES, COND, WEATHER, "en")
+
+
+def test_a_short_answer_is_kept_as_it_is():
+    # #26: 2 valid of 3 asked for are stored as they are, nothing is added.
+    broken = {"garment_ids": [99999], "headline": "x", "rationale": "x"}
+    outfits, source = composer(lambda r: answer([*RECORDED_OUTFITS[:2], broken])).compose(
         CANDIDATES, COND, WEATHER, "en")
-    assert source == "mixed"
-    assert len(outfits) == 3
-    assert "rationale" in outfits[0] and "rationale_key" in outfits[-1]
+    assert (source, len(outfits)) == ("gemini", 2)
+    assert all(o["rationale"] and "rationale_key" not in o for o in outfits)
 
 
-@pytest.mark.parametrize("response", [
-    httpx.Response(500, json={}),
-    httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}),
-    httpx.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}}),
+@pytest.mark.parametrize(("response", "reason"), [
+    (httpx.Response(500, json={}), "HTTP 500"),
+    (httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}),
+     "invalid answer"),
+    (httpx.Response(200, json={"promptFeedback": {"blockReason": "SAFETY"}}), "invalid answer"),
 ])
-def test_failures_fall_back_to_the_heuristic(response):
-    outfits, source = composer(lambda r: response).compose(CANDIDATES, COND, WEATHER, "en")
-    assert source == "heuristic"
-    assert outfits
+def test_failures_raise(response, reason):
+    with pytest.raises(ComposeError, match=reason):
+        composer(lambda r: response).compose(CANDIDATES, COND, WEATHER, "en")
+
+
+def test_a_timeout_raises():
+    def timeout(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with pytest.raises(ComposeError, match="timeout"):
+        composer(timeout).compose(CANDIDATES, COND, WEATHER, "en")
 
 
 def test_an_overloaded_model_is_asked_once_more():
@@ -92,9 +103,10 @@ def test_an_overloaded_model_is_asked_once_more():
 @pytest.mark.parametrize("status, requests", [(503, 2), (429, 2), (400, 1)])
 def test_retry_only_for_overload_and_quota(status, requests):
     calls = []
-    _, source = composer(lambda r: httpx.Response(status, json={}), calls).compose(
-        CANDIDATES, COND, WEATHER, "de")
-    assert (source, len(calls)) == ("heuristic", requests)
+    with pytest.raises(ComposeError, match=f"HTTP {status}"):
+        composer(lambda r: httpx.Response(status, json={}), calls).compose(
+            CANDIDATES, COND, WEATHER, "de")
+    assert len(calls) == requests
 
 
 def test_answers_are_cached_until_refresh():
@@ -114,7 +126,7 @@ def test_no_call_when_no_outfit_is_possible():
     only_tops = [c for c in CANDIDATES if c["category"] == "top"]
     outfits, source = composer(lambda r: answer([]), calls).compose(
         only_tops, COND, WEATHER, "en")
-    assert (outfits, source, calls) == ([], "heuristic", [])
+    assert (outfits, source, calls) == ([], "gemini", [])
 
 
 @pytest.mark.parametrize(("ids", "error"), [
@@ -141,17 +153,72 @@ def test_validate_outfit_rule_checks():
         validate_outfit([1, 2, 3], by_id, COND)
 
 
-def test_api_uses_the_configured_composer(client, monkeypatch):
+def use_gemini(monkeypatch, handler, calls=None):
     monkeypatch.setenv("IDRESS_COMPOSER", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     get_settings.cache_clear()
-    monkeypatch.setattr(compose, "_composer", composer(lambda r: answer([])))
-    for category in ("top", "bottom", "shoes", "outer"):
-        seed_garment(category=category, warmth=3, formality=4)
+    monkeypatch.setattr(compose, "_composer", composer(handler, calls))
+
+
+def seed_outfit():
+    ids = [seed_garment(category=category, warmth=3, formality=4)
+           for category in ("top", "bottom", "shoes", "outer")]
+    return answer([{"garment_ids": ids, "headline": "Look", "rationale": "Works."}])
+
+
+def stored_sets():
+    with db.connect() as conn:
+        return [dict(row) for row in conn.execute("SELECT source, outfits FROM suggestion_set")]
+
+
+def test_api_uses_the_configured_composer(client, monkeypatch):
+    reply = seed_outfit()
+    use_gemini(monkeypatch, lambda r: reply)
     body = client.post("/api/suggestions", json={"date": MONDAY, "lang": "en"}).json()
-    assert body["source"] == "heuristic"  # the empty answer was topped up
+    assert body["source"] == "gemini"
     assert len(body["outfits"]) == 1
     assert "gemini_raw" not in body["outfits"][0]["items"][0]
+
+
+def test_no_set_and_gemini_failing_stores_nothing(client, monkeypatch):
+    seed_outfit()
+    use_gemini(monkeypatch, lambda r: httpx.Response(503, json={}))
+    response = client.post("/api/suggestions", json={"date": MONDAY, "lang": "en"})
+    assert response.status_code == 503
+    assert response.json()["detail"] == {"compose_error": "HTTP 503"}
+    assert stored_sets() == []
+
+
+def test_a_failed_refresh_keeps_the_stored_set(client, monkeypatch):
+    replies = [seed_outfit()]
+    use_gemini(monkeypatch, lambda r: replies[0])
+    first = client.post("/api/suggestions", json={"date": MONDAY, "lang": "en"}).json()
+    replies[0] = httpx.Response(503, json={})
+    response = client.post("/api/suggestions",
+                           json={"date": MONDAY, "lang": "en", "refresh": True})
+    assert response.status_code == 503
+    again = client.post("/api/suggestions", json={"date": MONDAY, "lang": "en"}).json()
+    assert again["outfits"] == first["outfits"]
+    assert [row["source"] for row in stored_sets()] == ["gemini"]
+
+
+@pytest.mark.parametrize("source", ["heuristic", "mixed", "fake"])
+def test_sets_from_other_engines_are_composed_again(client, monkeypatch, source):
+    reply = seed_outfit()
+    use_gemini(monkeypatch, lambda r: reply)
+    client.post("/api/suggestions", json={"date": MONDAY, "lang": "en"})
+    with db.connect() as conn:
+        conn.execute("UPDATE suggestion_set SET source = ?", (source,))
+    body = client.post("/api/suggestions", json={"date": MONDAY, "lang": "en"}).json()
+    assert body["source"] == "gemini"
+    assert [row["source"] for row in stored_sets()] == ["gemini"]
+
+
+def test_unknown_composer_is_refused(client, monkeypatch):
+    monkeypatch.setenv("IDRESS_COMPOSER", "heuristic")
+    get_settings.cache_clear()
+    with pytest.raises(RuntimeError, match="use gemini or fake"):
+        compose.get_composer()
 
 
 def test_validate_outfit_legwear_rules():
@@ -168,3 +235,17 @@ def test_validate_outfit_legwear_rules():
         validate_outfit([1, 2, 3, 4, 5], by_id, COND)
     with pytest.raises(ValueError, match="without a skirt"):
         validate_outfit([6, 7, 2, 3, 4], by_id, COND)
+
+
+def test_a_failed_look_around_a_garment_keeps_the_set(client, monkeypatch):
+    replies = [seed_outfit()]
+    use_gemini(monkeypatch, lambda r: replies[0])
+    today = dt.date.today().isoformat()
+    first = client.post("/api/suggestions", json={"date": today, "lang": "en"}).json()
+    replies[0] = httpx.Response(429, json={})
+    garment = first["outfits"][0]["items"][0]["id"]
+    response = client.post("/api/suggestions/around", json={"garment_id": garment, "lang": "en"})
+    assert response.status_code == 503
+    assert response.json()["detail"] == {"compose_error": "HTTP 429"}
+    again = client.post("/api/suggestions", json={"date": today, "lang": "en"}).json()
+    assert again["outfits"] == first["outfits"]

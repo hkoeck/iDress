@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from . import day, db, demo, garments, outfits, persons, style, webpush
+from .compose import get_composer
 from .config import get_settings
 from .extract import get_extractor
 from .jobs import worker_loop
@@ -71,7 +72,7 @@ def health() -> dict:
     settings = get_settings()
     return {"status": "ok", "version": settings.version, "demo": db.current_dataset() == "demo",
             "garments": count,
-            "extractor": get_extractor().name, "composer": settings.composer,
+            "extractor": get_extractor().name, "composer": get_composer().name,
             "notifier": settings.notifier, "seed_request": settings.seed_request}
 
 

@@ -32,10 +32,10 @@ def wardrobe():
 
 @pytest.fixture
 def mottos(monkeypatch):
-    """The heuristic composer, recording the motto of every composition."""
+    """The fake composer, recording the motto of every composition."""
     seen = []
 
-    class Recording(compose.HeuristicComposer):
+    class Recording(compose.FakeComposer):
         def compose(self, *args, **kwargs):
             seen.append(kwargs.get("motto"))
             return super().compose(*args, **kwargs)

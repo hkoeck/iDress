@@ -65,7 +65,7 @@ def get_settings() -> Settings:
         gemini_compose_model=env.get(
             "GEMINI_COMPOSE_MODEL", env.get("GEMINI_MODEL", "gemini-flash-lite-latest")
         ),
-        composer=env.get("IDRESS_COMPOSER", "heuristic").lower(),
+        composer=env.get("IDRESS_COMPOSER", "fake").lower(),
         # Location of the household (Vienna).
         lat=float(env.get("IDRESS_LAT", "48.21")),
         lon=float(env.get("IDRESS_LON", "16.37")),

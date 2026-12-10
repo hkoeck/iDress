@@ -26,6 +26,7 @@ def notifier(client, monkeypatch):
     sent.send = send
     monkeypatch.setattr(morning, "get_notifier", lambda: sent)
     monkeypatch.setattr(morning, "_last_failure", {})
+    monkeypatch.setattr(morning, "_compose_failure", {})
     monkeypatch.setattr(persons, "local_now", lambda: BEFORE_MONDAY)
     monkeypatch.setenv("IDRESS_PUBLIC_URL", "https://idress.example")
     get_settings.cache_clear()
@@ -41,6 +42,85 @@ def notifier(client, monkeypatch):
 def test_morning_due(time, due):
     hour, minute = map(int, time.split(":"))
     assert morning.morning_due(dt.datetime(2026, 11, 23, hour, minute), "06:45") is due
+
+
+@pytest.mark.parametrize(("now", "slot"), [
+    (dt.datetime(2026, 11, 22, 23, 29), None),
+    (dt.datetime(2026, 11, 22, 23, 30), dt.datetime(2026, 11, 23, 0, 30)),
+    (dt.datetime(2026, 11, 23, 3, 29), dt.datetime(2026, 11, 23, 0, 30)),
+    (dt.datetime(2026, 11, 23, 3, 30), None),
+])
+def test_the_prepare_window_starts_an_hour_early_across_midnight(now, slot):
+    assert morning.morning_slot(now, "00:30", morning.PREPARE_LEAD) == slot
+
+
+@pytest.fixture
+def gemini(notifier, monkeypatch):
+    """Gemini behind a mock transport: `replies` is popped per request, `calls` counts them."""
+    import httpx
+
+    from app import compose
+    from tests.test_compose import answer
+
+    with db.connect() as conn:
+        ids = [row["id"] for row in conn.execute(
+            "SELECT id FROM garment WHERE owner_id = ? ORDER BY id", (HERWIG,))]
+    good = answer([{"garment_ids": ids, "headline": "Navy Monday",
+                    "rationale": "Gemini picked this."}])
+    state = {"calls": 0, "replies": []}
+
+    def handler(request):
+        state["calls"] += 1
+        return state["replies"].pop(0) if state["replies"] else good
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    monkeypatch.setenv("IDRESS_COMPOSER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    get_settings.cache_clear()
+    monkeypatch.setattr(compose, "_composer",
+                        compose.GeminiComposer("k", "m", client=client, retry_delay=0))
+    return state
+
+
+def overloaded(times):
+    import httpx
+
+    return [httpx.Response(503, json={}) for _ in range(times)]
+
+
+def test_prepare_retries_after_five_minutes_then_pushes_gemini_look(gemini, notifier):
+    hour_before = MONDAY_MORNING - dt.timedelta(hours=1)
+    gemini["replies"] = overloaded(2)  # the first attempt and its immediate retry (#23)
+    assert morning.morning_tick(hour_before) == 0
+    assert gemini["calls"] == 2
+    assert morning.morning_tick(hour_before + dt.timedelta(minutes=5)) == 0
+    assert gemini["calls"] == 3  # Gemini answers now; the set is stored, no push yet
+    assert notifier.sent == []
+
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    assert gemini["calls"] == 3  # the push only reads the stored set
+    assert "Gemini picked this." in notifier.sent[0].message
+
+
+def test_a_prepared_set_is_pushed_without_asking_gemini(gemini, notifier):
+    morning.morning_tick(MONDAY_MORNING - dt.timedelta(minutes=30))
+    calls = gemini["calls"]
+    assert calls == 1
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    assert gemini["calls"] == calls
+
+
+def test_gemini_failing_means_one_attempt_per_five_minutes_and_no_push(gemini, notifier, caplog):
+    gemini["replies"] = overloaded(10)
+    assert morning.morning_tick(MONDAY_MORNING) == 0
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=2)) == 0
+    assert gemini["calls"] == 2  # one attempt, retried once inside (#23)
+    assert notifier.sent == []
+    assert "no morning suggestions for Herwig yet" in caplog.text
+    with db.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM suggestion_set").fetchone()[0] == 0
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=5)) == 0
+    assert gemini["calls"] == 4
 
 
 def test_sends_exactly_once_per_day(notifier):

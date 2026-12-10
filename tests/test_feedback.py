@@ -123,12 +123,12 @@ def test_recent_decisions_go_into_the_prompt(client, monkeypatch):
 
 
 def counting_composer(monkeypatch):
-    """The heuristic composer, counting how often it is asked."""
+    """The fake composer, counting how often it is asked."""
     from app import outfits
 
     calls = []
 
-    class Counting(compose.HeuristicComposer):
+    class Counting(compose.FakeComposer):
         def compose(self, *args, **kwargs):
             calls.append(kwargs.get("refresh"))
             return super().compose(*args, **kwargs)
@@ -197,7 +197,7 @@ def test_recently_suggested_counts_days_not_sets(client):
                             ("2026-11-23", 3)):
             conn.execute(
                 "INSERT INTO suggestion_set (person_id, date, level, lang, source, outfits)"
-                " VALUES (1, ?, ?, 'de', 'heuristic', ?)",
+                " VALUES (1, ?, ?, 'de', 'fake', ?)",
                 (date, level, db.dumps([{"garment_ids": [7]}])))
     person = {"id": 1}
     assert recently_suggested(person, MONDAY) == {7: 2}

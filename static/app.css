@@ -255,7 +255,6 @@ h1, h2, h3, p { margin: 0; }
   position: absolute; top: 50%; right: 4px; width: 34px; height: 34px; transform: translateY(-50%);
   font-size: 18px; color: var(--ink-2); background: transparent; border-radius: 50%;
 }
-.motto-note { font-size: 13px; color: var(--ink-2); margin: -12px 2px 20px; }
 
 /* Looks: a swipeable row on phones, a grid on wide screens. */
 .looks {

@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from . import db
 from . import suggest as rules
-from .compose import get_composer, validate_outfit
+from .compose import ComposeError, get_composer, validate_outfit
 from .day import load_context
 from .models import Feedback
 from .persons import Person
@@ -28,10 +28,18 @@ def suggest(person: Person, payload: dict = Body(default={})) -> dict:
     target = dt.date.fromisoformat(payload["date"]) if payload.get("date") else dt.date.today()
     lang = payload.get("lang") if payload.get("lang") in ("de", "en") else person["lang"]
     level = payload.get("chosen_formality")
-    return build_suggestions(
-        target, person, lang, level if isinstance(level, int) and 1 <= level <= 5 else None,
-        refresh=bool(payload.get("refresh")),
-    )
+    try:
+        return build_suggestions(
+            target, person, lang, level if isinstance(level, int) and 1 <= level <= 5 else None,
+            refresh=bool(payload.get("refresh")),
+        )
+    except ComposeError as exc:
+        raise unavailable(exc) from exc
+
+
+def unavailable(exc: ComposeError) -> HTTPException:
+    """Gemini gave nothing usable; the UI says so and the stored set stays."""
+    return HTTPException(503, {"compose_error": str(exc)})
 
 
 def person_garments(person: dict) -> list[dict]:
@@ -55,16 +63,22 @@ def day_candidates(target: dt.date, person: dict, level: int | None = None):
 
 
 def build_suggestions(target: dt.date, person: dict, lang: str, level: int | None = None,
-                      refresh: bool = False) -> dict:
+                      refresh: bool = False, compose: bool = True) -> dict | None:
     """The day's outfits as the API returns them; also used by the morning job.
 
     `level` overrides the stored dress-code level: the UI sends the level it is
     saving right now, so the recompose does not wait for the context PATCH.
+    With `compose=False` only a valid stored set is read, and None means there
+    is none yet. Raises ComposeError when composing fails; nothing is stored then.
     """
     ctx, cond, garments, candidates = day_candidates(target, person, level)
-    outfits, source = day_suggestions(
+    suggestions = day_suggestions(
         target.isoformat(), person, cond, ctx, lang, garments, candidates, refresh=refresh,
+        compose=compose,
     )
+    if suggestions is None:
+        return None
+    outfits, source = suggestions
     decisions = decisions_for(person, target.isoformat())
     return {
         "date": target.isoformat(),
@@ -107,10 +121,14 @@ def dehydrate(outfits: list[dict]) -> list[dict]:
 
 
 def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garments: list[dict],
-                    candidates: list[dict], refresh: bool) -> tuple[list[dict], str]:
+                    candidates: list[dict], refresh: bool,
+                    compose: bool = True) -> tuple[list[dict], str] | None:
     """The day's outfits: stored ones if still valid, otherwise freshly composed.
 
-    Outfits marked as worn that day always come first.
+    A stored set is valid only if the active composer made it, so a set from
+    an older engine or from `fake` is composed again. Outfits marked as worn
+    that day always come first. None when `compose` is off and no valid set is
+    stored.
     """
     level = ctx["chosen_formality"]
     motto = ctx.get("motto") or ""
@@ -125,15 +143,19 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
             " AND decision = 'worn' ORDER BY created_at", (person["id"], date),
         ).fetchall()
 
-    outfits, source = None, "heuristic"
-    if row is not None and row["motto"] == motto and not refresh:
+    composer = get_composer()
+    outfits, source = None, composer.name
+    if (row is not None and row["motto"] == motto and row["source"] == composer.name
+            and not refresh):
         stored = json.loads(row["outfits"])
         anchors = {entry.get("anchor") for entry in stored}
         chosen = {g["id"]: g for g in garments if g["id"] in anchors and g["status"] == "active"}
-        outfits = hydrate(stored, {**chosen, **by_id})
-        source = row["source"]
+        # Composing re-checks "nothing fits"; reading alone takes it as stored.
+        outfits = hydrate(stored, {**chosen, **by_id}) if stored or compose else []
+    if outfits is None and not compose:
+        return None
     if outfits is None:
-        outfits, source = get_composer().compose(
+        outfits, source = composer.compose(
             candidates, cond, ctx["weather_json"], lang,
             history=recent_decisions(person), refresh=refresh, style=person.get("style"),
             motto=motto, recent=recently_suggested(person, date, include_day=refresh),
@@ -259,16 +281,18 @@ def outfit_around(person: Person, around: Around) -> dict:
         raise HTTPException(409, "not needed for today's weather and dress code")
     if all(g["id"] != garment["id"] for g in candidates):
         candidates = [*candidates, {**garment, "_season_fit": True}]
-    looks, _ = get_composer().compose(
-        candidates, cond, ctx["weather_json"], around.lang, count=1,
-        style=person.get("style"), recent=recently_suggested(person, today.isoformat(), True),
-        anchor=garment["id"],
-    )
-    if not looks:
-        raise HTTPException(409, "no complete outfit with this garment")
-
-    # The day's set must exist before the new look can join it.
-    build_suggestions(today, person, around.lang)
+    try:
+        looks, _ = get_composer().compose(
+            candidates, cond, ctx["weather_json"], around.lang, count=1,
+            style=person.get("style"),
+            recent=recently_suggested(person, today.isoformat(), True), anchor=garment["id"],
+        )
+        if not looks:
+            raise HTTPException(409, "no complete outfit with this garment")
+        # The day's set must exist before the new look can join it.
+        build_suggestions(today, person, around.lang)
+    except ComposeError as exc:
+        raise unavailable(exc) from exc
     entry = {**dehydrate(looks[:1])[0], "anchor": garment["id"]}
     key = (person["id"], today.isoformat(), ctx["chosen_formality"], around.lang)
     with db.connect() as conn:

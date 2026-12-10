@@ -72,14 +72,18 @@ export async function api(path, options = {}) {
   }
   if (!response.ok) {
     let detail = response.statusText;
+    let composeFailed = false;
     try {
       const body = await response.json();
+      // Gemini gave no usable outfits; the server names why (e.g. "HTTP 503").
+      composeFailed = Boolean(body.detail?.compose_error);
       // FastAPI validation errors (422) carry a list of {loc, msg}.
-      detail = Array.isArray(body.detail)
-        ? body.detail.map((err) => `${err.loc.slice(1).join(".")}: ${err.msg}`).join("; ")
-        : body.detail || detail;
+      detail = composeFailed ? t("compose.failed", { error: body.detail.compose_error })
+        : Array.isArray(body.detail)
+          ? body.detail.map((err) => `${err.loc.slice(1).join(".")}: ${err.msg}`).join("; ")
+          : body.detail || detail;
     } catch { /* keep statusText */ }
-    throw new Error(detail);
+    throw Object.assign(new Error(detail), { composeFailed });
   }
   return response.status === 204 ? null : response.json();
 }
