@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.10 — 2026-12-11
+
+- Suggestions come only from Gemini. When it was overloaded or unreachable, the app used to show plain rule-based outfits as the day's looks, and a short answer was topped up with them. Now Gemini's valid outfits are shown as they are, even fewer than three (#26)
+- The morning look is prepared from an hour before the notification time and retried every five minutes while Gemini fails, so the notification carries an AI look. If Gemini fails all morning, no notification is sent (#26)
+- When Gemini cannot be reached and there are no looks for the day yet, the today view says so and offers a retry. A failed "New" or "outfit with this piece" keeps the current looks and shows a message. The source line and the "motto not applied" note are gone (#26)
+
+**Upgrade:** no migration. `IDRESS_COMPOSER` accepts `gemini` or `fake` (the former rule-based engine, for tests, development and the preview); `heuristic` is refused, and the default is now `fake`, so production must set `gemini`. Sets stored by the old fallback are composed again on first open.
+
 ## 0.1.9 — 2026-12-08
 
 - After an update, the installed app loads the new version. Before, phones kept running the old app files from the browser cache, so frontend changes did not arrive and the 0.1.8 overview never appeared (#28)
