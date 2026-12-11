@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.12 — 2026-12-11
+
+- No more windbreaker on cold, rainy days: below 10 °C a jacket that is lighter than the day calls for needs at least medium warmth and a warm layer under it, a sweater, cardigan or mid layer (#25)
+- In rain, a warm coat that is not water-resistant stays in the suggestions when no rain jacket is warm enough on its own; before, rain pushed it out and only light rain jackets were left (#25)
+- A look can layer a sweater and a light jacket under the rain jacket, for example t-shirt, sweater, corduroy jacket and rain jacket (#25)
+
+**Upgrade:** no migration and no configuration changes. Looks already stored for today stay until "New" is tapped.
+
 ## 0.1.11 — 2026-12-11
 
 - Cold days get layered looks: a light top that suits the indoor temperature, a cardigan, sweater, blazer, gilet or fleece over it, and the coat or jacket outside. Before, every look had exactly one top that followed the outdoor temperature, so light tops hardly appeared in winter. Below 10 °C at least one look has a mid layer (#25)
