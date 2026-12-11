@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.11 — 2026-12-11
+
+- Cold days get layered looks: a light top that suits the indoor temperature, a cardigan, sweater, blazer, gilet or fleece over it, and the coat or jacket outside. Before, every look had exactly one top that followed the outdoor temperature, so light tops hardly appeared in winter. Below 10 °C at least one look has a mid layer (#25)
+- Shirt, blazer and coat together are possible now; before, blazer and coat took the same place in an outfit (#25)
+- A mid layer can be added to a look, swapped and removed like the other pieces (#25)
+
+**Upgrade:** no migration and no configuration changes. Looks already stored for today stay until "New" is tapped. A mid layer needs the garment's "layerable" attribute: a cardigan or blazer that is not marked layerable is never suggested as one.
+
 ## 0.1.10 — 2026-12-11
 
 - Suggestions come only from Gemini. When it was overloaded or unreachable, the app used to show plain rule-based outfits as the day's looks, and a short answer was topped up with them. Now Gemini's valid outfits are shown as they are, even fewer than three (#26)
