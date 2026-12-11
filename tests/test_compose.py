@@ -184,8 +184,12 @@ def test_mid_layer_rules():
                                                          season="summer"))
     with pytest.raises(ValueError, match="not a mid layer"):
         validate_outfit([8, 7, 3, 4, 5], LAYERS, COLD)  # warmth 2 is too light for a mid layer
-    with pytest.raises(ValueError, match="unexpected items"):
-        validate_outfit([1, 2, 6, 3, 4, 5], LAYERS, COLD)  # two mid layers
+    # A mid top and a mid jacket together are fine: shirt, sweater, blazer, coat.
+    roles = {i["id"]: i["role"] for i in validate_outfit([1, 2, 6, 3, 4, 5], LAYERS, COLD)}
+    assert roles[2] == roles[6] == "mid"
+    two_jackets = {**LAYERS, 9: {"id": 9, "category": "outer", "warmth": 3, "layerable": True}}
+    with pytest.raises(ValueError):
+        validate_outfit([1, 6, 9, 3, 4, 5], two_jackets, COLD)  # two mid jackets
     too_light = {**LAYERS, 6: {**LAYERS[6], "_mid_only": True}}
     with pytest.raises(ValueError, match="too light for the outer layer"):
         validate_outfit([1, 3, 4, 6], too_light, COLD)
@@ -311,7 +315,31 @@ def test_a_light_rain_jacket_needs_a_mid_layer_on_a_cold_day():
     rain = {"id": 5, "category": "outer", "warmth": 3, "water_resistant": True,
             "formality": 3, "_needs_mid": True}
     by_id = {g["id"]: g for g in (base, sweater, bottom, shoes, rain)}
-    with pytest.raises(ValueError, match="needs a mid layer"):
+    with pytest.raises(ValueError, match="needs a warm layer"):
         validate_outfit([1, 3, 4, 5], by_id, day)
     roles = {i["id"]: i["role"] for i in validate_outfit([1, 2, 3, 4, 5], by_id, day)}
     assert roles == {1: "top", 2: "mid", 3: "bottom", 4: "shoes", 5: "outer"}
+    # A warm sweater on its own is warm enough under the rain jacket.
+    assert validate_outfit([2, 3, 4, 5], by_id, day)
+
+
+def test_a_mid_top_and_a_mid_jacket_together_under_a_rain_jacket():
+    from app.compose import validate_outfit
+    from app.suggest import Conditions
+    day = Conditions(temperature=1, wet=True, level=2, season="winter")
+    garments = [
+        {"id": 1, "category": "top", "warmth": 2, "layerable": True, "formality": 2},
+        {"id": 2, "category": "top", "warmth": 3, "layerable": True, "formality": 2},
+        {"id": 3, "category": "outer", "warmth": 3, "layerable": True, "formality": 2,
+         "_mid_only": True},
+        {"id": 4, "category": "outer", "warmth": 3, "water_resistant": True, "formality": 2,
+         "_needs_mid": True},
+        {"id": 5, "category": "bottom", "warmth": 3, "formality": 2},
+        {"id": 6, "category": "shoes", "warmth": 3, "formality": 2},
+        {"id": 7, "category": "top", "warmth": 4, "layerable": True, "formality": 2},
+    ]
+    by_id = {g["id"]: g for g in garments}
+    roles = {i["id"]: i["role"] for i in validate_outfit([1, 2, 3, 4, 5, 6], by_id, day)}
+    assert roles == {1: "top", 2: "mid", 3: "mid", 4: "outer", 5: "bottom", 6: "shoes"}
+    with pytest.raises(ValueError):
+        validate_outfit([1, 2, 7, 4, 5, 6], by_id, day)  # three tops

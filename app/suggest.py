@@ -105,6 +105,9 @@ RAIN_OUTER_MAX_WARMTH = 3
 # But at most this many warmth steps lighter than the day's outer layer, and in
 # the cold (below MID_WANTED_BELOW) only over a mid layer: no windbreaker in winter.
 RAIN_OUTER_MAX_STEPS = 1
+# Below MID_WANTED_BELOW an outer layer lighter than the day (a rain jacket, or
+# a lighter fallback) must at least be this warm and goes over a mid layer.
+COLD_OUTER_MIN_WARMTH = 3
 
 
 @dataclass(frozen=True)
@@ -181,12 +184,22 @@ def can_be_mid(garment: dict, cond: Conditions) -> bool:
             and not garment.get("water_resistant"))
 
 
+def warm_underneath(items: list[dict]) -> bool:
+    """Whether a light outer layer has something warm under it: a mid layer,
+    or a base top or dress that is warm on its own."""
+    return any(item["role"] == "mid"
+               or (item["role"] in ("top", "onepiece") and item["warmth"] >= MID_FROM)
+               for item in items)
+
+
 def rain_jacket(garment: dict, cond: Conditions) -> bool:
     """Whether a jacket lighter than the day's outer window may still go outside."""
     window = warmth_windows(cond.temperature)["outer"]
     return (cond.wet and role_of(garment) == "outer" and garment["water_resistant"]
             and garment["warmth"] <= RAIN_OUTER_MAX_WARMTH
-            and (not window or garment["warmth"] >= min(window) - RAIN_OUTER_MAX_STEPS))
+            and (not window or garment["warmth"] >= min(window) - RAIN_OUTER_MAX_STEPS)
+            and (cond.temperature >= MID_WANTED_BELOW
+                 or garment["warmth"] >= COLD_OUTER_MIN_WARMTH))
 
 
 def assign_roles(garments: list[dict]) -> list[dict]:
@@ -277,7 +290,8 @@ def _widen_single_choices(out: list[dict], garments: list[dict], cond: Condition
     """Add slightly lighter pieces to a needed role that has a single candidate.
 
     They keep the dress code and are marked `_lighter`. In rain, a role with a
-    water-resistant piece only gains water-resistant ones.
+    water-resistant piece only gains water-resistant ones. Below MID_WANTED_BELOW
+    a lighter outer layer needs COLD_OUTER_MIN_WARMTH and a mid layer.
     """
     needed = ["shoes"] if cond.needs_shoes else []
     if cond.needs_outer:
@@ -288,6 +302,8 @@ def _widen_single_choices(out: list[dict], garments: list[dict], cond: Condition
         if len(present) != 1 or not windows.get(role):
             continue
         lighter = min(windows[role]) - 1
+        # On a cold day a lighter outer layer is worn only over a mid layer.
+        cold_outer = role == "outer" and cond.temperature < MID_WANTED_BELOW
         pool = [g for g in garments
                 if role_of(g) == role and g["id"] != present[0]["id"]
                 and g["status"] == "active" and g["extract_state"] == "done"
@@ -295,10 +311,12 @@ def _widen_single_choices(out: list[dict], garments: list[dict], cond: Condition
                 and abs(g["formality"] - cond.level) <= 1
                 and (not (cond.wet and present[0]["water_resistant"]) or g["water_resistant"])
                 and not (cond.wet and role == "shoes" and g["warmth"] == 1)
+                and (not cold_outer or g["warmth"] >= COLD_OUTER_MIN_WARMTH)
                 and not resting(g, date, rest_days)]
         pool.sort(key=lambda g: (abs(g["formality"] - cond.level), g["wear_count"], g["id"]))
         out = out + [{**g, "_season_fit": cond.season in (g["season_tags"] or [cond.season]),
-                      "_lighter": True} for g in pool[:MIN_CHOICES - 1]]
+                      "_lighter": True, **({"_needs_mid": True} if cold_outer else {})}
+                     for g in pool[:MIN_CHOICES - 1]]
     return out
 
 
@@ -336,9 +354,12 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
 def _prefer_water_resistant(garments: list[dict], role: str, cond: Conditions) -> list[dict]:
     """In rain, drop the non-water-resistant items of a role if any are left.
 
-    A jacket that can be the mid layer stays, but only for that place.
+    Only a water-resistant item that is warm enough for the day on its own
+    counts: a rain jacket that needs a mid layer does not push out the warm
+    coat. A jacket that can be the mid layer stays, but only for that place.
     """
-    if not any(role_of(g) == role and g["water_resistant"] for g in garments):
+    if not any(role_of(g) == role and g["water_resistant"] and not g.get("_needs_mid")
+               for g in garments):
         return garments
     kept = []
     for garment in garments:
@@ -468,7 +489,7 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         needs_mid = any(item.get("_needs_mid") for item in items)
         if needs_mid or (cond.mid_wanted and len(outfits) % 2 == 0):
             items = _layered(items, by_role, rank, fixed_role)
-        if needs_mid and not any(item["role"] == "mid" for item in items):
+        if needs_mid and not warm_underneath(items):
             continue
         # One bag when leaving the house, if the wardrobe has one.
         if cond.needs_shoes and by_role.get("bag"):

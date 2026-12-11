@@ -334,7 +334,8 @@ def test_a_warm_day_has_no_mid_layer():
     (1, 20, True),
     (1, 12, True),
     (1, 5, False),
-    (2, 5, True),
+    (2, 5, False),
+    (2, 12, True),
     (2, 0, False),
     (3, 0, True),
 ])
@@ -354,7 +355,7 @@ def test_rain_keeps_a_warm_jacket_when_the_rain_jacket_is_too_light():
     assert [g["id"] for g in result if not g.get("_relaxed")] == [down["id"]]
 
 
-def test_a_light_rain_jacket_on_a_cold_day_comes_only_over_a_mid_layer():
+def test_a_light_rain_jacket_on_a_cold_day_comes_only_over_a_warm_layer():
     rain = garment("outer", warmth=3, water_resistant=True)
     wardrobe = [*layered_wardrobe()[:-1], rain]
     day = cond(temperature=1, wet=True)
@@ -364,4 +365,34 @@ def test_a_light_rain_jacket_on_a_cold_day_comes_only_over_a_mid_layer():
     assert looks
     for look in looks:
         roles = roles_of(look)
-        assert roles["outer"]["id"] == rain["id"] and "mid" in roles
+        assert roles["outer"]["id"] == rain["id"]
+        assert "mid" in roles or roles["top"]["warmth"] >= 3
+
+
+def test_rain_keeps_the_warm_coat_when_the_rain_jacket_needs_a_mid_layer():
+    coat = garment("coat", warmth=4)
+    rain = garment("outer", warmth=3, water_resistant=True)
+    result = candidate_filter([coat, rain], cond(temperature=1, wet=True))
+    assert {g["id"] for g in result if not g.get("_relaxed")} == {coat["id"], rain["id"]}
+
+
+def test_rain_still_prefers_a_rain_jacket_that_is_warm_enough():
+    coat = garment("coat", warmth=3)
+    rain = garment("outer", warmth=3, water_resistant=True)
+    result = candidate_filter([coat, rain], cond(temperature=12, wet=True))
+    assert [g["id"] for g in result if not g.get("_relaxed")] == [rain["id"]]
+
+
+def test_no_windbreaker_as_the_lighter_fallback_on_a_cold_rainy_day():
+    rain = garment("outer", warmth=3, water_resistant=True)
+    windbreaker = garment("outer", warmth=2, water_resistant=True)
+    result = candidate_filter([rain, windbreaker], cond(temperature=5, wet=True))
+    assert [g["id"] for g in result if not g.get("_relaxed")] == [rain["id"]]
+
+
+def test_a_lighter_fallback_jacket_on_a_cold_day_needs_a_mid_layer():
+    coat = garment("coat", warmth=4)
+    jacket = garment("outer", warmth=3)
+    result = candidate_filter([coat, jacket], cond(temperature=1))
+    light = next(g for g in result if g["id"] == jacket["id"])
+    assert light.get("_lighter") and light.get("_needs_mid")

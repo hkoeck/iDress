@@ -23,6 +23,7 @@ from .extract import API_BASE, response_text
 from .models import gemini_schema
 from .suggest import (
     LEGWEAR_BELOW,
+    MID_FROM,
     Conditions,
     assign_roles,
     bare_legs,
@@ -30,6 +31,7 @@ from .suggest import (
     compose_heuristic,
     outfit_roles,
     preselect,
+    warm_underneath,
 )
 
 log = logging.getLogger(__name__)
@@ -109,8 +111,8 @@ def candidate_summary(garment: dict, recent: dict[int, int] | None = None,
         **({"recently_suggested": recent[garment["id"]]}
            if recent and garment["id"] in recent else {}),
         **({"slightly_light": True} if garment.get("_lighter") else {}),
-        # A light rain jacket on a cold day: only with a mid layer under it.
-        **({"only_over_a_mid_layer": True} if garment.get("_needs_mid") else {}),
+        # A light outer layer on a cold day: only over a warm layer.
+        **({"only_over_a_warm_layer": True} if garment.get("_needs_mid") else {}),
         # Kept only because nothing in this role fits the day well.
         **({"stopgap": True} if garment.get("_relaxed") else {}),
     }
@@ -126,11 +128,13 @@ def shape_text(cond: Conditions) -> str:
     if cond.needs_outer:
         shape += f" and one outer layer (category outer or coat, never {MID_JACKET})"
     if cond.mid_allowed:
-        shape += (". Optionally add one mid layer, a piece marked mid_layer: a top over the base"
-                  " top (it must be warmer than the base top) or over the dress, or a jacket of"
-                  f" category outer or {MID_JACKET} under a coat or under a warmer jacket. A piece"
+        shape += (". Optionally add a mid layer, a piece marked mid_layer: a top over the base"
+                  " top (it must be warmer than the base top) or over the dress, a jacket of"
+                  f" category outer or {MID_JACKET} under a coat or under a warmer jacket, or one"
+                  " of each, but never two mid-layer tops or two mid-layer jackets. A piece"
                   f" of category {MID_JACKET} is never the outer layer itself. An outer layer"
-                  " marked only_over_a_mid_layer is worn only with a mid layer under it")
+                  " marked only_over_a_warm_layer is worn only over a mid layer or over a top"
+                  f" or dress of warmth {MID_FROM} or more, never over a light top alone")
     return shape
 
 
@@ -235,18 +239,24 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     legwear = extra.count("legwear")
     bags = extra.count("bag")
     if (any(r not in ("accessory", "legwear", "bag", "mid") for r in extra)
-            or accessories > MAX_ACCESSORIES or legwear > 1 or extra.count("mid") > 1
+            or accessories > MAX_ACCESSORIES or legwear > 1
             or bags > (1 if cond.needs_shoes else 0)):
         raise ValueError(f"unexpected items: {extra}")
     if legwear and not any(bare_legs(item) for item in items):
         raise ValueError("legwear without a skirt or dress")
-    mid = next((item for item in items if item["role"] == "mid"), None)
-    if mid is not None and not can_be_mid(mid, cond):
+    # Up to two mid layers: one top (a sweater) and one jacket (a fleece under
+    # the rain jacket).
+    mids = [item for item in items if item["role"] == "mid"]
+    kinds = ["top" if mid["category"] == "top" else "jacket" for mid in mids]
+    if len(kinds) != len(set(kinds)):
+        raise ValueError(f"unexpected items: {extra}")
+    if any(not can_be_mid(mid, cond) for mid in mids):
         raise ValueError("not a mid layer for today")
     if any(item["role"] == "outer" and item.get("_mid_only") for item in items):
         raise ValueError("too light for the outer layer")
-    if mid is None and any(item["role"] == "outer" and item.get("_needs_mid") for item in items):
-        raise ValueError("a light rain jacket needs a mid layer today")
+    if (any(item["role"] == "outer" and item.get("_needs_mid") for item in items)
+            and not warm_underneath(items)):
+        raise ValueError("a light outer layer needs a warm layer under it today")
     layers = [required[0], "mid", *required[1:]]
     order = {role: n for n, role in enumerate([*layers, "legwear", "bag", "accessory"])}
     return sorted(items, key=lambda item: order[item["role"]])
