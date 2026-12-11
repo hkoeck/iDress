@@ -24,11 +24,12 @@ from .models import gemini_schema
 from .suggest import (
     LEGWEAR_BELOW,
     Conditions,
+    assign_roles,
     bare_legs,
+    can_be_mid,
     compose_heuristic,
     outfit_roles,
     preselect,
-    role_of,
 )
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,7 @@ log = logging.getLogger(__name__)
 LEVEL_NAMES = {1: "lounge", 2: "casual", 3: "smart casual", 4: "business", 5: "formal"}
 LANGUAGES = {"de": "German", "en": "English"}
 MAX_ACCESSORIES = 3
+MID_JACKET = "mid_layer_jacket"
 
 PROMPT = """You are a personal stylist. Put together {count} different complete outfits for
 today from the candidate garments below. Every candidate already fits the
@@ -86,11 +88,14 @@ class Proposal(BaseModel):
     outfits: list[ProposedOutfit]
 
 
-def candidate_summary(garment: dict, recent: dict[int, int] | None = None) -> dict[str, Any]:
+def candidate_summary(garment: dict, recent: dict[int, int] | None = None,
+                      cond: Conditions | None = None) -> dict[str, Any]:
     """What the model needs to know about a garment, nothing more."""
     return {
         "id": garment["id"],
-        "category": garment["category"],
+        # A jacket too light for the outer layer gets its own category, so the
+        # model does not take it for one (a flag alone did not stop it).
+        "category": MID_JACKET if garment.get("_mid_only") else garment["category"],
         "type": garment["subcategory"],
         "colors": [color["name"] for color in garment["colors"] or []],
         "pattern": garment["pattern"],
@@ -99,6 +104,7 @@ def candidate_summary(garment: dict, recent: dict[int, int] | None = None) -> di
         "formality": garment["formality"],
         "times_worn": garment.get("wear_count", 0),
         **({"layerable": True} if garment.get("layerable") else {}),
+        **({"mid_layer": True} if cond and can_be_mid(garment, cond) else {}),
         **({"favorite": True} if garment.get("favorite") else {}),
         **({"recently_suggested": recent[garment["id"]]}
            if recent and garment["id"] in recent else {}),
@@ -116,7 +122,12 @@ def shape_text(cond: Conditions) -> str:
                         " and no outer layer")
     shape += ", one pair of shoes"
     if cond.needs_outer:
-        shape += " and one outer layer (category outer or coat)"
+        shape += f" and one outer layer (category outer or coat, never {MID_JACKET})"
+    if cond.mid_allowed:
+        shape += (". Optionally add one mid layer, a piece marked mid_layer: a top over the base"
+                  " top (it must be warmer than the base top) or over the dress, or a jacket of"
+                  f" category outer or {MID_JACKET} under a coat or under a warmer jacket. A piece"
+                  f" of category {MID_JACKET} is never the outer layer itself")
     return shape
 
 
@@ -165,6 +176,10 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
     if cond.layered:
         layers = (f"\nThe day swings by {cond.swing:.0f} °C: build in layers that still work"
                   " when the outer one comes off; layerable pieces are marked.")
+    if cond.mid_wanted:
+        layers += ("\nIt is cold: the base top is worn indoors, so a light top under a mid layer"
+                   " is often better than one heavy top. At least one outfit has a mid layer,"
+                   " if the candidates allow.")
     history_text = ""
     if history:
         lines = [f"- {entry['decision']}: {entry['summary']}" for entry in history]
@@ -193,7 +208,7 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
         style=style_text(style),
         motto=motto_text(motto) + must,
         layers=layers,
-        candidates=json.dumps([candidate_summary(g, recent) for g in candidates],
+        candidates=json.dumps([candidate_summary(g, recent, cond) for g in candidates],
                               ensure_ascii=False),
     )
 
@@ -205,7 +220,7 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     unknown = [i for i in ids if i not in by_id]
     if unknown:
         raise ValueError(f"not a candidate: {unknown}")
-    items = [{"role": role_of(by_id[i]), **by_id[i]} for i in ids]
+    items = assign_roles([by_id[i] for i in ids])
     roles = [item["role"] for item in items]
     onepiece = "onepiece" in roles
     required = outfit_roles(cond, onepiece=onepiece)
@@ -216,13 +231,19 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     accessories = extra.count("accessory")
     legwear = extra.count("legwear")
     bags = extra.count("bag")
-    if (any(r not in ("accessory", "legwear", "bag") for r in extra)
-            or accessories > MAX_ACCESSORIES or legwear > 1
+    if (any(r not in ("accessory", "legwear", "bag", "mid") for r in extra)
+            or accessories > MAX_ACCESSORIES or legwear > 1 or extra.count("mid") > 1
             or bags > (1 if cond.needs_shoes else 0)):
         raise ValueError(f"unexpected items: {extra}")
     if legwear and not any(bare_legs(item) for item in items):
         raise ValueError("legwear without a skirt or dress")
-    order = {role: n for n, role in enumerate([*required, "legwear", "bag", "accessory"])}
+    mid = next((item for item in items if item["role"] == "mid"), None)
+    if mid is not None and not can_be_mid(mid, cond):
+        raise ValueError("not a mid layer for today")
+    if any(item["role"] == "outer" and item.get("_mid_only") for item in items):
+        raise ValueError("too light for the outer layer")
+    layers = [required[0], "mid", *required[1:]]
+    order = {role: n for n, role in enumerate([*layers, "legwear", "bag", "accessory"])}
     return sorted(items, key=lambda item: order[item["role"]])
 
 

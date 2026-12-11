@@ -141,16 +141,54 @@ def test_validate_outfit_rejects(ids, error):
 
 def test_validate_outfit_rule_checks():
     by_id = {g["id"]: g for g in [
-        {"id": 1, "category": "top"}, {"id": 2, "category": "bottom"},
+        {"id": 1, "category": "top", "warmth": 2}, {"id": 2, "category": "bottom"},
         {"id": 3, "category": "shoes"}, {"id": 4, "category": "outer"},
-        {"id": 5, "category": "top"}, {"id": 6, "category": "accessory"},
+        {"id": 5, "category": "top", "warmth": 2}, {"id": 6, "category": "accessory"},
     ]}
     items = validate_outfit([4, 3, 2, 1, 6], by_id, COND)
     assert [i["role"] for i in items] == ["top", "bottom", "shoes", "outer", "accessory"]
-    with pytest.raises(ValueError, match="exactly one top"):
+    with pytest.raises(ValueError, match="same warmth"):
         validate_outfit([1, 5, 2, 3, 4], by_id, COND)
     with pytest.raises(ValueError, match="exactly one outer"):
         validate_outfit([1, 2, 3], by_id, COND)
+
+
+COLD = Conditions(temperature=5.0, wet=False, level=3, season="winter")
+LAYERS = {g["id"]: g for g in [
+    {"id": 1, "category": "top", "warmth": 2},
+    {"id": 2, "category": "top", "warmth": 3, "layerable": True},
+    {"id": 3, "category": "bottom", "warmth": 3},
+    {"id": 4, "category": "shoes", "warmth": 3},
+    {"id": 5, "category": "coat", "warmth": 4},
+    {"id": 6, "category": "outer", "warmth": 2, "layerable": True},
+    {"id": 7, "category": "top", "warmth": 2, "layerable": True},
+    {"id": 8, "category": "top", "warmth": 1},
+]}
+
+
+def test_a_mid_layer_goes_between_base_top_and_coat():
+    items = validate_outfit([5, 4, 3, 2, 1], LAYERS, COLD)
+    assert [(i["id"], i["role"]) for i in items] == [
+        (1, "top"), (2, "mid"), (3, "bottom"), (4, "shoes"), (5, "outer")]
+
+
+def test_shirt_blazer_and_coat_pass_on_a_cold_business_day():
+    business = Conditions(temperature=5.0, wet=False, level=4, season="winter")
+    items = validate_outfit([1, 6, 5, 3, 4], LAYERS, business)
+    assert {i["id"]: i["role"] for i in items}[6] == "mid"
+
+
+def test_mid_layer_rules():
+    with pytest.raises(ValueError, match="not a mid layer for today"):
+        validate_outfit([1, 2, 3, 4], LAYERS, Conditions(temperature=20.0, wet=False, level=3,
+                                                         season="summer"))
+    with pytest.raises(ValueError, match="not a mid layer"):
+        validate_outfit([8, 7, 3, 4, 5], LAYERS, COLD)  # warmth 2 is too light for a mid layer
+    with pytest.raises(ValueError, match="unexpected items"):
+        validate_outfit([1, 2, 6, 3, 4, 5], LAYERS, COLD)  # two mid layers
+    too_light = {**LAYERS, 6: {**LAYERS[6], "_mid_only": True}}
+    with pytest.raises(ValueError, match="too light for the outer layer"):
+        validate_outfit([1, 3, 4, 6], too_light, COLD)
 
 
 def use_gemini(monkeypatch, handler, calls=None):
@@ -249,3 +287,14 @@ def test_a_failed_look_around_a_garment_keeps_the_set(client, monkeypatch):
     assert response.json()["detail"] == {"compose_error": "HTTP 429"}
     again = client.post("/api/suggestions", json={"date": today, "lang": "en"}).json()
     assert again["outfits"] == first["outfits"]
+
+
+def test_two_jackets_of_the_same_warmth_layer_by_rain_and_mid_only():
+    from app.suggest import assign_roles
+    blazer = {"id": 1, "category": "outer", "warmth": 3, "layerable": True}
+    rain = {"id": 2, "category": "outer", "warmth": 3, "water_resistant": True}
+    assert {i["id"]: i["role"] for i in assign_roles([rain, blazer])} == {1: "mid", 2: "outer"}
+    only_mid = {**blazer, "warmth": 4, "_mid_only": True}
+    assert {i["id"]: i["role"] for i in assign_roles([rain, only_mid])} == {1: "mid", 2: "outer"}
+    with pytest.raises(ValueError, match="same warmth"):
+        assign_roles([blazer, {**blazer, "id": 3}])

@@ -186,7 +186,7 @@ export let suggestionRequest = 0;
 
 // Main pieces get more room in the collage than shoes and accessories.
 export const BIG_ROLES = ["top", "onepiece"];
-export const TALL_ROLES = ["bottom", "outer"];
+export const TALL_ROLES = ["bottom", "mid", "outer"];
 
 const pieceSize = (item) => (BIG_ROLES.includes(item.role) ? { w: 2, h: 2 }
   : TALL_ROLES.includes(item.role) ? { w: 1, h: 2 } : { w: 1, h: 1 });
@@ -210,7 +210,7 @@ function stopgapNote(outfit) {
 function renderLook(outfit, index, result) {
   const headline = outfit.headline
     || t("outfit.headline", { level: t(`formality.${result.chosen_formality}`) });
-  const order = ["onepiece", "top", "bottom", "outer", "shoes", "legwear", "bag", "accessory"];
+  const order = ["onepiece", "top", "mid", "bottom", "outer", "shoes", "legwear", "bag", "accessory"];
   const items = [...outfit.items].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
   const canAdd = outfit.decision !== "worn";
   const places = collageLayout([...items.map(pieceSize), ...(canAdd ? [{ w: 1, h: 1, grow: false }] : [])]);
@@ -371,7 +371,7 @@ export function wireDecision(el, outfit, result) {
 
 /* ---------------------------------------------------------- Outfit editing */
 
-export const OPTIONAL_ROLES = ["bag", "accessory", "legwear"];
+export const OPTIONAL_ROLES = ["mid", "bag", "accessory", "legwear"];
 
 export async function saveOutfit(result, outfit, garmentIds) {
   try {

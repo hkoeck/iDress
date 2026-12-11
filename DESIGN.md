@@ -59,6 +59,13 @@ with sport in the middle cannot be ordered.
 - formality within one level of the chosen one
 - warmth windows per role (top, bottom, shoes, outer, accessory), shifted by
   the person's temperature offset
+- outfits are layered: the base top is worn indoors, so below 24 °C it may
+  also be light (warmth 1–3) whatever the weather; below 17 °C an optional
+  mid layer goes over it (a layerable top warmer than the base, or a layerable
+  jacket of category outer up to warmth 3: blazer, gilet, fleece), and below
+  10 °C at least one look has one. A garment's role follows from the outfit
+  (`assign_roles`): the warmer of two tops is the mid layer, a jacket under a
+  coat is too. A jacket too light for the outer layer may only be the mid layer
 - above lounge, an outer layer below 17 °C or in rain, water-resistant in rain
 - tops, bottoms and one-pieces rest for the person's rest days after being worn
 - a role the rules leave empty gets the two closest pieces back as stopgaps,
@@ -75,7 +82,8 @@ styling principles, rotation, the person's style (soft preferences, never
 filters), favourites, the last decisions as few-shot examples and the motto of
 the day. Sending the whole wardrobe would cost more and give worse outfits.
 The model sees at most eight pieces per category: of those that suit the day
-(on cold days the warm ones), the pieces not suggested for longest. The style
+(on cold days the warm bottoms; tops split four light and four warm below
+10 °C, as base and mid layers), the pieces not suggested for longest. The style
 only breaks ties there; ranked first, an avoided pattern once kept the same
 eight tops on screen every day.
 

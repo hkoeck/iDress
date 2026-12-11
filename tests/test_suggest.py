@@ -23,11 +23,14 @@ def passes(item, **kwargs) -> bool:
 
 
 @pytest.mark.parametrize(("category", "warmth", "temperature", "expected"), [
-    # A light shirt works under a coat in the cold, a t-shirt alone in heat.
+    # A light shirt works under a coat in the cold, a t-shirt alone in heat. The
+    # base top is worn indoors, so a light top suits any day below 24 °C.
     ("top", 2, 5, True),
     ("top", 2, 28, True),
     ("top", 4, 28, False),
-    ("top", 1, 12, False),
+    ("top", 1, 12, True),
+    ("top", 1, -5, True),
+    ("top", 3, 28, False),
     # Shorts only when warm.
     ("bottom", 1, 26, True),
     ("bottom", 1, 12, False),
@@ -278,3 +281,49 @@ def test_a_single_coat_gets_lighter_company():
     assert first["items"][-1]["id"] == coat["id"]
     # two fitting pieces are already a choice
     assert len(candidate_filter([coat, garment("coat", warmth=4), *jackets], frost)) == 2
+
+
+def test_a_light_jacket_passes_only_as_mid_layer_in_the_cold():
+    blazer = garment("outer", warmth=2, layerable=True)
+    plain = garment("outer", warmth=2)
+    result = candidate_filter([blazer, plain], cond(temperature=5))
+    assert [(g["id"], g.get("_mid_only")) for g in result if not g.get("_relaxed")] == [
+        (blazer["id"], True)]
+
+
+def test_rain_keeps_a_blazer_for_the_mid_layer_only():
+    blazer = garment("outer", warmth=3, layerable=True)
+    rain = garment("outer", warmth=3, water_resistant=True)
+    result = candidate_filter([blazer, rain], cond(temperature=12, wet=True))
+    assert {g["id"]: g.get("_mid_only", False) for g in result} == {
+        blazer["id"]: True, rain["id"]: False}
+
+
+def layered_wardrobe():
+    return [
+        garment("top", warmth=2, layerable=True), garment("top", warmth=2, layerable=True),
+        garment("top", warmth=3, layerable=True), garment("top", warmth=4, layerable=True),
+        garment("bottom", warmth=3), garment("bottom", warmth=3),
+        garment("shoes", warmth=3), garment("coat", warmth=4),
+    ]
+
+
+def roles_of(outfit):
+    return {item["role"]: item for item in outfit["items"]}
+
+
+def test_a_cold_day_layers_a_light_top_under_a_warmer_one():
+    day = cond(temperature=5)
+    looks = compose_heuristic(candidate_filter(layered_wardrobe(), day), day)
+    layered = [roles_of(look) for look in looks if "mid" in roles_of(look)]
+    assert layered
+    for look in layered:
+        assert look["mid"]["warmth"] > look["top"]["warmth"]
+        assert look["outer"]["category"] == "coat"
+
+
+def test_a_warm_day_has_no_mid_layer():
+    day = cond(temperature=20)
+    wardrobe = [*layered_wardrobe(), garment("shoes", warmth=2), garment("outer", warmth=2)]
+    looks = compose_heuristic(candidate_filter(wardrobe, day), day)
+    assert looks and all("mid" not in roles_of(look) for look in looks)

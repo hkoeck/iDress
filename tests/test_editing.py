@@ -139,3 +139,34 @@ def test_swap_a_piece_of_an_outfit(client):
     assert client.put("/api/suggestions/outfit", json=broken).status_code == 422
     assert client.put("/api/suggestions/outfit",
                       json={**edit, "old_ids": [999]}).status_code == 404
+
+
+def test_a_mid_layer_keeps_its_role_when_stored_and_swapped(client):
+    # 11 °C (the test weather): a mid layer is allowed, not yet wanted.
+    base = seed_garment(category="top", warmth=2, formality=4)
+    bottom, shoes, coat = (seed_garment(category=c, warmth=3, formality=4)
+                           for c in ("bottom", "shoes", "coat"))
+    cardigan = seed_garment(category="top", warmth=3, formality=4, layerable=1)
+    sweater = seed_garment(category="top", warmth=4, formality=4, layerable=1)
+    body = client.post("/api/suggestions", json={"date": MONDAY, "lang": "de"}).json()
+    shown = [i["id"] for i in body["outfits"][0]["items"]]
+    assert base in shown
+
+    mids = client.get(f"/api/suggestions/alternatives?role=mid&date={MONDAY}").json()
+    assert {i["id"] for i in mids["items"]} == {cardigan, sweater}
+
+    edit = {"date": MONDAY, "lang": "de", "chosen_formality": 4, "old_ids": shown,
+            "garment_ids": [*shown, cardigan]}
+    response = client.put("/api/suggestions/outfit", json=edit)
+    assert response.status_code == 200, response.text
+    assert {i["id"]: i["role"] for i in response.json()["items"]}[cardigan] == "mid"
+
+    loaded = client.post("/api/suggestions", json={"date": MONDAY, "lang": "de"}).json()
+    roles = {i["id"]: i["role"] for i in loaded["outfits"][0]["items"]}
+    assert (roles[base], roles[cardigan], roles[coat]) == ("top", "mid", "outer")
+
+    swapped = [sweater if i == cardigan else i for i in edit["garment_ids"]]
+    swap = {**edit, "old_ids": edit["garment_ids"], "garment_ids": swapped}
+    assert client.put("/api/suggestions/outfit", json=swap).status_code == 200
+    again = client.post("/api/suggestions", json={"date": MONDAY, "lang": "de"}).json()
+    assert {i["id"]: i["role"] for i in again["outfits"][0]["items"]}[sweater] == "mid"

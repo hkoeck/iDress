@@ -31,15 +31,26 @@ def test_preselect_rotates_past_an_avoided_pattern():
     assert {g["id"] for g in preselect(tops, COND, seen, style)} == set(range(1, 9))
 
 
-def test_preselect_keeps_warm_pieces_on_cold_days():
+def test_preselect_keeps_light_and_warm_tops_on_cold_days():
     cold = Conditions(temperature=-5.0, wet=False, level=3, season="winter")
     light = [piece(i, "top", warmth=2) for i in range(1, 9)]  # never shown
     warm = [piece(i, "top", warmth=3) for i in range(9, 19)]
     seen = {g["id"]: "2026-12-07" for g in warm}
     ids = {g["id"] for g in preselect(light + warm, cold, seen)}
-    assert ids <= {g["id"] for g in warm} and len(ids) == 8
-    # Above the cold threshold the light ones rotate in as usual.
+    # Base tops and pieces to layer over them, half the slots each.
+    assert len(ids & {g["id"] for g in light}) == 4
+    assert len(ids & {g["id"] for g in warm}) == 4
+    # Without a wanted mid layer the tops rotate as one group.
     assert {g["id"] for g in preselect(light + warm, COND, seen)} == set(range(1, 9))
+
+
+def test_preselect_keeps_warm_bottoms_first_on_cold_days():
+    cold = Conditions(temperature=-5.0, wet=False, level=3, season="winter")
+    light = [piece(i, "bottom", warmth=2) for i in range(1, 9)]  # never shown
+    warm = [piece(i, "bottom", warmth=3) for i in range(9, 19)]
+    seen = {g["id"]: "2026-12-07" for g in warm}
+    ids = {g["id"] for g in preselect(light + warm, cold, seen)}
+    assert ids <= {g["id"] for g in warm} and len(ids) == 8
 
 
 def test_preselect_puts_slightly_light_pieces_last():

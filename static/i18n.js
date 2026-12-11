@@ -278,6 +278,7 @@ const STRINGS = {
     "foot.status": "iDress {version} · {count} Teile",
 
     "category.top": "Oberteil",
+    "category.mid": "Mittelschicht",
     "category.bottom": "Hose",
     "category.outer": "Jacke",
     "category.shoes": "Schuhe",
@@ -610,6 +611,7 @@ const STRINGS = {
     "foot.status": "iDress {version} · {count} items",
 
     "category.top": "Top",
+    "category.mid": "Mid layer",
     "category.bottom": "Trousers",
     "category.outer": "Jacket",
     "category.shoes": "Shoes",

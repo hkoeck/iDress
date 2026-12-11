@@ -80,12 +80,24 @@ MIN_CHOICES = 3
 # The model sees at most this many pieces per category, the longest unseen
 # first; with the whole wardrobe it keeps reaching for the same ones.
 PRESELECT_PER_CATEGORY = 8
-# Below this temperature the model takes warm clothes, so light tops, bottoms
-# and one-pieces (below WARM_FROM) come after the warmer ones in the
-# preselection. Otherwise the rotation fills the slots with T-shirts it never uses.
+# Below this temperature the model takes warm clothes, so light bottoms and
+# one-pieces (below WARM_FROM) come after the warmer ones in the preselection.
+# Tops are not affected: a light top is the base layer under a warm one.
 COLD_BELOW = 3
 WARM_FROM = 3
-WARM_ROLES = {"top", "bottom", "onepiece"}
+WARM_ROLES = {"bottom", "onepiece"}
+
+# Layers (#25). The base top is worn indoors all day, so it also takes the
+# indoor warmths below HOT_FROM, whatever the weather outside. Below MID_BELOW
+# an optional mid layer goes over it: a layerable top of warmth MID_FROM or
+# more, or a layerable jacket of category outer up to MID_OUTER_MAX_WARMTH
+# (blazer, gilet, fleece). Below MID_WANTED_BELOW at least one look has one.
+HOT_FROM = 24
+INDOOR_TOP = {1, 2, 3}
+MID_BELOW = 17
+MID_WANTED_BELOW = 10
+MID_FROM = 3
+MID_OUTER_MAX_WARMTH = 3
 # Below this an outer layer belongs to a complete outfit; in rain always.
 OUTER_BELOW = 17
 # Rain jackets are worn in warm rain too, as long as they are not warm themselves.
@@ -112,6 +124,14 @@ class Conditions:
     @property
     def needs_shoes(self) -> bool:
         return self.level > LOUNGE
+
+    @property
+    def mid_allowed(self) -> bool:
+        return self.temperature < MID_BELOW
+
+    @property
+    def mid_wanted(self) -> bool:
+        return self.temperature < MID_WANTED_BELOW
 
 
 def conditions(ctx: dict, temp_offset: float = 0.0) -> Conditions:
@@ -140,6 +160,57 @@ def warmth_windows(temperature: float) -> dict[str, set[int]]:
     raise AssertionError("the last band has no lower bound")
 
 
+def base_window(temperature: float) -> set[int]:
+    """Warmths of a base top: the day's top window plus the indoor ones."""
+    window = warmth_windows(temperature)["top"]
+    return window | INDOOR_TOP if temperature < HOT_FROM else window
+
+
+def can_be_mid(garment: dict, cond: Conditions) -> bool:
+    """Whether the garment can be today's mid layer over a base top."""
+    if not cond.mid_allowed or not garment.get("layerable"):
+        return False
+    if garment["category"] == "top":
+        return garment["warmth"] >= MID_FROM and garment["warmth"] in warmth_windows(
+            cond.temperature)["top"]
+    return garment["category"] == "outer" and garment["warmth"] <= MID_OUTER_MAX_WARMTH
+
+
+def assign_roles(garments: list[dict]) -> list[dict]:
+    """The garments of one outfit with their layer roles.
+
+    The category fixes the role (`role_of`) except for layers. Of two tops the
+    warmer one is the mid layer, and a single top over a dress is one. A jacket
+    of category outer is the mid layer under a coat or under a second jacket:
+    the one that may only be a mid layer, else the lighter one, else the one
+    that is not water-resistant. Two tops, or two jackets, without such an
+    order raise ValueError.
+    """
+    items = [{**g, "role": role_of(g)} for g in garments]
+    tops = [i for i in items if i["role"] == "top"]
+    if len(tops) == 2:
+        tops.sort(key=lambda i: i["warmth"])
+        if tops[0]["warmth"] == tops[1]["warmth"]:
+            raise ValueError("two tops of the same warmth")
+        tops[1]["role"] = "mid"
+    elif len(tops) == 1 and any(i["role"] == "onepiece" for i in items):
+        tops[0]["role"] = "mid"
+    jackets = [i for i in items if i["category"] == "outer"]
+    if len(jackets) == 1 and any(i["category"] == "coat" for i in items):
+        jackets[0]["role"] = "mid"
+    elif len(jackets) == 2 and not any(i["category"] == "coat" for i in items):
+        # The one that may only be a mid layer goes under, then the lighter one;
+        # at the same warmth the water-resistant one goes outside.
+        jackets.sort(key=lambda i: (not i.get("_mid_only"), i["warmth"],
+                                    bool(i.get("water_resistant"))))
+        first, second = jackets
+        if (not first.get("_mid_only") and first["warmth"] == second["warmth"]
+                and bool(first.get("water_resistant")) == bool(second.get("water_resistant"))):
+            raise ValueError("two jackets of the same warmth")
+        first["role"] = "mid"
+    return items
+
+
 def resting(garment: dict, date: str | None, rest_days: int) -> bool:
     """Worn within `rest_days` before `date` (ISO dates compare as strings)."""
     worn = garment.get("last_worn_at")
@@ -164,20 +235,23 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
             continue
         rain_jacket = (cond.wet and role == "outer" and garment["water_resistant"]
                        and warmth <= RAIN_OUTER_MAX_WARMTH)
-        window = windows.get(role, set())
+        window = base_window(cond.temperature) if role == "top" else windows.get(role, set())
         if cond.level >= DRESSY_FROM and role in DRESSY_ROLES and window:
             window = set(range(1, max(window) + 1))
-        if warmth not in window and not rain_jacket:
+        if warmth not in window and not rain_jacket and not can_be_mid(garment, cond):
             continue
         if cond.wet and role == "shoes" and warmth == 1:
             continue  # sandals and the like
         # Season is a soft hint (plan §7): it only lowers the ranking.
         tags = garment["season_tags"] or []
-        out.append({**garment, "_season_fit": (not tags) or (cond.season in tags)})
+        # A jacket too light for the outer layer may still go under one.
+        mid_only = role == "outer" and warmth not in window and not rain_jacket
+        out.append({**garment, "_season_fit": (not tags) or (cond.season in tags),
+                    **({"_mid_only": True} if mid_only else {})})
 
     if cond.wet:
-        out = _prefer_water_resistant(out, "outer")
-        out = _prefer_water_resistant(out, "shoes")
+        out = _prefer_water_resistant(out, "outer", cond)
+        out = _prefer_water_resistant(out, "shoes", cond)
     out = _widen_single_choices(out, garments, cond, date, rest_days)
     return _fill_empty_roles(out, garments, cond, date, rest_days)
 
@@ -194,7 +268,7 @@ def _widen_single_choices(out: list[dict], garments: list[dict], cond: Condition
         needed.append("outer")
     windows = warmth_windows(cond.temperature)
     for role in needed:
-        present = [g for g in out if role_of(g) == role]
+        present = [g for g in out if role_of(g) == role and not g.get("_mid_only")]
         if len(present) != 1 or not windows.get(role):
             continue
         lighter = min(windows[role]) - 1
@@ -218,7 +292,7 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
 
     They are marked `_relaxed`, rank last and go to the model as such.
     """
-    present = {role_of(g) for g in out}
+    present = {role_of(g) for g in out if not g.get("_mid_only")}
     needed = []
     if not ({"top", "bottom"} <= present or "onepiece" in present):
         needed += [r for r in ("top", "bottom") if r not in present]
@@ -243,11 +317,20 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
     return out
 
 
-def _prefer_water_resistant(garments: list[dict], role: str) -> list[dict]:
-    """In rain, drop the non-water-resistant items of a role if any are left."""
+def _prefer_water_resistant(garments: list[dict], role: str, cond: Conditions) -> list[dict]:
+    """In rain, drop the non-water-resistant items of a role if any are left.
+
+    A jacket that can be the mid layer stays, but only for that place.
+    """
     if not any(role_of(g) == role and g["water_resistant"] for g in garments):
         return garments
-    return [g for g in garments if role_of(g) != role or g["water_resistant"]]
+    kept = []
+    for garment in garments:
+        if role_of(garment) != role or garment["water_resistant"]:
+            kept.append(garment)
+        elif role == "outer" and can_be_mid(garment, cond):
+            kept.append({**garment, "_mid_only": True})
+    return kept
 
 
 def outfit_roles(cond: Conditions, onepiece: bool) -> list[str]:
@@ -290,24 +373,32 @@ def preselect(candidates: list[dict], cond: Conditions, last_seen: dict[int, str
     """Rotate the wardrobe: per category the pieces not suggested for longest.
 
     Rotation runs among the pieces that suit the day: stopgaps, slightly light
-    pieces and, on cold days, light clothes come last. The style is a soft
-    preference, so an avoided colour or pattern only loses ties. Favourites and
-    the anchor always stay. `last_seen` maps ids to ISO dates.
+    pieces and, on cold days, light bottoms and one-pieces come last. On days
+    that want a mid layer, light and warm tops rotate separately, half the
+    slots each, so there are base tops and pieces to layer over them. The style
+    is a soft preference, so an avoided colour or pattern only loses ties.
+    Favourites and the anchor always stay. `last_seen` maps ids to ISO dates.
     """
     def too_light(garment: dict) -> bool:
         return (cond.temperature < COLD_BELOW and role_of(garment) in WARM_ROLES
                 and garment["warmth"] < WARM_FROM)
 
+    def group(garment: dict) -> str:
+        if garment["category"] == "top" and cond.mid_wanted:
+            return "top-warm" if garment["warmth"] >= MID_FROM else "top-light"
+        return garment["category"]
+
     groups: dict[str, list[dict]] = {}
     for garment in candidates:
-        groups.setdefault(garment["category"], []).append(garment)
+        groups.setdefault(group(garment), []).append(garment)
     keep = set()
-    for items in groups.values():
+    for name, items in groups.items():
         items = sorted(items, key=lambda g: (
             g.get("_relaxed", False), g.get("_lighter", False), too_light(g),
             last_seen.get(g["id"], ""), max(style_rank(g, style), 0),
             abs(g["formality"] - cond.level), g["wear_count"], g["id"]))
-        keep.update(g["id"] for g in items[:PRESELECT_PER_CATEGORY])
+        slots = PRESELECT_PER_CATEGORY // 2 if name.startswith("top-") else PRESELECT_PER_CATEGORY
+        keep.update(g["id"] for g in items[:slots])
         keep.update(g["id"] for g in items if g.get("favorite") or g["id"] == anchor)
     return [g for g in candidates if g["id"] in keep]
 
@@ -316,10 +407,16 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
                       style: dict | None = None,
                       recent: dict[int, int] | None = None,
                       anchor: int | None = None) -> list[dict]:
-    """Up to `count` complete outfits, rotating through the best-ranked items."""
+    """Up to `count` complete outfits, rotating through the best-ranked items.
+
+    On days that want a mid layer, the first and every second look layer a
+    light base top under one where the candidates allow.
+    """
     by_role: dict[str, list[dict]] = {}
     for garment in candidates:
-        by_role.setdefault(role_of(garment), []).append(garment)
+        if not garment.get("_mid_only"):
+            by_role.setdefault(role_of(garment), []).append(garment)
+    by_role["mid"] = [g for g in candidates if can_be_mid(g, cond)]
     for items in by_role.values():
         items.sort(key=lambda g: (
             # Each recent day a piece was suggested counts against it.
@@ -352,6 +449,8 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
             continue
         rank = index // len(shapes)
         items = [{"role": role, **by_role[role][rank % len(by_role[role])]} for role in roles]
+        if cond.mid_wanted and len(outfits) % 2 == 0:
+            items = _layered(items, by_role, rank, fixed_role)
         # One bag when leaving the house, if the wardrobe has one.
         if cond.needs_shoes and by_role.get("bag"):
             bags = by_role["bag"]
@@ -370,3 +469,29 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         seen.add(key)
         outfits.append({"items": items, "rationale_key": "outfit.heuristic_rationale"})
     return outfits
+
+
+def _layered(items: list[dict], by_role: dict[str, list[dict]], rank: int,
+             fixed_role: str | None) -> list[dict]:
+    """The look with a light base top and a mid layer over it, if one fits."""
+    if fixed_role != "top":
+        light = [g for g in by_role.get("top", []) if g["warmth"] < MID_FROM]
+        items = [{"role": "top", **light[rank % len(light)]}
+                 if item["role"] == "top" and light else item for item in items]
+    base = next((i for i in items if i["role"] in ("top", "onepiece")), None)
+    outer = next((i for i in items if i["role"] == "outer"), None)
+    ids = {item["id"] for item in items}
+
+    def fits(garment: dict) -> bool:
+        if garment["id"] in ids or base is None:
+            return False
+        if garment["category"] == "top":
+            return base["role"] == "onepiece" or garment["warmth"] > base["warmth"]
+        # A jacket is the mid layer only under a coat or a warmer jacket.
+        return outer is not None and (outer["category"] == "coat"
+                                      or garment["warmth"] < outer["warmth"])
+
+    mids = [g for g in by_role.get("mid", []) if fits(g)]
+    if not mids:
+        return items
+    return [*items, {"role": "mid", **mids[rank % len(mids)]}]
