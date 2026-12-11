@@ -298,3 +298,20 @@ def test_two_jackets_of_the_same_warmth_layer_by_rain_and_mid_only():
     assert {i["id"]: i["role"] for i in assign_roles([rain, only_mid])} == {1: "mid", 2: "outer"}
     with pytest.raises(ValueError, match="same warmth"):
         assign_roles([blazer, {**blazer, "id": 3}])
+
+
+def test_a_light_rain_jacket_needs_a_mid_layer_on_a_cold_day():
+    from app.compose import validate_outfit
+    from app.suggest import Conditions
+    day = Conditions(temperature=1, wet=True, level=3, season="winter")
+    base = {"id": 1, "category": "top", "warmth": 2, "layerable": True, "formality": 3}
+    sweater = {"id": 2, "category": "top", "warmth": 4, "layerable": True, "formality": 3}
+    bottom = {"id": 3, "category": "bottom", "warmth": 3, "formality": 3}
+    shoes = {"id": 4, "category": "shoes", "warmth": 3, "formality": 3}
+    rain = {"id": 5, "category": "outer", "warmth": 3, "water_resistant": True,
+            "formality": 3, "_needs_mid": True}
+    by_id = {g["id"]: g for g in (base, sweater, bottom, shoes, rain)}
+    with pytest.raises(ValueError, match="needs a mid layer"):
+        validate_outfit([1, 3, 4, 5], by_id, day)
+    roles = {i["id"]: i["role"] for i in validate_outfit([1, 2, 3, 4, 5], by_id, day)}
+    assert roles == {1: "top", 2: "mid", 3: "bottom", 4: "shoes", 5: "outer"}

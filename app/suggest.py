@@ -102,6 +102,9 @@ MID_OUTER_MAX_WARMTH = 3
 OUTER_BELOW = 17
 # Rain jackets are worn in warm rain too, as long as they are not warm themselves.
 RAIN_OUTER_MAX_WARMTH = 3
+# But at most this many warmth steps lighter than the day's outer layer, and in
+# the cold (below MID_WANTED_BELOW) only over a mid layer: no windbreaker in winter.
+RAIN_OUTER_MAX_STEPS = 1
 
 
 @dataclass(frozen=True)
@@ -173,7 +176,17 @@ def can_be_mid(garment: dict, cond: Conditions) -> bool:
     if garment["category"] == "top":
         return garment["warmth"] >= MID_FROM and garment["warmth"] in warmth_windows(
             cond.temperature)["top"]
-    return garment["category"] == "outer" and garment["warmth"] <= MID_OUTER_MAX_WARMTH
+    # A rain jacket belongs outside, never under another jacket.
+    return (garment["category"] == "outer" and garment["warmth"] <= MID_OUTER_MAX_WARMTH
+            and not garment.get("water_resistant"))
+
+
+def rain_jacket(garment: dict, cond: Conditions) -> bool:
+    """Whether a jacket lighter than the day's outer window may still go outside."""
+    window = warmth_windows(cond.temperature)["outer"]
+    return (cond.wet and role_of(garment) == "outer" and garment["water_resistant"]
+            and garment["warmth"] <= RAIN_OUTER_MAX_WARMTH
+            and (not window or garment["warmth"] >= min(window) - RAIN_OUTER_MAX_STEPS))
 
 
 def assign_roles(garments: list[dict]) -> list[dict]:
@@ -233,21 +246,24 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
         role, warmth = role_of(garment), garment["warmth"]
         if garment["formality"] is None or abs(garment["formality"] - cond.level) > 1:
             continue
-        rain_jacket = (cond.wet and role == "outer" and garment["water_resistant"]
-                       and warmth <= RAIN_OUTER_MAX_WARMTH)
+        rain = rain_jacket(garment, cond)
         window = base_window(cond.temperature) if role == "top" else windows.get(role, set())
         if cond.level >= DRESSY_FROM and role in DRESSY_ROLES and window:
             window = set(range(1, max(window) + 1))
-        if warmth not in window and not rain_jacket and not can_be_mid(garment, cond):
+        if warmth not in window and not rain and not can_be_mid(garment, cond):
             continue
         if cond.wet and role == "shoes" and warmth == 1:
             continue  # sandals and the like
         # Season is a soft hint (plan §7): it only lowers the ranking.
         tags = garment["season_tags"] or []
         # A jacket too light for the outer layer may still go under one.
-        mid_only = role == "outer" and warmth not in window and not rain_jacket
+        mid_only = role == "outer" and warmth not in window and not rain
+        # A rain jacket lighter than a cold day asks for a warm layer under it.
+        needs_mid = (role == "outer" and warmth not in window and rain
+                     and cond.temperature < MID_WANTED_BELOW)
         out.append({**garment, "_season_fit": (not tags) or (cond.season in tags),
-                    **({"_mid_only": True} if mid_only else {})})
+                    **({"_mid_only": True} if mid_only else {}),
+                    **({"_needs_mid": True} if needs_mid else {})})
 
     if cond.wet:
         out = _prefer_water_resistant(out, "outer", cond)
@@ -449,8 +465,11 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
             continue
         rank = index // len(shapes)
         items = [{"role": role, **by_role[role][rank % len(by_role[role])]} for role in roles]
-        if cond.mid_wanted and len(outfits) % 2 == 0:
+        needs_mid = any(item.get("_needs_mid") for item in items)
+        if needs_mid or (cond.mid_wanted and len(outfits) % 2 == 0):
             items = _layered(items, by_role, rank, fixed_role)
+        if needs_mid and not any(item["role"] == "mid" for item in items):
+            continue
         # One bag when leaving the house, if the wardrobe has one.
         if cond.needs_shoes and by_role.get("bag"):
             bags = by_role["bag"]

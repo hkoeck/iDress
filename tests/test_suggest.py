@@ -327,3 +327,41 @@ def test_a_warm_day_has_no_mid_layer():
     wardrobe = [*layered_wardrobe(), garment("shoes", warmth=2), garment("outer", warmth=2)]
     looks = compose_heuristic(candidate_filter(wardrobe, day), day)
     assert looks and all("mid" not in roles_of(look) for look in looks)
+
+
+@pytest.mark.parametrize(("warmth", "temperature", "expected"), [
+    # A windbreaker belongs to mild rain, not to winter rain.
+    (1, 20, True),
+    (1, 12, True),
+    (1, 5, False),
+    (2, 5, True),
+    (2, 0, False),
+    (3, 0, True),
+])
+def test_a_rain_jacket_is_at_most_one_step_lighter_than_the_day(warmth, temperature, expected):
+    rain = garment("outer", warmth=warmth, water_resistant=True, layerable=True)
+    result = [g for g in candidate_filter([rain], cond(temperature=temperature, wet=True))
+              if not g.get("_relaxed")]
+    assert bool(result) == expected
+    # It never sneaks back in as a mid layer: a rain jacket belongs outside.
+    assert not any(g.get("_mid_only") for g in result)
+
+
+def test_rain_keeps_a_warm_jacket_when_the_rain_jacket_is_too_light():
+    windbreaker = garment("outer", warmth=1, water_resistant=True)
+    down = garment("outer", warmth=4)
+    result = candidate_filter([windbreaker, down], cond(temperature=5, wet=True))
+    assert [g["id"] for g in result if not g.get("_relaxed")] == [down["id"]]
+
+
+def test_a_light_rain_jacket_on_a_cold_day_comes_only_over_a_mid_layer():
+    rain = garment("outer", warmth=3, water_resistant=True)
+    wardrobe = [*layered_wardrobe()[:-1], rain]
+    day = cond(temperature=1, wet=True)
+    candidates = candidate_filter(wardrobe, day)
+    assert next(g for g in candidates if g["id"] == rain["id"]).get("_needs_mid")
+    looks = compose_heuristic(candidates, day)
+    assert looks
+    for look in looks:
+        roles = roles_of(look)
+        assert roles["outer"]["id"] == rain["id"] and "mid" in roles

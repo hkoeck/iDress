@@ -66,7 +66,7 @@ with sport in the middle cannot be ordered.
   10 °C at least one look has one. A garment's role follows from the outfit
   (`assign_roles`): the warmer of two tops is the mid layer, a jacket under a
   coat is too. A jacket too light for the outer layer may only be the mid layer
-- above lounge, an outer layer below 17 °C or in rain, water-resistant in rain
+- above lounge, an outer layer below 17 °C or in rain, water-resistant in rain. A rain jacket may be one warmth step lighter than the day calls for (any light one from 24 °C), and below 10 °C only over a mid layer; a rain jacket is never the mid layer
 - tops, bottoms and one-pieces rest for the person's rest days after being worn
 - a role the rules leave empty gets the two closest pieces back as stopgaps,
   ranked last and named in the UI

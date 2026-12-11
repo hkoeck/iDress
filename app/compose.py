@@ -109,6 +109,8 @@ def candidate_summary(garment: dict, recent: dict[int, int] | None = None,
         **({"recently_suggested": recent[garment["id"]]}
            if recent and garment["id"] in recent else {}),
         **({"slightly_light": True} if garment.get("_lighter") else {}),
+        # A light rain jacket on a cold day: only with a mid layer under it.
+        **({"only_over_a_mid_layer": True} if garment.get("_needs_mid") else {}),
         # Kept only because nothing in this role fits the day well.
         **({"stopgap": True} if garment.get("_relaxed") else {}),
     }
@@ -127,7 +129,8 @@ def shape_text(cond: Conditions) -> str:
         shape += (". Optionally add one mid layer, a piece marked mid_layer: a top over the base"
                   " top (it must be warmer than the base top) or over the dress, or a jacket of"
                   f" category outer or {MID_JACKET} under a coat or under a warmer jacket. A piece"
-                  f" of category {MID_JACKET} is never the outer layer itself")
+                  f" of category {MID_JACKET} is never the outer layer itself. An outer layer"
+                  " marked only_over_a_mid_layer is worn only with a mid layer under it")
     return shape
 
 
@@ -242,6 +245,8 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
         raise ValueError("not a mid layer for today")
     if any(item["role"] == "outer" and item.get("_mid_only") for item in items):
         raise ValueError("too light for the outer layer")
+    if mid is None and any(item["role"] == "outer" and item.get("_needs_mid") for item in items):
+        raise ValueError("a light rain jacket needs a mid layer today")
     layers = [required[0], "mid", *required[1:]]
     order = {role: n for n, role in enumerate([*layers, "legwear", "bag", "accessory"])}
     return sorted(items, key=lambda item: order[item["role"]])
