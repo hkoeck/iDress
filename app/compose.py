@@ -356,7 +356,7 @@ class GeminiComposer:
                 if anchor is not None and anchor not in proposed.garment_ids:
                     raise ValueError("the chosen garment is missing")
             except ValueError as exc:
-                log.warning("dropped a proposed outfit: %s", exc)
+                log.info("dropped a proposed outfit: %s", exc)
                 continue
             ids = frozenset(proposed.garment_ids)
             if ids not in seen:

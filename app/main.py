@@ -6,6 +6,7 @@ notification), webpush, persons (profiles).
 """
 
 import hashlib
+import logging
 import threading
 from contextlib import asynccontextmanager
 from http.cookies import SimpleCookie
@@ -22,6 +23,13 @@ from .config import get_settings
 from .extract import get_extractor
 from .jobs import worker_loop
 from .morning import morning_loop
+
+# The level leads each line, as in uvicorn's own lines, so the server's log
+# pipeline reads it; without a handler Python prints bare messages to stderr,
+# which journald files as errors, and drops everything below WARNING.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(name)s: %(message)s")
+# httpx logs every outgoing request at INFO; failures surface through our own logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
