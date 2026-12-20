@@ -81,3 +81,12 @@ function pack(pieces) {
 
 export const collageStyle = ({ x, y, w, h }) =>
   "grid-column:" + (x + 1) + " / span " + w + ";grid-row:" + (y + 1) + " / span " + h;
+
+/* The collage grows by one row height per row instead of squeezing every look
+   into the same square. A fixed aspect-ratio with rows that need more height
+   than it gives makes Safari widen the grid to keep the ratio, so the pieces
+   spill sideways over the next look. Up to three rows keep the square. */
+export const collageBoxStyle = (layout) => {
+  const rows = Math.max(3, ...layout.map((p) => p.y + p.h));
+  return "aspect-ratio:" + COLUMNS + " / " + (rows * 1.05).toFixed(2);
+};

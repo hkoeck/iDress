@@ -2,7 +2,7 @@
 
 import { lang, t, weatherLabel } from "/static/i18n.js";
 import {
-  collageLayout, collageStyle
+  collageBoxStyle, collageLayout, collageStyle
 } from "/static/js/collage.js";
 import {
   $, api, closeModal, demoButton, escapeHtml, garmentName, openModal, photoUrl, state, toast, wireDemoButton
@@ -216,7 +216,7 @@ function renderLook(outfit, index, result) {
   const places = collageLayout([...items.map(pieceSize), ...(canAdd ? [{ w: 1, h: 1, grow: false }] : [])]);
   return `
     <article class="look outfit ${outfit.decision === "worn" ? "is-worn" : ""}">
-      <div class="look-collage">
+      <div class="look-collage" style="${collageBoxStyle(places)}">
         ${items.map((item, position) => lookItem(item, index, places[position])).join("")}
         ${!canAdd ? "" : `
           <button class="look-add outfit-add" style="${collageStyle(places[items.length])}" data-outfit="${index}" aria-label="${t("outfit.add_piece")}">
