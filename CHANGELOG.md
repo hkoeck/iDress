@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.13 — 2026-12-20
+
+- Layered looks show correctly on iPhone. A look with a mid layer needs more rows in its picture collage; Safari then made the collage wider instead of taller, so its pieces covered the next look and its text. The collage now grows taller with the number of rows
+- Log lines start with their level (`INFO:`, `WARNING:`, …) like uvicorn's, so the server's log pipeline no longer files ordinary events such as a dropped outfit proposal as errors (#29)
+
+**Upgrade:** no migration and no configuration changes.
+
 ## 0.1.12 — 2026-12-11
 
 - No more windbreaker on cold, rainy days: below 10 °C a jacket that is lighter than the day calls for needs at least medium warmth and a warm layer under it, a sweater, cardigan or mid layer (#25)
