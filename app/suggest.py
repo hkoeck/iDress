@@ -108,6 +108,9 @@ RAIN_OUTER_MAX_STEPS = 1
 # Below MID_WANTED_BELOW an outer layer lighter than the day (a rain jacket, or
 # a lighter fallback) must at least be this warm and goes over a mid layer.
 COLD_OUTER_MIN_WARMTH = 3
+# A coat goes over everything, so it may be this much more formal than the day:
+# the wool coat is worn with jeans too. Other pieces stay within one level.
+COAT_LEVELS_ABOVE = 2
 
 
 @dataclass(frozen=True)
@@ -170,6 +173,55 @@ def base_window(temperature: float) -> set[int]:
     """Warmths of a base top: the day's top window plus the indoor ones."""
     window = warmth_windows(temperature)["top"]
     return window | INDOOR_TOP if temperature < HOT_FROM else window
+
+
+def formality_fits(garment: dict, cond: Conditions) -> bool:
+    if garment["formality"] is None:
+        return False
+    above = garment["formality"] - cond.level
+    if garment["category"] == "coat" and cond.level > LOUNGE and 0 <= above <= COAT_LEVELS_ABOVE:
+        return True
+    return abs(above) <= 1
+
+
+def wrong_season(garment: dict, cond: Conditions) -> bool:
+    """On a cold day, a piece tagged only for other, warmer seasons.
+
+    A winter tag always fits the cold, also on a cold day in spring. Jackets and
+    coats are exempt: rain and warmth decide about them, and there are few.
+    """
+    tags = garment.get("season_tags") or []
+    return (cond.temperature < MID_WANTED_BELOW and role_of(garment) != "outer"
+            and bool(tags) and not {cond.season, "winter"} & set(tags))
+
+
+def off_season(garment: dict, cond: Conditions) -> bool:
+    """A candidate tagged for other seasons; rain gear in rain is never one."""
+    return (not garment.get("_season_fit", True)
+            and not (cond.wet and bool(garment.get("water_resistant"))))
+
+
+def rain_gear_when_dry(garment: dict, cond: Conditions) -> bool:
+    """A light rain jacket on a dry day: other outer layers come first."""
+    return (not cond.wet and garment["category"] == "outer"
+            and bool(garment.get("water_resistant"))
+            and garment["warmth"] <= RAIN_OUTER_MAX_WARMTH)
+
+
+def light_dress(garment: dict, cond: Conditions) -> bool:
+    """A dress or one-piece too thin for a cold day without a layer over it.
+
+    From business up a dress is worn as it is, under the coat.
+    """
+    return (cond.mid_wanted and cond.level < DRESSY_FROM
+            and role_of(garment) == "onepiece" and garment["warmth"] < MID_FROM)
+
+
+def dress_needs_layer(items: list[dict], candidates: list[dict], cond: Conditions) -> bool:
+    """A light dress on a cold day without a mid layer, though a top could be one."""
+    return (any(light_dress(i, cond) for i in items)
+            and all(i["role"] != "mid" for i in items)
+            and any(g["category"] == "top" and can_be_mid(g, cond) for g in candidates))
 
 
 def can_be_mid(garment: dict, cond: Conditions) -> bool:
@@ -257,7 +309,7 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
         if resting(garment, date, rest_days):
             continue
         role, warmth = role_of(garment), garment["warmth"]
-        if garment["formality"] is None or abs(garment["formality"] - cond.level) > 1:
+        if not formality_fits(garment, cond) or wrong_season(garment, cond):
             continue
         rain = rain_jacket(garment, cond)
         window = base_window(cond.temperature) if role == "top" else windows.get(role, set())
@@ -267,7 +319,7 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
             continue
         if cond.wet and role == "shoes" and warmth == 1:
             continue  # sandals and the like
-        # Season is a soft hint (plan §7): it only lowers the ranking.
+        # On milder days the season is a soft hint: it only lowers the ranking.
         tags = garment["season_tags"] or []
         # A jacket too light for the outer layer may still go under one.
         mid_only = role == "outer" and warmth not in window and not rain
@@ -307,8 +359,8 @@ def _widen_single_choices(out: list[dict], garments: list[dict], cond: Condition
         pool = [g for g in garments
                 if role_of(g) == role and g["id"] != present[0]["id"]
                 and g["status"] == "active" and g["extract_state"] == "done"
-                and g["warmth"] == lighter and g["formality"] is not None
-                and abs(g["formality"] - cond.level) <= 1
+                and g["warmth"] == lighter and formality_fits(g, cond)
+                and not wrong_season(g, cond)
                 and (not (cond.wet and present[0]["water_resistant"]) or g["water_resistant"])
                 and not (cond.wet and role == "shoes" and g["warmth"] == 1)
                 and (not cold_outer or g["warmth"] >= COLD_OUTER_MIN_WARMTH)
@@ -344,8 +396,8 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
                 and g["extract_state"] == "done" and g["formality"] is not None
                 and not resting(g, date, rest_days)]
         pool.sort(key=lambda g: (
-            min(abs(g["warmth"] - w) for w in window), abs(g["formality"] - cond.level),
-            g["wear_count"], g["id"],
+            wrong_season(g, cond), min(abs(g["warmth"] - w) for w in window),
+            abs(g["formality"] - cond.level), g["wear_count"], g["id"],
         ))
         out += [{**g, "_season_fit": False, "_relaxed": True} for g in pool[:FALLBACK_PER_ROLE]]
     return out
@@ -410,7 +462,8 @@ def preselect(candidates: list[dict], cond: Conditions, last_seen: dict[int, str
     """Rotate the wardrobe: per category the pieces not suggested for longest.
 
     Rotation runs among the pieces that suit the day: stopgaps, slightly light
-    pieces and, on cold days, light bottoms and one-pieces come last. On days
+    pieces and, on cold days, light bottoms and one-pieces come last.
+    Pieces tagged for other seasons and, on dry days, rain jackets do too. On days
     that want a mid layer, light and warm tops rotate separately, half the
     slots each, so there are base tops and pieces to layer over them. The style
     is a soft preference, so an avoided colour or pattern only loses ties.
@@ -432,6 +485,7 @@ def preselect(candidates: list[dict], cond: Conditions, last_seen: dict[int, str
     for name, items in groups.items():
         items = sorted(items, key=lambda g: (
             g.get("_relaxed", False), g.get("_lighter", False), too_light(g),
+            off_season(g, cond), rain_gear_when_dry(g, cond),
             last_seen.get(g["id"], ""), max(style_rank(g, style), 0),
             abs(g["formality"] - cond.level), g["wear_count"], g["id"]))
         slots = PRESELECT_PER_CATEGORY // 2 if name.startswith("top-") else PRESELECT_PER_CATEGORY
@@ -458,8 +512,8 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         items.sort(key=lambda g: (
             # Each recent day a piece was suggested counts against it.
             g.get("_relaxed", False), style_rank(g, style) + (recent or {}).get(g["id"], 0),
-            g.get("_lighter", False), layer_rank(g, cond),
-            not g["_season_fit"], abs(g["formality"] - cond.level), g["wear_count"], g["id"],
+            g.get("_lighter", False), rain_gear_when_dry(g, cond), layer_rank(g, cond),
+            off_season(g, cond), abs(g["formality"] - cond.level), g["wear_count"], g["id"],
         ))
 
     # An anchor is the only choice of its role, and every look contains it.
@@ -487,7 +541,8 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         rank = index // len(shapes)
         items = [{"role": role, **by_role[role][rank % len(by_role[role])]} for role in roles]
         needs_mid = any(item.get("_needs_mid") for item in items)
-        if needs_mid or (cond.mid_wanted and len(outfits) % 2 == 0):
+        if (needs_mid or dress_needs_layer(items, candidates, cond)
+                or (cond.mid_wanted and len(outfits) % 2 == 0)):
             items = _layered(items, by_role, rank, fixed_role)
         if needs_mid and not warm_underneath(items):
             continue

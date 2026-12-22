@@ -378,7 +378,7 @@ export async function saveOutfit(result, outfit, garmentIds) {
     await api("/api/suggestions/outfit", {
       method: "PUT",
       body: JSON.stringify({
-        date: result.date, lang, chosen_formality: result.chosen_formality,
+        date: result.date, chosen_formality: result.chosen_formality,
         old_ids: outfit.items.map((item) => item.id), garment_ids: garmentIds,
       }),
     });

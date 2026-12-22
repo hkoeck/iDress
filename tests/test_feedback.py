@@ -196,8 +196,8 @@ def test_recently_suggested_counts_days_not_sets(client):
         for date, level in (("2026-11-20", 3), ("2026-11-22", 2), ("2026-11-22", 3),
                             ("2026-11-23", 3)):
             conn.execute(
-                "INSERT INTO suggestion_set (person_id, date, level, lang, source, outfits)"
-                " VALUES (1, ?, ?, 'de', 'fake', ?)",
+                "INSERT INTO suggestion_set (person_id, date, level, source, outfits)"
+                " VALUES (1, ?, ?, 'fake', ?)",
                 (date, level, db.dumps([{"garment_ids": [7]}])))
     person = {"id": 1}
     assert recently_suggested(person, MONDAY) == {7: 2}

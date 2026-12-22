@@ -2,6 +2,7 @@
 
 import datetime as dt
 import json
+from dataclasses import asdict
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, HTTPException
@@ -9,7 +10,8 @@ from pydantic import BaseModel, Field
 
 from . import db
 from . import suggest as rules
-from .compose import ComposeError, get_composer, validate_outfit
+from .compose import LANGUAGES, ComposeError, get_composer, validate_outfit
+from .config import get_settings
 from .day import load_context
 from .models import Feedback
 from .persons import Person
@@ -26,7 +28,7 @@ router = APIRouter(prefix="/api/suggestions", tags=["suggestions"])
 @router.post("")
 def suggest(person: Person, payload: dict = Body(default={})) -> dict:
     target = dt.date.fromisoformat(payload["date"]) if payload.get("date") else dt.date.today()
-    lang = payload.get("lang") if payload.get("lang") in ("de", "en") else person["lang"]
+    lang = payload.get("lang") if payload.get("lang") in LANGUAGES else person["lang"]
     level = payload.get("chosen_formality")
     try:
         return build_suggestions(
@@ -66,6 +68,7 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
                       refresh: bool = False, compose: bool = True) -> dict | None:
     """The day's outfits as the API returns them; also used by the morning job.
 
+    There is one set per day and level; `lang` only picks the language of its texts.
     `level` overrides the stored dress-code level: the UI sends the level it is
     saving right now, so the recompose does not wait for the context PATCH.
     With `compose=False` only a valid stored set is read, and None means there
@@ -73,7 +76,7 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
     """
     ctx, cond, garments, candidates = day_candidates(target, person, level)
     suggestions = day_suggestions(
-        target.isoformat(), person, cond, ctx, lang, garments, candidates, refresh=refresh,
+        target.isoformat(), person, cond, ctx, garments, candidates, refresh=refresh,
         compose=compose,
     )
     if suggestions is None:
@@ -89,7 +92,7 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
         "candidate_count": len(candidates),
         "source": source,
         "outfits": [
-            {**public_outfit(outfit),
+            {**public_outfit(outfit, lang),
              **decisions.get(outfit_key(i["id"] for i in outfit["items"]),
                              {"decision": None, "comment": None})}
             for outfit in outfits
@@ -124,7 +127,7 @@ def dehydrate(outfits: list[dict]) -> list[dict]:
              "garment_ids": [item["id"] for item in o["items"]]} for o in outfits]
 
 
-def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garments: list[dict],
+def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dict],
                     candidates: list[dict], refresh: bool,
                     compose: bool = True) -> tuple[list[dict], str] | None:
     """The day's outfits: stored ones if still valid, otherwise freshly composed.
@@ -140,7 +143,7 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
     with db.connect() as conn:
         row = conn.execute(
             "SELECT source, outfits, motto FROM suggestion_set WHERE person_id = ? AND date = ?"
-            " AND level = ? AND lang = ?", (person["id"], date, level, lang),
+            " AND level = ?", (person["id"], date, level),
         ).fetchone()
         worn_rows = conn.execute(
             "SELECT garment_ids, rationale FROM suggestion WHERE person_id = ? AND date = ?"
@@ -159,17 +162,25 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
     if outfits is None and not compose:
         return None
     if outfits is None:
-        outfits, source = composer.compose(
-            candidates, cond, ctx["weather_json"], lang,
-            history=recent_decisions(person), refresh=refresh, style=person.get("style"),
-            motto=motto, recent=recently_suggested(person, date, include_day=refresh),
-            last_seen=last_suggested(person, date, include_day=refresh),
-        )
+        report: dict = {}
+        try:
+            outfits, source = composer.compose(
+                candidates, cond, ctx["weather_json"],
+                history=recent_decisions(person), refresh=refresh, style=person.get("style"),
+                motto=motto, recent=recently_suggested(person, date, include_day=refresh),
+                last_seen=last_suggested(person, date, include_day=refresh), report=report,
+            )
+        except ComposeError:
+            if report.get("dropped"):  # an answer, but nothing in it was usable
+                with db.connect() as conn:
+                    log_looks(conn, "composed", person, date, cond, ctx, composer.name, [], report)
+            raise
         with db.connect() as conn:
+            log_looks(conn, "composed", person, date, cond, ctx, source, outfits, report)
             conn.execute(
-                "INSERT OR REPLACE INTO suggestion_set (person_id, date, level, lang, source,"
-                " outfits, motto) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (person["id"], date, level, lang, source, db.dumps(dehydrate(outfits)), motto),
+                "INSERT OR REPLACE INTO suggestion_set (person_id, date, level, source,"
+                " outfits, motto) VALUES (?, ?, ?, ?, ?, ?)",
+                (person["id"], date, level, source, db.dumps(dehydrate(outfits)), motto),
             )
 
     # Worn outfits stay visible, whatever the level or a refresh produced.
@@ -183,6 +194,32 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, lang: str, garment
     pinned_keys = {outfit_key(i["id"] for i in o["items"]) for o in pinned}
     rest = [o for o in outfits if outfit_key(i["id"] for i in o["items"]) not in pinned_keys]
     return pinned + rest, source
+
+
+# What the log keeps of each garment: tags and warmth may be corrected later, and
+# the check must see what the rules saw.
+LOGGED_FIELDS = ("id", "role", "category", "subcategory", "warmth", "formality",
+                 "water_resistant", "season_tags")
+
+
+def log_looks(conn, event: str, person: dict, date: str, cond, ctx: dict, source: str,
+              outfits: list[dict], report: dict | None = None) -> None:
+    """Append looks to the suggestion log, which is never updated.
+
+    `suggestion_set` holds only what is on screen: "New" replaces it and an edit
+    changes it. The log is the basis for scripts/eval_suggestions.py.
+    """
+    looks = [{**{k: v for k, v in outfit.items() if k != "items"},
+              "items": [{k: item.get(k) for k in LOGGED_FIELDS} for item in outfit["items"]]}
+             for outfit in outfits]
+    report = report or {}
+    conn.execute(
+        "INSERT INTO suggestion_log (event, person_id, date, level, source, motto, conditions,"
+        " weather, shown, outfits, dropped, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (event, person["id"], date, cond.level, source, ctx.get("motto") or "",
+         db.dumps(asdict(cond)), db.dumps(ctx["weather_json"]), db.dumps(report.get("shown")),
+         db.dumps(looks), db.dumps(report.get("dropped") or []), get_settings().version),
+    )
 
 
 def recently_suggested(person: dict, date: str, include_day: bool = False) -> dict[int, int]:
@@ -285,9 +322,10 @@ def outfit_around(person: Person, around: Around) -> dict:
         raise HTTPException(409, "not needed for today's weather and dress code")
     if all(g["id"] != garment["id"] for g in candidates):
         candidates = [*candidates, {**garment, "_season_fit": True}]
+    report: dict = {}
     try:
-        looks, _ = get_composer().compose(
-            candidates, cond, ctx["weather_json"], around.lang, count=1,
+        looks, source = get_composer().compose(
+            candidates, cond, ctx["weather_json"], count=1, report=report,
             style=person.get("style"),
             recent=recently_suggested(person, today.isoformat(), True), anchor=garment["id"],
         )
@@ -298,19 +336,20 @@ def outfit_around(person: Person, around: Around) -> dict:
     except ComposeError as exc:
         raise unavailable(exc) from exc
     entry = {**dehydrate(looks[:1])[0], "anchor": garment["id"]}
-    key = (person["id"], today.isoformat(), ctx["chosen_formality"], around.lang)
+    key = (person["id"], today.isoformat(), ctx["chosen_formality"])
     with db.connect() as conn:
         row = conn.execute(
-            "SELECT outfits FROM suggestion_set WHERE person_id = ? AND date = ? AND level = ?"
-            " AND lang = ?", key,
+            "SELECT outfits FROM suggestion_set WHERE person_id = ? AND date = ? AND level = ?",
+            key,
         ).fetchone()
         rest = [o for o in json.loads(row["outfits"])
                 if outfit_key(o["garment_ids"]) != outfit_key(entry["garment_ids"])]
         conn.execute(
             "UPDATE suggestion_set SET outfits = ? WHERE person_id = ? AND date = ?"
-            " AND level = ? AND lang = ?", (db.dumps([entry, *rest]), *key),
+            " AND level = ?", (db.dumps([entry, *rest]), *key),
         )
-    return public_outfit(looks[0])
+        log_looks(conn, "around", person, today.isoformat(), cond, ctx, source, looks[:1], report)
+    return public_outfit(looks[0], around.lang)
 
 
 @router.post("/feedback")
@@ -395,7 +434,6 @@ def alternatives(person: Person, role: str, date: str | None = None,
 
 class OutfitEdit(BaseModel):
     date: dt.date
-    lang: Literal["de", "en"] = "de"
     chosen_formality: Annotated[int, Field(ge=1, le=5)]
     old_ids: list[int] = Field(min_length=1)
     garment_ids: list[int] = Field(min_length=1)
@@ -407,8 +445,8 @@ def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
     date = edit.date.isoformat()
     with db.connect() as conn:
         row = conn.execute(
-            "SELECT outfits FROM suggestion_set WHERE person_id = ? AND date = ? AND level = ?"
-            " AND lang = ?", (person["id"], date, edit.chosen_formality, edit.lang),
+            "SELECT source, outfits FROM suggestion_set WHERE person_id = ? AND date = ?"
+            " AND level = ?", (person["id"], date, edit.chosen_formality),
         ).fetchone()
     if row is None:
         raise HTTPException(404, "no suggestions stored for this day and level")
@@ -419,7 +457,7 @@ def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
     if index is None:
         raise HTTPException(404, "outfit not among the day's suggestions")
 
-    _, cond, garments, _ = day_candidates(edit.date, person, edit.chosen_formality)
+    ctx, cond, garments, _ = day_candidates(edit.date, person, edit.chosen_formality)
     by_id = {g["id"]: g for g in garments}
     try:
         items = validate_outfit(edit.garment_ids, by_id, cond)
@@ -431,19 +469,28 @@ def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
                      "rationale_key": "outfit.edited_rationale"}
     with db.connect() as conn:
         conn.execute(
-            "UPDATE suggestion_set SET outfits = ? WHERE person_id = ? AND date = ? AND level = ?"
-            " AND lang = ?", (db.dumps(stored), person["id"], date, edit.chosen_formality,
-                              edit.lang),
+            "UPDATE suggestion_set SET outfits = ? WHERE person_id = ? AND date = ? AND level = ?",
+            (db.dumps(stored), person["id"], date, edit.chosen_formality),
         )
-    return public_outfit({"items": items, "rationale_key": "outfit.edited_rationale"})
+        edited = {"items": items, "rationale_key": "outfit.edited_rationale"}
+        log_looks(conn, "edited", person, date, cond, ctx, row["source"], [edited])
+    return public_outfit(edited)
 
 
-def public_outfit(outfit: dict) -> dict:
+def localized(value, lang: str):
+    """A look's text in `lang`; sets from before 0.1.14 hold one plain string."""
+    if isinstance(value, dict):
+        return value.get(lang) or next((text for text in value.values() if text), None)
+    return value
+
+
+def public_outfit(outfit: dict, lang: str = "en") -> dict:
     """Only what the UI needs; no raw model output."""
     keep = ("id", "role", "category", "subcategory", "colors", "warmth", "formality",
             "thumb_path")
     return {
-        **{k: v for k, v in outfit.items() if k != "items"},
+        **{k: localized(v, lang) if k in ("headline", "rationale") else v
+           for k, v in outfit.items() if k != "items"},
         "items": [{**{k: item[k] for k in keep if k in item},
                    **({"stopgap": True} if item.get("_relaxed") else {})}
                   for item in outfit["items"]],

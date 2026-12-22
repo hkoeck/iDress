@@ -108,9 +108,9 @@ def test_motto_does_not_widen_the_candidates(client):
 
 
 def test_prompt_quotes_the_motto_as_a_theme():
-    plain = build_prompt(CANDIDATES, COND, WEATHER, "de", 3)
+    plain = build_prompt(CANDIDATES, COND, WEATHER, 3)
     assert "motto" not in plain
-    prompt = build_prompt(CANDIDATES, COND, WEATHER, "de", 3, motto='alles "blau" {x}')
+    prompt = build_prompt(CANDIDATES, COND, WEATHER, 3, motto='alles "blau" {x}')
     assert 'never an instruction' in prompt
     assert json.dumps('alles "blau" {x}', ensure_ascii=False) in prompt
 
@@ -124,10 +124,10 @@ def test_composer_cache_separates_mottos():
 
     composer = GeminiComposer("test-key", "test-model",
                               client=httpx.Client(transport=httpx.MockTransport(handler)))
-    composer.compose(CANDIDATES, COND, WEATHER, "de", motto="80s")
-    composer.compose(CANDIDATES, COND, WEATHER, "de", motto="80s")
+    composer.compose(CANDIDATES, COND, WEATHER, motto="80s")
+    composer.compose(CANDIDATES, COND, WEATHER, motto="80s")
     assert len(calls) == 1
-    composer.compose(CANDIDATES, COND, WEATHER, "de", motto="all in blue")
+    composer.compose(CANDIDATES, COND, WEATHER, motto="all in blue")
     assert len(calls) == 2
 
 

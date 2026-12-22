@@ -56,7 +56,14 @@ with sport in the middle cannot be ordered.
 ## Suggestions
 
 **Stage 1, rules in Python.** Hard rules belong in code:
-- formality within one level of the chosen one
+- formality within one level of the chosen one; a coat may be two levels more
+  formal, because it goes over everything (the only wool coat was missing on
+  casual days)
+- below 10 °C no piece tagged only for warmer seasons, except jackets and coats,
+  where warmth and rain decide. A winter tag fits any cold day. On milder days the
+  season is a preference: other seasons' pieces come last and Gemini sees them
+  marked `off_season`
+- below 10 °C and below business, a light dress needs a mid layer
 - warmth windows per role (top, bottom, shoes, outer, accessory), shifted by
   the person's temperature offset
 - outfits are layered: the base top is worn indoors, so below 24 °C it may
@@ -87,14 +94,24 @@ The model sees at most eight pieces per category: of those that suit the day
 only breaks ties there; ranked first, an avoided pattern once kept the same
 eight tops on screen every day.
 
-The day's suggestions are stored per level and language and shown again until
-"New" is tapped; worn outfits stay pinned. A stored set counts only if the
+Below 10 °C a dress or skirt look is only asked for when the wardrobe has tights.
+
+The day's suggestions are stored per level and shown again until "New" is tapped;
+worn outfits stay pinned. Gemini writes headline and rationale in German and
+English at once, so devices in different languages show the same looks. A stored set counts only if the
 active composer made it. The morning job composes the day's set from an hour
 before the person's morning time and retries every five minutes while Gemini
 fails; the push from the morning time on only sends a stored set. Without one
 (Gemini down all morning) there is no push, only warnings in the log. Opening
 the app without a stored set composes it; if Gemini fails, the view says so
 and offers a retry, and a failed "New" keeps the current set.
+
+**Quality checks.** `suggestion_set` is only what is on screen: "New" replaces it.
+`suggestion_log` is append-only and keeps every composed or edited look with the
+garments' attributes at that time, the conditions, the pieces the model chose from
+and its rejected proposals. `scripts/eval_suggestions.py` counts known weaknesses
+per week or app version. It was added after season tags had been ignored for weeks
+without anyone seeing it in the code.
 
 ## Privacy
 

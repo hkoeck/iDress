@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, ValidationError
 from .extract import API_BASE, response_text
 from .models import gemini_schema
 from .suggest import (
+    DRESSY_FROM,
     LEGWEAR_BELOW,
     MID_FROM,
     Conditions,
@@ -29,15 +30,19 @@ from .suggest import (
     bare_legs,
     can_be_mid,
     compose_heuristic,
+    dress_needs_layer,
+    light_dress,
+    off_season,
     outfit_roles,
     preselect,
+    rain_gear_when_dry,
     warm_underneath,
 )
 
 log = logging.getLogger(__name__)
 
 LEVEL_NAMES = {1: "lounge", 2: "casual", 3: "smart casual", 4: "business", 5: "formal"}
-LANGUAGES = {"de": "German", "en": "English"}
+LANGUAGES = ("de", "en")
 MAX_ACCESSORIES = 3
 MID_JACKET = "mid_layer_jacket"
 
@@ -62,6 +67,10 @@ Styling:
   already proposed. Choose other pieces where they work as well.
 - Pieces marked slightly_light are a bit thin for today but fine to wear; use
   them for variety, preferably over a warm top.
+- Pieces marked off_season are tagged by the wearer for other seasons; use them
+  only if nothing else works. Keep the whole look in season.
+- Pieces marked rain_gear are light rain jackets and it stays dry; prefer another
+  outer layer.
 
 Each outfit must contain exactly {shape}.
 Optionally add up to {max_accessories} accessories (category "accessory") if they suit it.
@@ -69,12 +78,14 @@ When the outfit has shoes and the candidates include bags, add exactly one bag
 that suits it. With a skirt or a dress, add one item of legwear (tights) when it is cold
 ({legwear_below} °C or less) and the candidates have some; never with trousers.
 Use only garment ids from the list. Make the outfits clearly different from
-each other; reuse a garment only if there is no alternative.
+each other: every outfit has its own top, mid layer, bottom and dress. Only shoes,
+the outer layer and the bag may repeat, and only if there is no alternative.
 
-headline: a title for the look in {language}, 2 to 5 words, like a magazine
+headline_de, headline_en: a title for the look, 2 to 5 words, like a magazine
 caption (e.g. "Navy on a rainy Monday"), no full stop.
-rationale: one short sentence in {language} saying why the outfit works
+rationale_de, rationale_en: one short sentence saying why the outfit works
 (colours, style, weather). Address the wearer directly, no more than 20 words.
+The _de texts are in natural German (informal "du"), the _en texts in English.
 {style}{motto}{history}
 Candidates (JSON):
 {candidates}"""
@@ -82,8 +93,18 @@ Candidates (JSON):
 
 class ProposedOutfit(BaseModel):
     garment_ids: list[int] = Field(description="ids of the garments in this outfit")
-    headline: str = Field(description="title of the look, 2 to 5 words")
-    rationale: str
+    # Both languages at once: a day has one set, whatever language a device uses.
+    headline_de: str = Field(description="title of the look in German, 2 to 5 words")
+    headline_en: str = Field(description="title of the look in English, 2 to 5 words")
+    rationale_de: str
+    rationale_en: str
+
+
+    def texts(self) -> dict[str, dict[str, str]]:
+        return {
+            "headline": {"de": self.headline_de.strip(), "en": self.headline_en.strip()},
+            "rationale": {"de": self.rationale_de.strip(), "en": self.rationale_en.strip()},
+        }
 
 
 class Proposal(BaseModel):
@@ -113,6 +134,9 @@ def candidate_summary(garment: dict, recent: dict[int, int] | None = None,
         **({"slightly_light": True} if garment.get("_lighter") else {}),
         # A light outer layer on a cold day: only over a warm layer.
         **({"only_over_a_warm_layer": True} if garment.get("_needs_mid") else {}),
+        **({"only_with_mid_layer": True} if cond and light_dress(garment, cond) else {}),
+        **({"off_season": True} if cond and off_season(garment, cond) else {}),
+        **({"rain_gear": True} if cond and rain_gear_when_dry(garment, cond) else {}),
         # Kept only because nothing in this role fits the day well.
         **({"stopgap": True} if garment.get("_relaxed") else {}),
     }
@@ -135,6 +159,9 @@ def shape_text(cond: Conditions) -> str:
                   f" of category {MID_JACKET} is never the outer layer itself. An outer layer"
                   " marked only_over_a_warm_layer is worn only over a mid layer or over a top"
                   f" or dress of warmth {MID_FROM} or more, never over a light top alone")
+    if cond.mid_wanted and cond.level < DRESSY_FROM:
+        shape += (". An outfit with a piece marked only_with_mid_layer must also contain a"
+                  " mid layer over it, for example a sweater or cardigan marked mid_layer")
     return shape
 
 
@@ -172,8 +199,13 @@ def motto_text(motto: str) -> str:
             "motto, say so plainly in the rationale.\n")
 
 
-def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: str,
-                 count: int, history: list[dict] | None = None,
+def _legs_covered(candidates: list[dict], cond: Conditions) -> bool:
+    """Whether a dress or skirt can be asked for: on a cold day only with tights."""
+    return not cond.mid_wanted or any(g["category"] == "legwear" for g in candidates)
+
+
+def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, count: int,
+                 history: list[dict] | None = None,
                  style: dict | None = None, motto: str = "",
                  recent: dict[int, int] | None = None, anchor: int | None = None) -> str:
     feels = ""
@@ -197,7 +229,7 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
     must = ""
     if anchor is not None:
         must = f"\nEvery outfit must include the garment with id {anchor}.\n"
-    elif count > 1 and not motto and any(
+    elif count > 1 and not motto and _legs_covered(candidates, cond) and any(
             g["category"] in ("dress", "skirt") and not g.get("_relaxed") for g in candidates):
         must = ("\nAt least one outfit uses a garment of category dress or skirt, unless the"
                 " wearer's own rules forbid it.\n")
@@ -210,7 +242,6 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, lang: 
         level=LEVEL_NAMES[cond.level], level_number=cond.level,
         shape=shape_text(cond), max_accessories=MAX_ACCESSORIES,
         legwear_below=LEGWEAR_BELOW,
-        language=LANGUAGES.get(lang, "English"),
         history=history_text,
         style=style_text(style),
         motto=motto_text(motto) + must,
@@ -315,14 +346,18 @@ class GeminiComposer:
         response.raise_for_status()
         return Proposal.model_validate_json(response_text(response.json()))
 
-    def compose(self, candidates: list[dict], cond: Conditions, weather: dict, lang: str,
+    def compose(self, candidates: list[dict], cond: Conditions, weather: dict,
                 count: int = 3, history: list[dict] | None = None,
                 refresh: bool = False, style: dict | None = None,
                 motto: str = "",
                 recent: dict[int, int] | None = None,
                 last_seen: dict[int, str] | None = None,
-                anchor: int | None = None) -> tuple[list[dict], str]:
+                anchor: int | None = None,
+                report: dict | None = None) -> tuple[list[dict], str]:
         """Gemini's valid outfits, possibly fewer than `count`, and the source `gemini`.
+
+        `report` receives what the result does not show: the ids the model chose
+        from (`shown`) and its rejected proposals (`dropped`).
 
         Raises ComposeError when Gemini fails or none of its outfits is valid.
         """
@@ -330,7 +365,8 @@ class GeminiComposer:
         if not compose_heuristic(candidates, cond, 1, anchor=anchor):
             return [], self.name
 
-        key = (cond, lang, count, tuple(sorted(
+        report = {} if report is None else report
+        key = (cond, count, tuple(sorted(
             (g["id"], g.get("updated_at"), g["wear_count"]) for g in candidates)),
             json.dumps(history, sort_keys=True), json.dumps(style, sort_keys=True), motto,
             tuple(sorted((recent or {}).items())), anchor)
@@ -341,9 +377,11 @@ class GeminiComposer:
         # A motto may ask for any piece, so it gets the whole wardrobe.
         shown = candidates if motto else preselect(
             candidates, cond, last_seen or {}, style, anchor)
+        report["shown"] = [g["id"] for g in shown]
+        report["dropped"] = []
         try:
             proposal = self.propose(
-                build_prompt(shown, cond, weather, lang, count, history, style, motto,
+                build_prompt(shown, cond, weather, count, history, style, motto,
                              recent, anchor))
         except (httpx.HTTPError, ValidationError, ValueError, RuntimeError) as exc:
             log.warning("composition failed: %s", exc)
@@ -355,14 +393,18 @@ class GeminiComposer:
                 items = validate_outfit(proposed.garment_ids, by_id, cond)
                 if anchor is not None and anchor not in proposed.garment_ids:
                     raise ValueError("the chosen garment is missing")
+                # Not in validate_outfit: the wearer's own edits may do this.
+                if anchor is None and dress_needs_layer(items, candidates, cond):
+                    raise ValueError("a light dress needs a mid layer today")
             except ValueError as exc:
                 log.info("dropped a proposed outfit: %s", exc)
+                report["dropped"].append(
+                    {"garment_ids": proposed.garment_ids, "reason": str(exc)})
                 continue
             ids = frozenset(proposed.garment_ids)
             if ids not in seen:
                 seen.add(ids)
-                outfits.append({"items": items, "headline": proposed.headline.strip(),
-                                "rationale": proposed.rationale.strip()})
+                outfits.append({"items": items, **proposed.texts()})
         if not outfits:
             raise ComposeError("no proposed outfit passed the rules")
 
@@ -377,8 +419,8 @@ class FakeComposer:
 
     name = "fake"
 
-    def compose(self, candidates, cond, weather, lang, count=3, history=None, refresh=False,
-                style=None, motto="", recent=None, last_seen=None, anchor=None):
+    def compose(self, candidates, cond, weather, count=3, history=None, refresh=False,
+                style=None, motto="", recent=None, last_seen=None, anchor=None, report=None):
         return compose_heuristic(candidates, cond, count, style, recent, anchor), self.name
 
 

@@ -62,13 +62,13 @@ def test_heuristic_prefers_favourites_and_liked_colours():
 def test_style_goes_into_the_prompt():
     candidates = [{**garment(1, "top", "#1a2b4c", favorite=True), "subcategory": "Hemd",
                    "materials": []}]
-    prompt = build_prompt(candidates, COND, {"temp_min": 8, "temp_max": 14}, "de", 3,
+    prompt = build_prompt(candidates, COND, {"temp_min": 8, "temp_max": 14}, 3,
                           style=STYLE)
     assert "classic, minimal" in prompt and "avoid the colours: pink" in prompt
     assert "kein Sakko ohne Anlass" in prompt
     assert '"favorite": true' in prompt
     assert "own style" not in build_prompt(candidates, COND, {"temp_min": 8, "temp_max": 14},
-                                           "de", 3, style={"styles": []})
+                                           3, style={"styles": []})
 
 
 def test_style_suggestion_from_feedback(client, monkeypatch):

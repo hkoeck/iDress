@@ -107,6 +107,15 @@ uv run pytest
 uv run ruff check
 ```
 
+Quality of the suggestions over time, from the append-only log (read-only, also
+against production; `--list` prints the looks concerned, `--by version` compares
+releases):
+
+```bash
+uv run python scripts/eval_suggestions.py --db data/idress.db --person Kerstin
+podman exec -i idress python - --since 2026-12-01 < scripts/eval_suggestions.py
+```
+
 Sample photos for manual testing (openly licensed, from Wikimedia Commons and
 Openverse), and a demo wardrobe for Herwig and Kerstin built from them through
 the normal upload and extraction (start the server on an empty data dir first):
@@ -153,7 +162,7 @@ static/js/         PWA as native ES modules (no build step):
                    wardrobe, sheet, scan, settings
 static/i18n.js     German and English texts
 static/app.css     two styles (Atelier, Studio) as design tokens
-scripts/           sample photos, expected attributes, extraction eval
+scripts/           sample photos, expected attributes, extraction and suggestion eval
 tests/             pytest suite
 data/              SQLite file, photos, VAPID key (gitignored)
 ```

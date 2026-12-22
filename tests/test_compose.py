@@ -32,14 +32,21 @@ def composer(handler, calls=None):
     return GeminiComposer("test-key", "test-model", client=client, retry_delay=0)
 
 
+def both_languages(outfit):
+    """A proposal with its texts in the two languages the model is asked for."""
+    texts = {f"{key}_{lang}": f"{outfit[key]} ({lang})"
+             for key in ("headline", "rationale") if key in outfit for lang in ("de", "en")}
+    return {**{k: v for k, v in outfit.items() if k not in ("headline", "rationale")}, **texts}
+
+
 def answer(outfits):
-    text = json.dumps({"outfits": outfits})
+    text = json.dumps({"outfits": [both_languages(o) for o in outfits]})
     return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]})
 
 
 def test_recorded_answer_gives_three_valid_outfits():
     outfits, source = composer(lambda r: httpx.Response(200, json=RECORDED)).compose(
-        CANDIDATES, COND, WEATHER, "de")
+        CANDIDATES, COND, WEATHER)
     assert source == "gemini"
     assert len(outfits) == 3
     for outfit in outfits:
@@ -50,8 +57,8 @@ def test_recorded_answer_gives_three_valid_outfits():
 
 
 def test_prompt_has_context_but_no_event_titles():
-    prompt = build_prompt(CANDIDATES, COND, WEATHER, "de", 3)
-    assert "business" in prompt and "German" in prompt and "outer layer" in prompt
+    prompt = build_prompt(CANDIDATES, COND, WEATHER, 3)
+    assert "business" in prompt and "headline_de" in prompt and "outer layer" in prompt
     assert "Client meeting" not in prompt and "Miller" not in prompt
     assert '"photo_path"' not in prompt
 
@@ -63,14 +70,14 @@ def test_no_valid_outfit_is_no_result():
     with pytest.raises(ComposeError, match="passed the rules"):
         composer(lambda r: answer([
             {"garment_ids": [99999, 1], "headline": "x", "rationale": "x"},
-        ])).compose(CANDIDATES, COND, WEATHER, "en")
+        ])).compose(CANDIDATES, COND, WEATHER)
 
 
 def test_a_short_answer_is_kept_as_it_is():
     # #26: 2 valid of 3 asked for are stored as they are, nothing is added.
     broken = {"garment_ids": [99999], "headline": "x", "rationale": "x"}
     outfits, source = composer(lambda r: answer([*RECORDED_OUTFITS[:2], broken])).compose(
-        CANDIDATES, COND, WEATHER, "en")
+        CANDIDATES, COND, WEATHER)
     assert (source, len(outfits)) == ("gemini", 2)
     assert all(o["rationale"] and "rationale_key" not in o for o in outfits)
 
@@ -83,7 +90,7 @@ def test_a_short_answer_is_kept_as_it_is():
 ])
 def test_failures_raise(response, reason):
     with pytest.raises(ComposeError, match=reason):
-        composer(lambda r: response).compose(CANDIDATES, COND, WEATHER, "en")
+        composer(lambda r: response).compose(CANDIDATES, COND, WEATHER)
 
 
 def test_a_timeout_raises():
@@ -91,12 +98,12 @@ def test_a_timeout_raises():
         raise httpx.ReadTimeout("slow", request=request)
 
     with pytest.raises(ComposeError, match="timeout"):
-        composer(timeout).compose(CANDIDATES, COND, WEATHER, "en")
+        composer(timeout).compose(CANDIDATES, COND, WEATHER)
 
 
 def test_an_overloaded_model_is_asked_once_more():
     calls, replies = [], [httpx.Response(503, json={}), httpx.Response(200, json=RECORDED)]
-    _, source = composer(lambda r: replies.pop(0), calls).compose(CANDIDATES, COND, WEATHER, "de")
+    _, source = composer(lambda r: replies.pop(0), calls).compose(CANDIDATES, COND, WEATHER)
     assert (source, len(calls)) == ("gemini", 2)
 
 
@@ -105,27 +112,25 @@ def test_retry_only_for_overload_and_quota(status, requests):
     calls = []
     with pytest.raises(ComposeError, match=f"HTTP {status}"):
         composer(lambda r: httpx.Response(status, json={}), calls).compose(
-            CANDIDATES, COND, WEATHER, "de")
+            CANDIDATES, COND, WEATHER)
     assert len(calls) == requests
 
 
 def test_answers_are_cached_until_refresh():
     calls = []
     c = composer(lambda r: httpx.Response(200, json=RECORDED), calls)
-    c.compose(CANDIDATES, COND, WEATHER, "de")
-    c.compose(CANDIDATES, COND, WEATHER, "de")
+    c.compose(CANDIDATES, COND, WEATHER)
+    c.compose(CANDIDATES, COND, WEATHER)
     assert len(calls) == 1
-    c.compose(CANDIDATES, COND, WEATHER, "de", refresh=True)
+    c.compose(CANDIDATES, COND, WEATHER, refresh=True)
     assert len(calls) == 2
-    c.compose(CANDIDATES, COND, WEATHER, "en")  # another language is another answer
-    assert len(calls) == 3
 
 
 def test_no_call_when_no_outfit_is_possible():
     calls = []
     only_tops = [c for c in CANDIDATES if c["category"] == "top"]
     outfits, source = composer(lambda r: answer([]), calls).compose(
-        only_tops, COND, WEATHER, "en")
+        only_tops, COND, WEATHER)
     assert (outfits, source, calls) == ([], "gemini", [])
 
 

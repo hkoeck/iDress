@@ -66,9 +66,9 @@ def test_the_prompt_asks_for_a_dress_or_skirt_look():
                 piece(5, "skirt", **described)]
     weather = {"temp_min": 8, "temp_max": 14, "wind_max": 10}
     ask = "At least one outfit uses a garment of category dress or skirt"
-    assert ask in build_prompt(wardrobe, COND, weather, "en", 3)
-    assert ask not in build_prompt(wardrobe[:4], COND, weather, "en", 3)
-    assert ask not in build_prompt(wardrobe, COND, weather, "en", 3, motto="all black")
+    assert ask in build_prompt(wardrobe, COND, weather, 3)
+    assert ask not in build_prompt(wardrobe[:4], COND, weather, 3)
+    assert ask not in build_prompt(wardrobe, COND, weather, 3, motto="all black")
 
 
 @pytest.mark.parametrize("category", ["top", "bottom", "dress", "skirt", "shoes", "coat",
