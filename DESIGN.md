@@ -106,6 +106,12 @@ fails; the push from the morning time on only sends a stored set. Without one
 the app without a stored set composes it; if Gemini fails, the view says so
 and offers a retry, and a failed "New" keeps the current set.
 
+**Feedback.** Three buttons per look, and after "No" optional reason chips; no
+follow-up questions, because they get swiped away. An objection to a piece counts 2, a
+piece swapped out of a look 1, for 60 days; from 2 on the piece comes after the
+others in the selection, and Gemini sees the score. "New" may only mean "show me
+more", so it is counted in the quality check but lowers no piece.
+
 **Quality checks.** `suggestion_set` is only what is on screen: "New" replaces it.
 `suggestion_log` is append-only and keeps every composed or edited look with the
 garments' attributes at that time, the conditions, the pieces the model chose from

@@ -91,6 +91,17 @@ class GarmentPatch(BaseModel):
     confirm: bool = False
 
 
+# Why a look was rejected -> what the model reads. The keys are the UI's chips.
+REJECT_REASONS = {
+    "too_cold": "too cold",
+    "too_warm": "too warm",
+    "colors": "colours or patterns do not go together",
+    "occasion": "does not suit the occasion",
+    "style": "not their style",
+    "piece": "one piece does not work",
+}
+
+
 class Feedback(BaseModel):
     date: dt.date
     garment_ids: list[int] = Field(min_length=1)
@@ -98,6 +109,9 @@ class Feedback(BaseModel):
     rationale: str | None = None
     source: str | None = None
     comment: str | None = None
+    # Only kept for a rejected look.
+    reasons: list[Literal[*REJECT_REASONS]] = Field(default_factory=list)
+    piece_id: int | None = None  # the garment meant by the reason "piece"
 
 
 STYLE_KEYS = ["classic", "minimal", "casual", "sporty", "elegant", "scandinavian", "preppy",

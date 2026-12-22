@@ -319,6 +319,21 @@ export async function loadSuggestions({ refresh = false } = {}) {
 
 export const DECISIONS = ["worn", "accepted", "rejected"];
 
+export const REASONS = ["too_cold", "too_warm", "colors", "occasion", "style", "piece"];
+
+/* Optional chips under "No"; "one piece" opens a second row with the look's pieces. */
+function renderReasons(outfit) {
+  const reasons = outfit.reasons || [];
+  const chip = (attribute, active, label) => `
+    <button class="chip ${active ? "is-active" : ""}" ${attribute} aria-pressed="${active}">${escapeHtml(label)}</button>`;
+  return `<div class="chips chips-wrap look-reasons">${REASONS.map((reason) =>
+    chip(`data-reason="${reason}"`, reasons.includes(reason), t(`reason.${reason}`))).join("")}</div>`
+    + (reasons.includes("piece")
+      ? `<div class="chips chips-wrap look-reasons" aria-label="${t("reason.which")}">${outfit.items.map((item) =>
+        chip(`data-piece="${item.id}"`, outfit.piece_id === item.id, garmentName(item))).join("")}</div>`
+      : "");
+}
+
 export function renderDecision(outfit) {
   // Tomorrow is a preview: nothing can have been worn yet.
   const decisions = dayOffset() > 0 ? DECISIONS.filter((d) => d !== "worn") : DECISIONS;
@@ -326,44 +341,78 @@ export function renderDecision(outfit) {
     <button class="action action-${decision} ${outfit.decision === decision ? "is-active" : ""}"
             data-decision="${decision}">${t(`decision.${decision}`)}</button>`).join("")
     + (outfit.decision === "rejected"
-      ? `<input class="decision-comment" placeholder="${t("decision.why")}"
+      ? `${renderReasons(outfit)}<input class="decision-comment" placeholder="${t("decision.why")}"
                 value="${escapeHtml(outfit.comment || "")}">`
       : "");
 }
 
 export function wireDecision(el, outfit, result) {
-  const send = async (decision, comment) => {
-    await api("/api/suggestions/feedback", {
+  const send = async (decision, { comment, reasons, piece_id } = {}) => {
+    const { hint } = await api("/api/suggestions/feedback", {
       method: "POST",
       body: JSON.stringify({
         date: result.date,
         garment_ids: outfit.items.map((item) => item.id),
         decision,
         comment: comment || null,
+        reasons: reasons || [],
+        piece_id: piece_id ?? null,
         rationale: outfit.rationale || null,
         source: result.source,
       }),
     });
+    if (hint) toast(t(`toast.hint_${hint}`));
+    return hint;
   };
+  const redraw = () => {
+    el.innerHTML = renderDecision(outfit);
+    wireDecision(el, outfit, result);
+  };
+  // The reasons are saved with every tap; there is no button to send them.
+  const saveReasons = async (change) => {
+    // Shown at once, so a second quick tap builds on the first.
+    const before = { reasons: outfit.reasons || [], piece_id: outfit.piece_id };
+    Object.assign(outfit, change);
+    redraw();
+    try { await send("rejected", outfit); } catch (error) {
+      Object.assign(outfit, before);
+      redraw();
+      toast(error.message);
+    }
+  };
+  el.querySelectorAll("[data-reason]").forEach((chip) => {
+    chip.onclick = () => {
+      const reason = chip.dataset.reason;
+      const reasons = outfit.reasons || [];
+      const active = reasons.includes(reason);
+      saveReasons({
+        reasons: active ? reasons.filter((r) => r !== reason) : [...reasons, reason],
+        ...(reason === "piece" && active ? { piece_id: null } : {}),
+      });
+    };
+  });
+  el.querySelectorAll("[data-piece]").forEach((chip) => {
+    const id = Number(chip.dataset.piece);
+    chip.onclick = () => saveReasons({ piece_id: outfit.piece_id === id ? null : id });
+  });
   el.querySelectorAll("[data-decision]").forEach((button) => {
     button.onclick = async () => {
       const decision = button.dataset.decision;
       try {
         // Tapping "No" again keeps the reason that was already given.
-        await send(decision, decision === "rejected" ? outfit.comment : null);
+        await send(decision, decision === "rejected" ? outfit : {});
       } catch (error) { toast(error.message); return; }
+      if (decision !== "rejected") Object.assign(outfit, { comment: null, reasons: [], piece_id: null });
       outfit.decision = decision;
-      el.innerHTML = renderDecision(outfit);
-      wireDecision(el, outfit, result);
+      redraw();
       if (decision === "worn") toast(t("toast.worn"));
-      if (decision === "rejected") el.querySelector(".decision-comment").focus();
     };
   });
   const comment = el.querySelector(".decision-comment");
   if (comment) {
     comment.onchange = async () => {
       outfit.comment = comment.value.trim();
-      try { await send("rejected", outfit.comment); toast(t("toast.noted")); }
+      try { if (!await send("rejected", outfit)) toast(t("toast.noted")); }
       catch (error) { toast(error.message); }
     };
   }

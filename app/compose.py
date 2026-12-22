@@ -67,6 +67,8 @@ Styling:
   already proposed. Choose other pieces where they work as well.
 - Pieces marked slightly_light are a bit thin for today but fine to wear; use
   them for variety, preferably over a warm top.
+- disliked counts how often the wearer lately objected to a piece or swapped it
+  out of a look; prefer other pieces.
 - Pieces marked off_season are tagged by the wearer for other seasons; use them
   only if nothing else works. Keep the whole look in season.
 - Pieces marked rain_gear are light rain jackets and it stays dry; prefer another
@@ -112,7 +114,8 @@ class Proposal(BaseModel):
 
 
 def candidate_summary(garment: dict, recent: dict[int, int] | None = None,
-                      cond: Conditions | None = None) -> dict[str, Any]:
+                      cond: Conditions | None = None,
+                      disliked: dict[int, int] | None = None) -> dict[str, Any]:
     """What the model needs to know about a garment, nothing more."""
     return {
         "id": garment["id"],
@@ -131,6 +134,8 @@ def candidate_summary(garment: dict, recent: dict[int, int] | None = None,
         **({"favorite": True} if garment.get("favorite") else {}),
         **({"recently_suggested": recent[garment["id"]]}
            if recent and garment["id"] in recent else {}),
+        **({"disliked": disliked[garment["id"]]}
+           if disliked and garment["id"] in disliked else {}),
         **({"slightly_light": True} if garment.get("_lighter") else {}),
         # A light outer layer on a cold day: only over a warm layer.
         **({"only_over_a_warm_layer": True} if garment.get("_needs_mid") else {}),
@@ -207,7 +212,8 @@ def _legs_covered(candidates: list[dict], cond: Conditions) -> bool:
 def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, count: int,
                  history: list[dict] | None = None,
                  style: dict | None = None, motto: str = "",
-                 recent: dict[int, int] | None = None, anchor: int | None = None) -> str:
+                 recent: dict[int, int] | None = None, anchor: int | None = None,
+                 disliked: dict[int, int] | None = None) -> str:
     feels = ""
     if abs(cond.temperature - (weather["temp_min"] + weather["temp_max"]) / 2) >= 1:
         feels = f" (feels like {cond.temperature:.0f} °C for this person)"
@@ -246,7 +252,8 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, count:
         style=style_text(style),
         motto=motto_text(motto) + must,
         layers=layers,
-        candidates=json.dumps([candidate_summary(g, recent, cond) for g in candidates],
+        candidates=json.dumps([candidate_summary(g, recent, cond, disliked)
+                               for g in candidates],
                               ensure_ascii=False),
     )
 
@@ -353,6 +360,7 @@ class GeminiComposer:
                 recent: dict[int, int] | None = None,
                 last_seen: dict[int, str] | None = None,
                 anchor: int | None = None,
+                disliked: dict[int, int] | None = None,
                 report: dict | None = None) -> tuple[list[dict], str]:
         """Gemini's valid outfits, possibly fewer than `count`, and the source `gemini`.
 
@@ -369,20 +377,21 @@ class GeminiComposer:
         key = (cond, count, tuple(sorted(
             (g["id"], g.get("updated_at"), g["wear_count"]) for g in candidates)),
             json.dumps(history, sort_keys=True), json.dumps(style, sort_keys=True), motto,
-            tuple(sorted((recent or {}).items())), anchor)
+            tuple(sorted((recent or {}).items())), anchor,
+            tuple(sorted((disliked or {}).items())))
         if not refresh and key in self._cache:
             return self._cache[key], self.name
 
         by_id = {g["id"]: g for g in candidates}
         # A motto may ask for any piece, so it gets the whole wardrobe.
         shown = candidates if motto else preselect(
-            candidates, cond, last_seen or {}, style, anchor)
+            candidates, cond, last_seen or {}, style, anchor, disliked)
         report["shown"] = [g["id"] for g in shown]
         report["dropped"] = []
         try:
             proposal = self.propose(
                 build_prompt(shown, cond, weather, count, history, style, motto,
-                             recent, anchor))
+                             recent, anchor, disliked))
         except (httpx.HTTPError, ValidationError, ValueError, RuntimeError) as exc:
             log.warning("composition failed: %s", exc)
             raise ComposeError(failure_reason(exc)) from exc
@@ -420,7 +429,8 @@ class FakeComposer:
     name = "fake"
 
     def compose(self, candidates, cond, weather, count=3, history=None, refresh=False,
-                style=None, motto="", recent=None, last_seen=None, anchor=None, report=None):
+                style=None, motto="", recent=None, last_seen=None, anchor=None,
+                disliked=None, report=None):
         return compose_heuristic(candidates, cond, count, style, recent, anchor), self.name
 
 

@@ -304,6 +304,7 @@ h1, h2, h3, p { margin: 0; }
 .action-worn { flex: 1.4; }
 .action.is-active { background: var(--accent); color: var(--accent-ink); }
 .action-rejected.is-active { background: var(--ink); color: var(--bg); }
+.look-reasons { flex: 1 1 100%; margin: 4px 0; }
 .decision-comment { flex: 1 1 100%; padding: 10px 14px; border-radius: var(--r-md); border: none;
                     background: var(--fill); color: var(--ink); font-size: 15px; }
 

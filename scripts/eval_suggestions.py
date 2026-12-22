@@ -30,7 +30,7 @@ CHECKS = {
 }
 
 
-def read(db: str, person: str | None, since: str) -> tuple[list[dict], Counter]:
+def read(db: str, person: str | None, since: str) -> tuple[list[dict], dict]:
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     garments = {row["id"]: {**dict(row), "season_tags": json.loads(row["season_tags"] or "[]")}
@@ -43,8 +43,19 @@ def read(db: str, person: str | None, since: str) -> tuple[list[dict], Counter]:
     entries = [dict(row) for row in conn.execute(
         f"SELECT * FROM suggestion_log WHERE {where} AND source = 'gemini'"
         " AND event != 'edited' ORDER BY date, id", params)]
-    decisions = Counter(row[0] for row in conn.execute(
-        f"SELECT decision FROM suggestion WHERE {where}", params))
+    feedback = {
+        "decisions": Counter(row[0] for row in conn.execute(
+            f"SELECT decision FROM suggestion WHERE {where}", params)),
+        "reasons": Counter(row[0] for row in conn.execute(
+            "SELECT r.value FROM suggestion s, json_each(s.reasons) r"
+            f" WHERE s.{where.replace('AND person', 'AND s.person')}", params)),
+        "objected": Counter(piece_name(garments, row[0]) for row in conn.execute(
+            f"SELECT piece_id FROM suggestion WHERE {where} AND piece_id IS NOT NULL", params)),
+        "swapped out": Counter(
+            piece_name(garments, i) for row in conn.execute(
+                f"SELECT dropped FROM suggestion_log WHERE {where} AND event = 'edited'", params)
+            for entry in json.loads(row[0]) for i in entry.get("swapped_out", [])),
+    }
     conn.close()
     for entry in entries:
         for key in ("conditions", "weather", "outfits", "dropped"):
@@ -53,7 +64,26 @@ def read(db: str, person: str | None, since: str) -> tuple[list[dict], Counter]:
             if "items" not in look:  # imported: only ids, so today's attributes
                 look["items"] = with_roles([garments[i] for i in look["garment_ids"]
                                             if i in garments])
-    return entries, decisions
+    return entries, feedback
+
+
+def piece_name(garments: dict[int, dict], garment_id: int) -> str:
+    return f"{garment_id} {garments.get(garment_id, {}).get('subcategory') or 'deleted'}"
+
+
+def mark_rerolls(entries: list[dict]) -> None:
+    """A set composed again for the same day and level: someone tapped "New".
+
+    A changed motto composes again too and does not count. Imported sets are the
+    last state of a day, so their re-rolls are lost.
+    """
+    seen = set()
+    for entry in entries:
+        key = (entry["person_id"], entry["date"], entry["level"], entry["motto"])
+        composed = entry["event"] == "composed" and bool(entry["outfits"])
+        entry["reroll"] = composed and key in seen
+        if composed:
+            seen.add(key)
 
 
 def with_roles(items: list[dict]) -> list[dict]:
@@ -116,15 +146,17 @@ def main() -> None:
     parser.add_argument("--list", action="store_true", help="also print the looks concerned")
     args = parser.parse_args()
 
-    entries, decisions = read(args.db, args.person, args.since)
+    entries, feedback = read(args.db, args.person, args.since)
+    mark_rerolls(entries)
     groups: dict[str, dict] = defaultdict(
-        lambda: {"looks": 0, "dropped": 0, "pieces": set(), "found": Counter()})
+        lambda: {"looks": 0, "dropped": 0, "rerolls": 0, "pieces": set(), "found": Counter()})
     listed = []
     for entry in entries:
         year, week, _ = dt.date.fromisoformat(entry["date"]).isocalendar()
         name = f"{year}-W{week:02}" if args.by == "week" else entry["version"] or "imported"
         group = groups[name]
         group["dropped"] += len(entry["dropped"] or [])
+        group["rerolls"] += entry["reroll"]
         for look in entry["outfits"]:
             found = weaknesses(look["items"], *weather_of(entry))
             group["looks"] += 1
@@ -135,17 +167,19 @@ def main() -> None:
                               + ", ".join(f"{i['id']} {i['subcategory']}" for i in look["items"])
                               + f"  [{', '.join(sorted(found))}]")
 
-    print(f"{'':10} looks dropped pieces  " + "  ".join(CHECKS))
+    print(f"{'':10} looks rerolls dropped pieces  " + "  ".join(CHECKS))
     for name, group in groups.items():
         cells = []
         for check in CHECKS:
             count = group["found"][check]
             share = f"{100 * count / group['looks']:.0f}%" if group["looks"] else "-"
             cells.append(f"{count} ({share})".rjust(len(check)))
-        print(f"{name:10} {group['looks']:5} {group['dropped']:7} {len(group['pieces']):6}  "
-              + "  ".join(cells))
+        print(f"{name:10} {group['looks']:5} {group['rerolls']:7} {group['dropped']:7}"
+              f" {len(group['pieces']):6}  " + "  ".join(cells))
     print("\n" + "\n".join(f"{name}: {text}" for name, text in CHECKS.items()))
-    print("decisions: " + (", ".join(f"{k} {v}" for k, v in decisions.items()) or "none"))
+    print("rerolls: sets composed again with \"New\" (counted since 0.1.14)\n")
+    for name, counts in feedback.items():
+        print(f"{name}: " + (", ".join(f"{k} ×{v}" for k, v in counts.most_common(10)) or "none"))
     if args.list:
         print("\n" + "\n".join(listed))
 

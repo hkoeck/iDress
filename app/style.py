@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from . import db
 from .config import get_settings
 from .extract import API_BASE, response_text
-from .models import COLOR_KEYS, STYLE_KEYS, StyleProfile, gemini_schema
+from .models import COLOR_KEYS, REJECT_REASONS, STYLE_KEYS, StyleProfile, gemini_schema
 from .persons import get_person
 
 router = APIRouter(prefix="/api/persons", tags=["persons"])
@@ -43,7 +43,7 @@ Evidence:
 def evidence(person_id: int) -> str:
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT decision, comment, garment_ids FROM suggestion WHERE person_id = ?"
+            "SELECT decision, comment, reasons, garment_ids FROM suggestion WHERE person_id = ?"
             " ORDER BY created_at DESC LIMIT ?", (person_id, DECISIONS),
         ).fetchall()
         garments = {g["id"]: db.row_to_dict(g) for g in conn.execute(
@@ -57,7 +57,9 @@ def evidence(person_id: int) -> str:
         text = " + ".join(f"{g['subcategory']} ({', '.join(c['name'] for c in g['colors'] or [])},"
                           f" {g['pattern']})" for g in items)
         comment = f' — "{row["comment"]}"' if row["comment"] else ""
-        lines.append(f"{row['decision']}: {text}{comment}")
+        reasons = ", ".join(REJECT_REASONS[key] for key in json.loads(row["reasons"])
+                            if key in REJECT_REASONS)
+        lines.append(f"{row['decision']}: {text}{f' [{reasons}]' if reasons else ''}{comment}")
     top = sorted(garments.values(), key=lambda g: -g["wear_count"])[:8]
     worn = [f"{g['subcategory']} ×{g['wear_count']}" for g in top if g["wear_count"]]
     favourites = [g["subcategory"] for g in garments.values() if g["favorite"]]

@@ -80,6 +80,9 @@ MIN_CHOICES = 3
 # The model sees at most this many pieces per category, the longest unseen
 # first; with the whole wardrobe it keeps reaching for the same ones.
 PRESELECT_PER_CATEGORY = 8
+# From this score on (see `disliked` in app/outfits.py) a piece comes after the
+# others: one objection counts 2, being swapped out of a look counts 1.
+DISLIKED_FROM = 2
 # Below this temperature the model takes warm clothes, so light bottoms and
 # one-pieces (below WARM_FROM) come after the warmer ones in the preselection.
 # Tops are not affected: a light top is the base layer under a warm one.
@@ -458,13 +461,14 @@ def layer_rank(garment: dict, cond: Conditions) -> int:
 
 
 def preselect(candidates: list[dict], cond: Conditions, last_seen: dict[int, str],
-              style: dict | None = None, anchor: int | None = None) -> list[dict]:
+              style: dict | None = None, anchor: int | None = None,
+              disliked: dict[int, int] | None = None) -> list[dict]:
     """Rotate the wardrobe: per category the pieces not suggested for longest.
 
     Rotation runs among the pieces that suit the day: stopgaps, slightly light
-    pieces and, on cold days, light bottoms and one-pieces come last.
-    Pieces tagged for other seasons and, on dry days, rain jackets do too. On days
-    that want a mid layer, light and warm tops rotate separately, half the
+    pieces and, on cold days, light bottoms and one-pieces come last. So do pieces
+    the wearer objected to, pieces tagged for other seasons and, on dry days, rain
+    jackets. On days that want a mid layer, light and warm tops rotate separately, half the
     slots each, so there are base tops and pieces to layer over them. The style
     is a soft preference, so an avoided colour or pattern only loses ties.
     Favourites and the anchor always stay. `last_seen` maps ids to ISO dates.
@@ -486,6 +490,7 @@ def preselect(candidates: list[dict], cond: Conditions, last_seen: dict[int, str
         items = sorted(items, key=lambda g: (
             g.get("_relaxed", False), g.get("_lighter", False), too_light(g),
             off_season(g, cond), rain_gear_when_dry(g, cond),
+            (disliked or {}).get(g["id"], 0) >= DISLIKED_FROM,
             last_seen.get(g["id"], ""), max(style_rank(g, style), 0),
             abs(g["formality"] - cond.level), g["wear_count"], g["id"]))
         slots = PRESELECT_PER_CATEGORY // 2 if name.startswith("top-") else PRESELECT_PER_CATEGORY

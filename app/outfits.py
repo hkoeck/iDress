@@ -13,7 +13,7 @@ from . import suggest as rules
 from .compose import LANGUAGES, ComposeError, get_composer, validate_outfit
 from .config import get_settings
 from .day import load_context
-from .models import Feedback
+from .models import REJECT_REASONS, Feedback
 from .persons import Person
 
 HISTORY_SIZE = 8
@@ -21,6 +21,12 @@ HISTORY_SIZE = 8
 RECENT_DAYS = 3
 # How far back the rotation looks for when a piece was last suggested.
 ROTATION_DAYS = 21
+# How long an objection to a piece counts, and how much more than a swap.
+DISLIKE_DAYS = 60
+OBJECTION, SWAP = 2, 1
+# This many looks rejected as too cold (or too warm) within the days point to the
+# temperature setting in the profile.
+TEMP_HINT_AFTER, TEMP_HINT_DAYS = 3, 30
 
 router = APIRouter(prefix="/api/suggestions", tags=["suggestions"])
 
@@ -94,7 +100,8 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
         "outfits": [
             {**public_outfit(outfit, lang),
              **decisions.get(outfit_key(i["id"] for i in outfit["items"]),
-                             {"decision": None, "comment": None})}
+                             {"decision": None, "comment": None, "reasons": [],
+                              "piece_id": None})}
             for outfit in outfits
         ],
     }
@@ -168,7 +175,8 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dic
                 candidates, cond, ctx["weather_json"],
                 history=recent_decisions(person), refresh=refresh, style=person.get("style"),
                 motto=motto, recent=recently_suggested(person, date, include_day=refresh),
-                last_seen=last_suggested(person, date, include_day=refresh), report=report,
+                last_seen=last_suggested(person, date, include_day=refresh),
+                disliked=disliked(person, date), report=report,
             )
         except ComposeError:
             if report.get("dropped"):  # an answer, but nothing in it was usable
@@ -244,6 +252,34 @@ def recently_suggested(person: dict, date: str, include_day: bool = False) -> di
     return counts
 
 
+def disliked(person: dict, date: str) -> dict[int, int]:
+    """Garment id -> how much the wearer objected to it lately.
+
+    An objection is the reason "piece" on a rejected look. A swap is weaker: a
+    piece replaced by another of its role in an edited look.
+    """
+    since = (dt.date.fromisoformat(date) - dt.timedelta(days=DISLIKE_DAYS)).isoformat()
+    scores: dict[int, int] = {}
+    with db.connect() as conn:
+        for row in conn.execute(
+                "SELECT piece_id FROM suggestion WHERE person_id = ? AND date >= ?"
+                " AND decision = 'rejected' AND piece_id IS NOT NULL", (person["id"], since)):
+            scores[row["piece_id"]] = scores.get(row["piece_id"], 0) + OBJECTION
+        for row in conn.execute(
+                "SELECT dropped FROM suggestion_log WHERE person_id = ? AND date >= ?"
+                " AND event = 'edited'", (person["id"], since)):
+            for entry in json.loads(row["dropped"]):
+                for garment_id in entry.get("swapped_out", []):
+                    scores[garment_id] = scores.get(garment_id, 0) + SWAP
+    return scores
+
+
+def swapped_out(old: list[dict], new: list[dict]) -> list[int]:
+    """Pieces of the old look whose place another garment took; removals do not count."""
+    kept, places = {item["id"] for item in new}, {item["role"] for item in new}
+    return [item["id"] for item in old if item["id"] not in kept and item["role"] in places]
+
+
 def last_suggested(person: dict, date: str, include_day: bool = False) -> dict[int, str]:
     """Garment id -> the latest day it was suggested within the rotation window."""
     day = dt.date.fromisoformat(date)
@@ -265,10 +301,12 @@ def outfit_key(ids) -> str:
 def decisions_for(person: dict, date: str) -> dict[str, dict]:
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT outfit_key, decision, comment FROM suggestion"
+            "SELECT outfit_key, decision, comment, reasons, piece_id FROM suggestion"
             " WHERE person_id = ? AND date = ?", (person["id"], date),
         ).fetchall()
-    return {row["outfit_key"]: {"decision": row["decision"], "comment": row["comment"]}
+    return {row["outfit_key"]: {"decision": row["decision"], "comment": row["comment"],
+                                "reasons": json.loads(row["reasons"]),
+                                "piece_id": row["piece_id"]}
             for row in rows}
 
 
@@ -276,7 +314,8 @@ def recent_decisions(person: dict) -> list[dict]:
     """The person's latest decisions as short summaries, for the composition prompt."""
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT garment_ids, decision, comment FROM suggestion WHERE person_id = ?"
+            "SELECT garment_ids, decision, comment, reasons, piece_id FROM suggestion"
+            " WHERE person_id = ?"
             " ORDER BY created_at DESC, id DESC LIMIT ?", (person["id"], HISTORY_SIZE),
         ).fetchall()
         history = []
@@ -295,6 +334,12 @@ def recent_decisions(person: dict) -> list[dict]:
                 colors = [c["name"] for c in json.loads(garment["colors"] or "[]")]
                 parts.append(f"{garment['subcategory']} ({', '.join(colors)})")
             summary = " + ".join(parts)
+            reasons = [REJECT_REASONS[key] for key in json.loads(row["reasons"])
+                       if key in REJECT_REASONS and key != "piece"]
+            if row["piece_id"] in garments:
+                reasons.append(f"the {garments[row['piece_id']]['subcategory']} does not work")
+            if reasons:
+                summary += f" [{', '.join(reasons)}]"
             if row["comment"]:
                 summary += f' — "{row["comment"]}"'
             if parts:
@@ -328,6 +373,7 @@ def outfit_around(person: Person, around: Around) -> dict:
             candidates, cond, ctx["weather_json"], count=1, report=report,
             style=person.get("style"),
             recent=recently_suggested(person, today.isoformat(), True), anchor=garment["id"],
+            disliked=disliked(person, today.isoformat()),
         )
         if not looks:
             raise HTTPException(409, "no complete outfit with this garment")
@@ -356,6 +402,11 @@ def outfit_around(person: Person, around: Around) -> dict:
 def suggestion_feedback(person: Person, feedback: Feedback) -> dict:
     date = feedback.date.isoformat()
     key = outfit_key(feedback.garment_ids)
+    rejected = feedback.decision == "rejected"
+    reasons = list(dict.fromkeys(feedback.reasons)) if rejected else []
+    piece_id = feedback.piece_id if "piece" in reasons else None
+    if piece_id is not None and piece_id not in feedback.garment_ids:
+        raise HTTPException(422, "piece_id is not part of the outfit")
     with db.connect() as conn:
         unique_ids = sorted(set(feedback.garment_ids))
         marks = ",".join("?" for _ in unique_ids)
@@ -365,21 +416,40 @@ def suggestion_feedback(person: Person, feedback: Feedback) -> dict:
         if known != len(unique_ids):
             raise HTTPException(404, "unknown garment in outfit")
         previous = conn.execute(
-            "SELECT decision FROM suggestion WHERE person_id = ? AND date = ? AND outfit_key = ?",
+            "SELECT decision, reasons FROM suggestion"
+            " WHERE person_id = ? AND date = ? AND outfit_key = ?",
             (person["id"], date, key),
         ).fetchone()
         conn.execute(
             "INSERT INTO suggestion (person_id, date, outfit_key, garment_ids, rationale, source,"
-            " decision, comment) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            " decision, comment, reasons, piece_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (person_id, date, outfit_key) DO UPDATE SET"
             " decision = excluded.decision, comment = excluded.comment,"
+            " reasons = excluded.reasons, piece_id = excluded.piece_id,"
             " created_at = datetime('now')",
             (person["id"], date, key, db.dumps(feedback.garment_ids), feedback.rationale,
-             feedback.source, feedback.decision, feedback.comment),
+             feedback.source, feedback.decision, feedback.comment, db.dumps(reasons), piece_id),
         )
         if feedback.decision == "worn" or (previous and previous["decision"] == "worn"):
             recompute_wear(conn, feedback.garment_ids)
-    return {"date": date, "outfit_key": key, "decision": feedback.decision}
+        before = json.loads(previous["reasons"]) if previous else []
+        hint = temperature_hint(conn, person, [r for r in reasons if r not in before])
+    return {"date": date, "outfit_key": key, "decision": feedback.decision, "hint": hint}
+
+
+def temperature_hint(conn, person: dict, new_reasons: list[str]) -> str | None:
+    """`too_cold` or `too_warm` when every third such look in a while was just marked."""
+    since = (dt.date.today() - dt.timedelta(days=TEMP_HINT_DAYS)).isoformat()
+    for reason in ("too_cold", "too_warm"):
+        if reason not in new_reasons:
+            continue
+        count = conn.execute(
+            "SELECT COUNT(*) FROM suggestion s, json_each(s.reasons) r"
+            " WHERE s.person_id = ? AND s.date >= ? AND r.value = ?",
+            (person["id"], since, reason)).fetchone()[0]
+        if count % TEMP_HINT_AFTER == 0:
+            return reason
+    return None
 
 
 def recompute_wear(conn, garment_ids) -> None:
@@ -473,7 +543,13 @@ def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
             (db.dumps(stored), person["id"], date, edit.chosen_formality),
         )
         edited = {"items": items, "rationale_key": "outfit.edited_rationale"}
-        log_looks(conn, "edited", person, date, cond, ctx, row["source"], [edited])
+        try:
+            old = rules.assign_roles([by_id[i] for i in edit.old_ids if i in by_id])
+        except ValueError:  # warmth corrected since; then the swap has no clear role
+            old = []
+        log_looks(conn, "edited", person, date, cond, ctx, row["source"], [edited], {
+            "dropped": [{"garment_ids": edit.old_ids, "reason": "edited",
+                         "swapped_out": swapped_out(old, items)}]})
     return public_outfit(edited)
 
 
