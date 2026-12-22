@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.15 — 2026-12-22
+
+- After "No" on a look, optional chips say what is wrong: too cold, too warm, colours or patterns, occasion, style, or one particular piece. The free-text field stays
+- The reasons go to Gemini with the latest decisions, and into the style profile proposal. A piece you object to comes up less often for 60 days; a piece you swap out of a look counts a little too
+- After every third look marked too cold (or too warm) within 30 days, a short note points to the temperature setting in the profile
+- `scripts/eval_suggestions.py` also counts reasons, disliked and swapped-out pieces, and how often "New" was tapped
+
+**Upgrade:** migration 018 adds two columns to `suggestion` and runs on start. No configuration changes. Swaps count from this version on.
+
 ## 0.1.14 — 2026-12-22
 
 - No more summer pieces in winter: below 10 °C, garments tagged only for warmer seasons are left out (jackets and coats excepted). On milder days they come last. Before, the season tags had no effect on Gemini's suggestions
