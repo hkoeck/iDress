@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.14 — 2026-12-22
+
+- No more summer pieces in winter: below 10 °C, garments tagged only for warmer seasons are left out (jackets and coats excepted). On milder days they come last. Before, the season tags had no effect on Gemini's suggestions
+- One set of looks per day and dress code, whatever language a device uses. Before, a German and an English device showed the same person different looks. Titles and reasons are now written in both languages
+- The wool coat is suggested on casual days too: a coat may be two levels more formal than the day. On dry days a light rain jacket comes after the other jackets
+- Below 10 °C a dress or skirt look is only asked for when the wardrobe has tights, and below business a light dress gets a warm layer
+- Every composed or edited look is kept in a log, and `scripts/eval_suggestions.py` counts known weaknesses per week or version
+
+**Upgrade:** migration 017 runs on start. It adds `suggestion_log`, takes over all stored sets and merges the sets per language. Going back to 0.1.13 needs a database backup from before the upgrade. No configuration changes. Looks already stored for today stay until "New" is tapped.
+
 ## 0.1.13 — 2026-12-20
 
 - Layered looks show correctly on iPhone. A look with a mid layer needs more rows in its picture collage; Safari then made the collage wider instead of taller, so its pieces covered the next look and its text. The collage now grows taller with the number of rows
