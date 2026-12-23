@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.16 — 2026-12-23
+
+- New photos keep their true colours: photos with a colour profile such as the iPhone's Display P3 are converted to sRGB before they are stored. Before, the profile was dropped and strong colours came out a little duller. Photos already stored stay as they are (#30)
+- The morning notification no longer names made-up weather. Without a forecast the look waits for one until the morning time; if there is still none, the notification says that the weather is not available (#31)
+- Uploading a photo no longer holds up other requests while the picture is processed
+- An invalid date in a request gets a clear error (422) instead of a server error
+
+**Upgrade:** no migration and no configuration changes.
+
 ## 0.1.15 — 2026-12-22
 
 - After "No" on a look, optional chips say what is wrong: too cold, too warm, colours or patterns, occasion, style, or one particular piece. The free-text field stays
