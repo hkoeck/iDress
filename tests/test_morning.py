@@ -4,7 +4,7 @@ import pytest
 import requests
 from pywebpush import WebPushException
 
-from app import db, morning, persons, webpush
+from app import context, db, morning, persons, webpush
 from app.config import get_settings
 from app.notify import LogNotifier
 from tests.conftest import HERWIG, KERSTIN, seed_garment
@@ -121,6 +121,53 @@ def test_gemini_failing_means_one_attempt_per_five_minutes_and_no_push(gemini, n
         assert conn.execute("SELECT COUNT(*) FROM suggestion_set").fetchone()[0] == 0
     assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=5)) == 0
     assert gemini["calls"] == 4
+
+
+@pytest.fixture
+def weather_down(monkeypatch):
+    """Open-Meteo without an answer until `state["down"]` is False."""
+    state = {"down": True}
+    working = context.fetch_weather
+
+    def fetch(date):
+        if state["down"]:
+            raise OSError("open-meteo down")
+        return working(date)
+
+    monkeypatch.setattr(context, "fetch_weather", fetch)
+    return state
+
+
+def test_the_look_waits_for_the_weather(gemini, notifier, weather_down):
+    hour_before = MONDAY_MORNING - dt.timedelta(hours=1)
+    morning.morning_tick(hour_before)
+    assert gemini["calls"] == 0
+    weather_down["down"] = False
+    morning.morning_tick(hour_before + dt.timedelta(minutes=5))
+    assert gemini["calls"] == 1
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    assert notifier.sent[0].message.startswith("8–14 °C, trocken")
+
+
+def test_a_push_without_weather_says_so(gemini, notifier, weather_down):
+    morning.morning_tick(MONDAY_MORNING - dt.timedelta(minutes=30))
+    assert gemini["calls"] == 0
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    message = notifier.sent[0].message
+    assert message.startswith("Wetter nicht verfügbar\nmy top")
+    assert "°C" not in message and "Gemini picked this." not in message
+
+
+def test_stored_weather_is_used_while_open_meteo_is_down(gemini, notifier, weather_down, client):
+    weather_down["down"] = False
+    client.get("/api/context?date=2026-11-23")
+    with db.connect() as conn:
+        conn.execute("UPDATE weather SET fetched_at = datetime('now', '-1 day')")
+    weather_down["down"] = True
+    morning.morning_tick(MONDAY_MORNING - dt.timedelta(minutes=30))
+    assert gemini["calls"] == 1
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    assert notifier.sent[0].message.startswith("8–14 °C, trocken")
 
 
 def test_sends_exactly_once_per_day(notifier):

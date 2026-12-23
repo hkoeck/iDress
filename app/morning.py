@@ -1,7 +1,8 @@
 """The morning suggestion: once a day per person, at the person's own time.
 
 Two steps per person in the same loop. Prepare composes the day's set from an
-hour before the morning time, retrying every few minutes while Gemini fails.
+hour before the morning time, retrying every few minutes while Gemini fails. While
+there is no weather it waits for it too, until the morning time.
 Push sends the notification from the morning time on, once a set is stored;
 it only reads that set and never composes. Without a set there is no push.
 """
@@ -14,7 +15,8 @@ import time
 from . import db
 from .compose import ComposeError
 from .config import get_settings
-from .day import load_context
+from .context import MOCK_WEATHER
+from .day import load_context, load_weather
 from .notify import get_notifier, morning_notification
 from .outfits import build_suggestions
 from .persons import all_persons
@@ -85,6 +87,11 @@ def prepare_for(person: dict, now: dt.datetime) -> None:
     day = slot.date()
     try:
         if not still_due(get_notifier(), person, day):
+            return
+        if now < slot and load_weather(day)["source"] == MOCK_WEATHER["source"]:
+            _compose_failure[person["id"]] = now
+            log.warning("no weather for %s's morning suggestions yet, retrying in %d min",
+                        person["name"], MORNING_RETRY.seconds // 60)
             return
         # Reuses a valid stored set without asking Gemini.
         build_suggestions(day, person, person["lang"])
