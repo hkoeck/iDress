@@ -12,6 +12,7 @@ from . import db
 from . import suggest as rules
 from .compose import LANGUAGES, ComposeError, get_composer, validate_outfit
 from .config import get_settings
+from .context import MOCK_WEATHER
 from .day import load_context
 from .models import REJECT_REASONS, Feedback
 from .persons import Person
@@ -137,13 +138,28 @@ def dehydrate(outfits: list[dict]) -> list[dict]:
              "garment_ids": [item["id"] for item in o["items"]]} for o in outfits]
 
 
+def composed_for_placeholder(conn, person: dict, date: str, level: int) -> bool:
+    """Whether the stored looks were composed while no weather was available.
+
+    The log has the weather of every composition. Rows without looks are skipped:
+    a failed composition is logged too, but leaves the stored set as it was.
+    """
+    row = conn.execute(
+        "SELECT json_extract(weather, '$.source') AS source FROM suggestion_log"
+        " WHERE person_id = ? AND date = ? AND level = ? AND event = 'composed'"
+        " AND outfits != '[]' ORDER BY id DESC LIMIT 1", (person["id"], date, level),
+    ).fetchone()
+    return row is not None and row["source"] == MOCK_WEATHER["source"]
+
+
 def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dict],
                     candidates: list[dict], refresh: bool,
                     compose: bool = True) -> tuple[list[dict], str] | None:
     """The day's outfits: stored ones if still valid, otherwise freshly composed.
 
     A stored set is valid only if the active composer made it, so a set from
-    an older engine or from `fake` is composed again. Outfits marked as worn
+    an older engine or from `fake` is composed again. So is a set made for the
+    placeholder weather once there is real weather. Outfits marked as worn
     that day always come first. None when `compose` is off and no valid set is
     stored.
     """
@@ -159,6 +175,8 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dic
             "SELECT garment_ids, rationale FROM suggestion WHERE person_id = ? AND date = ?"
             " AND decision = 'worn' ORDER BY created_at", (person["id"], date),
         ).fetchall()
+        outdated = (ctx["weather_json"]["source"] != MOCK_WEATHER["source"]
+                    and composed_for_placeholder(conn, person, date, level))
 
     composer = get_composer()
     outfits, source = None, composer.name
@@ -168,7 +186,8 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dic
         anchors = {entry.get("anchor") for entry in stored}
         chosen = {g["id"]: g for g in garments if g["id"] in anchors and g["status"] == "active"}
         # Composing re-checks "nothing fits"; reading alone takes it as stored.
-        outfits = hydrate(stored, {**chosen, **by_id}) if stored or compose else []
+        if not (stored and outdated):
+            outfits = hydrate(stored, {**chosen, **by_id}) if stored or compose else []
     if outfits is None and not compose:
         return None
     if outfits is None:

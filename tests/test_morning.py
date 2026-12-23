@@ -1,4 +1,5 @@
 import datetime as dt
+import json
 
 import pytest
 import requests
@@ -156,6 +157,40 @@ def test_a_push_without_weather_says_so(gemini, notifier, weather_down):
     message = notifier.sent[0].message
     assert message.startswith("Wetter nicht verfügbar\nmy top")
     assert "°C" not in message and "Gemini picked this." not in message
+
+
+def test_a_look_for_placeholder_weather_is_composed_again(gemini, notifier, weather_down, client):
+    client.post("/api/suggestions", json={"date": "2026-11-23"})  # opened in the outage
+    assert gemini["calls"] == 1
+    weather_down["down"] = False
+    morning.morning_tick(MONDAY_MORNING - dt.timedelta(minutes=30))
+    assert gemini["calls"] == 2
+    with db.connect() as conn:
+        sources = [json.loads(row["weather"])["source"] for row in conn.execute(
+            "SELECT weather FROM suggestion_log WHERE event = 'composed' ORDER BY id")]
+    assert sources == ["mock", "test"]
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    assert gemini["calls"] == 2  # once is enough
+    message = notifier.sent[0].message
+    assert message.startswith("8–14 °C, trocken") and "Gemini picked this." in message
+
+
+def test_the_old_look_is_not_pushed_while_gemini_fails(gemini, notifier, weather_down, client):
+    client.post("/api/suggestions", json={"date": "2026-11-23"})
+    weather_down["down"] = False
+    gemini["replies"] = overloaded(2)
+    assert morning.morning_tick(MONDAY_MORNING) == 0
+    assert notifier.sent == []
+    assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=5)) == 1
+
+
+def test_a_look_for_placeholder_weather_stays_during_the_outage(
+        gemini, notifier, weather_down, client):
+    client.post("/api/suggestions", json={"date": "2026-11-23"})
+    client.post("/api/suggestions", json={"date": "2026-11-23"})
+    assert morning.morning_tick(MONDAY_MORNING) == 1
+    assert gemini["calls"] == 1
+    assert notifier.sent[0].message.startswith("Wetter nicht verfügbar\nmy top")
 
 
 def test_stored_weather_is_used_while_open_meteo_is_down(gemini, notifier, weather_down, client):

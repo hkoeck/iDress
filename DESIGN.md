@@ -99,7 +99,8 @@ Below 10 °C a dress or skirt look is only asked for when the wardrobe has tight
 The day's suggestions are stored per level and shown again until "New" is tapped;
 worn outfits stay pinned. Gemini writes headline and rationale in German and
 English at once, so devices in different languages show the same looks. A stored set counts only if the
-active composer made it. The morning job composes the day's set from an hour
+active composer made it, and a set made for placeholder weather only until there
+is real weather (`suggestion_log` has the weather of each composition). The morning job composes the day's set from an hour
 before the person's morning time and retries every five minutes while Gemini
 fails; the push from the morning time on only sends a stored set. Without one
 (Gemini down all morning) there is no push, only warnings in the log. Opening
