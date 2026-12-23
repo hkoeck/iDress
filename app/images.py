@@ -1,10 +1,11 @@
 """Image processing for uploaded garment photos."""
 
 import io
+import logging
 import secrets
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageCms, ImageOps
 
 try:
     import pillow_heif
@@ -14,8 +15,29 @@ try:
 except ImportError:  # pragma: no cover
     HEIF_AVAILABLE = False
 
+log = logging.getLogger(__name__)
+
 FULL_EDGE = 1600
 THUMB_EDGE = 400
+SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+
+
+def to_srgb(image: Image.Image) -> Image.Image:
+    """The image in sRGB (or grey), ready to be stored without a colour profile.
+
+    iPhone photos are in Display P3: without the conversion the same numbers read
+    as sRGB look duller than the garment.
+    """
+    icc = image.info.get("icc_profile")
+    if image.mode not in ("RGB", "L", "CMYK"):
+        image = image.convert("RGB")
+    if icc:
+        try:
+            profile = ImageCms.ImageCmsProfile(io.BytesIO(icc))
+            return ImageCms.profileToProfile(image, profile, SRGB, outputMode="RGB")
+        except (ImageCms.PyCMSError, OSError, ValueError) as exc:
+            log.warning("colour profile ignored: %s", exc)
+    return image if image.mode in ("RGB", "L") else image.convert("RGB")
 
 
 def process_upload(raw: bytes, photo_dir: Path) -> tuple[str, str]:
@@ -30,10 +52,7 @@ def process_upload(raw: bytes, photo_dir: Path) -> tuple[str, str]:
     # which also removes the GPS coordinates.
     image = ImageOps.exif_transpose(image)
 
-    if image.mode not in ("RGB", "L"):
-        image = image.convert("RGB")
-
-    return save_pair(image, photo_dir)
+    return save_pair(to_srgb(image), photo_dir)
 
 
 def save_pair(image: Image.Image, photo_dir: Path) -> tuple[str, str]:
