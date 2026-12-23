@@ -1,7 +1,8 @@
+import asyncio
 import re
 from pathlib import Path
 
-from app import db, jobs
+from app import db, garments, jobs
 from app.jobs import process_pending_jobs
 from app.models import Category
 from tests.conftest import jpeg_bytes, seed_garment, upload
@@ -54,6 +55,32 @@ def test_non_image_upload_is_rejected(client):
         "/api/garments", files={"photo": ("a.jpg", b"not an image", "image/jpeg")}
     )
     assert response.status_code == 415
+
+
+def test_photos_are_processed_outside_the_event_loop(client, monkeypatch):
+    in_loop = []
+    original = garments.process_upload
+
+    def spy(raw, photo_dir):
+        try:
+            asyncio.get_running_loop()
+            in_loop.append(True)
+        except RuntimeError:
+            in_loop.append(False)
+        return original(raw, photo_dir)
+
+    monkeypatch.setattr(garments, "process_upload", spy)
+    garment_id = upload(client)
+    files = {"photo": ("a.jpg", jpeg_bytes(), "image/jpeg")}
+    assert client.put(f"/api/garments/{garment_id}/photo", files=files).status_code == 200
+    assert in_loop == [False, False]
+
+
+def test_an_invalid_date_is_a_client_error(client):
+    assert client.get("/api/context?date=foo").status_code == 422
+    assert client.get("/api/suggestions/alternatives?role=top&date=foo").status_code == 422
+    for date in ("foo", 5):
+        assert client.post("/api/suggestions", json={"date": date}).status_code == 422
 
 
 def test_list_filters(client):

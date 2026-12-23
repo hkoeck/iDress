@@ -83,9 +83,8 @@ def load_context(date: dt.date, person: dict) -> dict:
 
 
 @router.get("")
-def get_context(person: Person, date: str | None = None) -> dict:
-    target = dt.date.fromisoformat(date) if date else dt.date.today()
-    return load_context(target, person)
+def get_context(person: Person, date: dt.date | None = None) -> dict:
+    return load_context(date or dt.date.today(), person)
 
 
 @router.patch("")

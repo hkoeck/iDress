@@ -33,7 +33,10 @@ router = APIRouter(prefix="/api/suggestions", tags=["suggestions"])
 
 @router.post("")
 def suggest(person: Person, payload: dict = Body(default={})) -> dict:
-    target = dt.date.fromisoformat(payload["date"]) if payload.get("date") else dt.date.today()
+    try:
+        target = dt.date.fromisoformat(payload["date"]) if payload.get("date") else dt.date.today()
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(422, "date must be YYYY-MM-DD") from exc
     lang = payload.get("lang") if payload.get("lang") in LANGUAGES else person["lang"]
     level = payload.get("chosen_formality")
     try:
@@ -488,10 +491,10 @@ def undo_feedback(person: Person, ref: FeedbackRef) -> None:
 
 
 @router.get("/alternatives")
-def alternatives(person: Person, role: str, date: str | None = None,
+def alternatives(person: Person, role: str, date: dt.date | None = None,
                  chosen_formality: int | None = None) -> dict:
     """Candidates of one role for the day, to swap or add a piece."""
-    target = dt.date.fromisoformat(date) if date else dt.date.today()
+    target = date or dt.date.today()
     level = chosen_formality if chosen_formality and 1 <= chosen_formality <= 5 else None
     _, cond, _, candidates = day_candidates(target, person, level)
     if role == "mid":

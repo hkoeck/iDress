@@ -35,8 +35,8 @@ def load(garment_id: int) -> dict:
     return db.row_to_dict(row)
 
 
-async def read_upload(photo: UploadFile) -> bytes:
-    raw = await photo.read(MAX_UPLOAD + 1)
+def read_upload(photo: UploadFile) -> bytes:
+    raw = photo.file.read(MAX_UPLOAD + 1)
     if not raw:
         raise HTTPException(400, "empty upload")
     if len(raw) > MAX_UPLOAD:
@@ -45,10 +45,12 @@ async def read_upload(photo: UploadFile) -> bytes:
 
 
 @router.post("", status_code=202)
-async def create_garment(
+def create_garment(
     person: Person, photo: UploadFile, lang: str = Query("de", pattern="^(de|en)$"),
 ) -> dict:
-    raw = await read_upload(photo)
+    # A plain function: FastAPI runs it in a thread, so decoding the photo does not
+    # hold up every other request.
+    raw = read_upload(photo)
     try:
         full_name, thumb_name = process_upload(raw, db.photo_dir())
     except Exception as exc:  # noqa: BLE001
@@ -197,11 +199,11 @@ def _swap_files(garment: dict, full_name: str, thumb_name: str) -> None:
 
 
 @router.put("/{garment_id}/photo")
-async def replace_photo(garment_id: int, photo: UploadFile, reprocess: bool = False,
-                        lang: str = Query("de", pattern="^(de|en)$")) -> dict:
+def replace_photo(garment_id: int, photo: UploadFile, reprocess: bool = False,
+                  lang: str = Query("de", pattern="^(de|en)$")) -> dict:
     """A new photo for an existing garment; attributes stay unless `reprocess`."""
     garment = load(garment_id)
-    raw = await read_upload(photo)
+    raw = read_upload(photo)
     try:
         full_name, thumb_name = process_upload(raw, db.photo_dir())
     except Exception as exc:  # noqa: BLE001
