@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.17 — 2026-12-23
+
+- A look made while the weather was not available is composed again once there is a forecast. Before, opening the app during an outage could leave a look that did not match the weather named in the morning notification. Looks edited or added during the outage are replaced too; worn ones stay (#31)
+
+**Upgrade:** no migration and no configuration changes.
+
 ## 0.1.16 — 2026-12-23
 
 - New photos keep their true colours: photos with a colour profile such as the iPhone's Display P3 are converted to sRGB before they are stored. Before, the profile was dropped and strong colours came out a little duller. Photos already stored stay as they are (#30)
