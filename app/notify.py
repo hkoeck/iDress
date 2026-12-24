@@ -11,6 +11,7 @@ import httpx
 
 from .config import get_settings
 from .context import MOCK_WEATHER
+from .suggest import SNOW_FROM
 
 log = logging.getLogger(__name__)
 
@@ -77,11 +78,13 @@ def get_notifier():
 # The notification is the one server-side text the user reads; like the UI
 # strings in static/i18n.js, the German texts are locale data.
 TEXTS = {
-    "de": {"title": "Heute: {level}", "worn": "Getragen", "rain": "Regen", "dry": "trocken",
+    "de": {"title": "Heute: {level}", "worn": "Getragen", "rain": "Regen", "snow": "Schnee",
+           "dry": "trocken",
            "no_weather": "Wetter nicht verfügbar",
            "levels": {1: "Lounge", 2: "Casual", 3: "Smart Casual", 4: "Business", 5: "Festlich"},
            "empty": "Kein passendes Outfit — für heute fehlen Teile in der Garderobe."},
-    "en": {"title": "Today: {level}", "worn": "Worn it", "rain": "rain", "dry": "dry",
+    "en": {"title": "Today: {level}", "worn": "Worn it", "rain": "rain", "snow": "snow",
+           "dry": "dry",
            "no_weather": "Weather not available",
            "levels": {1: "Lounge", 2: "Casual", 3: "Smart casual", 4: "Business", 5: "Formal"},
            "empty": "No matching outfit — the wardrobe is missing items for today."},
@@ -98,9 +101,10 @@ def morning_notification(suggestions: dict, weather: dict, lang: str,
     texts = TEXTS.get(lang, TEXTS["en"])
     level = texts["levels"][suggestions["chosen_formality"]]
     wet = weather["precip_probability"] >= 40 or weather["precipitation"] >= 1.0
+    sky = "snow" if (weather.get("snowfall") or 0) >= SNOW_FROM else "rain" if wet else "dry"
     known = weather.get("source") != MOCK_WEATHER["source"]
     lines = [f"{weather['temp_min']:.0f}–{weather['temp_max']:.0f} °C, "
-             f"{texts['rain'] if wet else texts['dry']}" if known else texts["no_weather"]]
+             f"{texts[sky]}" if known else texts["no_weather"]]
     worn = None
     if suggestions["outfits"]:
         first = suggestions["outfits"][0]["items"]

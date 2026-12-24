@@ -111,7 +111,7 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
     }
 
 
-def hydrate(stored: list[dict], by_id: dict[int, dict]) -> list[dict] | None:
+def hydrate(stored: list[dict], by_id: dict[int, dict], cond=None) -> list[dict] | None:
     """Stored outfits with their current garments, or None if one is gone.
 
     An empty stored set is None too: "nothing fits" is re-checked every time,
@@ -125,7 +125,7 @@ def hydrate(stored: list[dict], by_id: dict[int, dict]) -> list[dict] | None:
         if not all(i in by_id for i in entry["garment_ids"]):
             return None
         try:
-            items = rules.assign_roles([by_id[i] for i in entry["garment_ids"]])
+            items = rules.assign_roles([by_id[i] for i in entry["garment_ids"]], cond)
         except ValueError:
             return None
         outfits.append({**{k: v for k, v in entry.items() if k != "garment_ids"},
@@ -187,7 +187,7 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dic
         chosen = {g["id"]: g for g in garments if g["id"] in anchors and g["status"] == "active"}
         # Composing re-checks "nothing fits"; reading alone takes it as stored.
         if not (stored and outdated):
-            outfits = hydrate(stored, {**chosen, **by_id}) if stored or compose else []
+            outfits = hydrate(stored, {**chosen, **by_id}, cond) if stored or compose else []
     if outfits is None and not compose:
         return None
     if outfits is None:
@@ -220,7 +220,7 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dic
         entry = {"garment_ids": json.loads(worn["garment_ids"])}
         entry["rationale" if worn["rationale"] else "rationale_key"] = (
             worn["rationale"] or "outfit.worn_rationale")
-        pinned.extend(hydrate([entry], all_by_id) or [])
+        pinned.extend(hydrate([entry], all_by_id, cond) or [])
     pinned_keys = {outfit_key(i["id"] for i in o["items"]) for o in pinned}
     rest = [o for o in outfits if outfit_key(i["id"] for i in o["items"]) not in pinned_keys]
     return pinned + rest, source
@@ -566,7 +566,7 @@ def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
         )
         edited = {"items": items, "rationale_key": "outfit.edited_rationale"}
         try:
-            old = rules.assign_roles([by_id[i] for i in edit.old_ids if i in by_id])
+            old = rules.assign_roles([by_id[i] for i in edit.old_ids if i in by_id], cond)
         except ValueError:  # warmth corrected since; then the swap has no clear role
             old = []
         log_looks(conn, "edited", person, date, cond, ctx, row["source"], [edited], {

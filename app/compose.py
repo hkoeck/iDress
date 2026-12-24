@@ -36,6 +36,7 @@ from .suggest import (
     outfit_roles,
     preselect,
     rain_gear_when_dry,
+    role_of,
     warm_underneath,
 )
 
@@ -164,6 +165,12 @@ def shape_text(cond: Conditions) -> str:
                   f" of category {MID_JACKET} is never the outer layer itself. An outer layer"
                   " marked only_over_a_warm_layer is worn only over a mid layer or over a top"
                   f" or dress of warmth {MID_FROM} or more, never over a light top alone")
+    elif cond.blazer_indoors:
+        shape += (f". Optionally add one blazer (category {MID_JACKET}) over the top or the dress;"
+                  " it is warm enough without any other jacket")
+    if cond.level >= DRESSY_FROM:
+        shape += (". For this dress code add a blazer to a look with a top and a bottom when"
+                  " the candidates have one")
     if cond.mid_wanted and cond.level < DRESSY_FROM:
         shape += (". An outfit with a piece marked only_with_mid_layer must also contain a"
                   " mid layer over it, for example a sweater or cardigan marked mid_layer")
@@ -209,6 +216,12 @@ def _legs_covered(candidates: list[dict], cond: Conditions) -> bool:
     return not cond.mid_wanted or any(g["category"] == "legwear" for g in candidates)
 
 
+def ground_text(cond: Conditions) -> str:
+    if cond.snow:
+        return "fresh snow" + (" and rain" if cond.wet else "")
+    return "rain likely" if cond.wet else "dry"
+
+
 def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, count: int,
                  history: list[dict] | None = None,
                  style: dict | None = None, motto: str = "",
@@ -242,7 +255,7 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, count:
     return PROMPT.format(
         count=count,
         temp_min=weather["temp_min"], temp_max=weather["temp_max"], feels=feels,
-        rain="rain likely" if cond.wet else "dry",
+        rain=ground_text(cond),
         wind=weather.get("wind_max") or 0,
         season=cond.season,
         level=LEVEL_NAMES[cond.level], level_number=cond.level,
@@ -265,7 +278,7 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     unknown = [i for i in ids if i not in by_id]
     if unknown:
         raise ValueError(f"not a candidate: {unknown}")
-    items = assign_roles([by_id[i] for i in ids])
+    items = assign_roles([by_id[i] for i in ids], cond)
     roles = [item["role"] for item in items]
     onepiece = "onepiece" in roles
     required = outfit_roles(cond, onepiece=onepiece)
@@ -298,6 +311,34 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
     layers = [required[0], "mid", *required[1:]]
     order = {role: n for n, role in enumerate([*layers, "legwear", "bag", "accessory"])}
     return sorted(items, key=lambda item: order[item["role"]])
+
+
+def completed(ids: list[int], shown: list[dict], cond: Conditions,
+              last_seen: dict[int, str]) -> list[int]:
+    """The outfit plus the trousers, shoes or outer layer the model left out.
+
+    It forgets them when the choice is small, or takes a blazer for a winter
+    jacket, and the whole look would be dropped for that one piece.
+    """
+    by_id = {g["id"]: g for g in shown}
+    if any(i not in by_id for i in ids):
+        return ids
+    items = assign_roles([by_id[i] for i in ids], cond)
+    roles = {i["role"] for i in items if not (i["role"] == "outer" and i.get("_mid_only"))}
+    jacket = any(i["category"] == "outer" for i in items)
+    warm = warm_underneath(items) or jacket
+    added = []
+    for role in outfit_roles(cond, onepiece="onepiece" in roles):
+        choices = [g for g in shown if role_of(g) == role and not g.get("_mid_only")
+                   and (warm or not g.get("_needs_mid"))]
+        if role in roles or role not in ("bottom", "shoes", "outer") or not choices:
+            continue
+        added.append(min(choices, key=lambda g: (
+            g.get("_lighter", False), rain_gear_when_dry(g, cond),
+            role == "outer" and jacket and g["category"] != "coat",
+            g["formality"] < cond.level, off_season(g, cond),
+            abs(g["formality"] - cond.level), last_seen.get(g["id"], ""), g["id"]))["id"])
+    return [*ids, *added]
 
 
 class ComposeError(Exception):
@@ -399,8 +440,9 @@ class GeminiComposer:
         outfits, seen = [], set()
         for proposed in proposal.outfits[:count]:
             try:
-                items = validate_outfit(proposed.garment_ids, by_id, cond)
-                if anchor is not None and anchor not in proposed.garment_ids:
+                chosen = completed(proposed.garment_ids, shown, cond, last_seen or {})
+                items = validate_outfit(chosen, by_id, cond)
+                if anchor is not None and anchor not in chosen:
                     raise ValueError("the chosen garment is missing")
                 # Not in validate_outfit: the wearer's own edits may do this.
                 if anchor is None and dress_needs_layer(items, candidates, cond):
@@ -410,7 +452,7 @@ class GeminiComposer:
                 report["dropped"].append(
                     {"garment_ids": proposed.garment_ids, "reason": str(exc)})
                 continue
-            ids = frozenset(proposed.garment_ids)
+            ids = frozenset(chosen)
             if ids not in seen:
                 seen.add(ids)
                 outfits.append({"items": items, **proposed.texts()})

@@ -54,33 +54,46 @@ MOCK_WEATHER = {
 }
 
 
+# The hours clothes are chosen for, 7:00 to 21:00: the frost and the rain of the
+# night do not count.
+DAY_HOURS = range(7, 21)
+
+
+def day_weather(hourly: dict) -> dict:
+    """The weather of the waking hours from Open-Meteo's hourly values of one day."""
+    def hours(key: str) -> list[float]:
+        values = [hourly[key][h] for h in DAY_HOURS if h < len(hourly[key])]
+        return [v for v in values if v is not None]
+
+    temps, feels = hours("temperature_2m"), hours("apparent_temperature")
+    return {
+        "temp_min": min(temps), "temp_max": max(temps),
+        # Feels-like (wind and humidity included): what the rules dress for.
+        "feels_min": min(feels), "feels_max": max(feels),
+        "feels_mean": round(sum(feels) / len(feels), 1),
+        "precipitation": round(sum(hours("precipitation")), 1),
+        "snowfall": round(sum(hours("snowfall")), 1),  # cm
+        "precip_probability": max(hours("precipitation_probability"), default=0),
+        "wind_max": max(hours("wind_speed_10m"), default=0),
+        "weather_code": max(hours("weather_code"), default=3),  # the most severe one
+        "source": "open-meteo",
+    }
+
+
 def fetch_weather(date: dt.date) -> dict:
-    """Daily forecast from Open-Meteo. Raises httpx.HTTPError when unreachable."""
+    """The day's forecast from Open-Meteo. Raises httpx.HTTPError when unreachable."""
     params = {
         "latitude": get_settings().lat,
         "longitude": get_settings().lon,
-        "daily": "temperature_2m_min,temperature_2m_max,apparent_temperature_min,"
-                 "apparent_temperature_max,precipitation_sum,"
-                 "precipitation_probability_max,wind_speed_10m_max,weather_code",
+        "hourly": "temperature_2m,apparent_temperature,precipitation,snowfall,"
+                  "precipitation_probability,wind_speed_10m,weather_code",
         "timezone": "auto",
         "start_date": date.isoformat(),
         "end_date": date.isoformat(),
     }
     response = httpx.get("https://api.open-meteo.com/v1/forecast", params=params, timeout=10)
     response.raise_for_status()
-    daily = response.json()["daily"]
-    return {
-        "temp_min": daily["temperature_2m_min"][0],
-        "temp_max": daily["temperature_2m_max"][0],
-        # Feels-like (wind and humidity included): what the rules dress for.
-        "feels_min": daily["apparent_temperature_min"][0],
-        "feels_max": daily["apparent_temperature_max"][0],
-        "precipitation": daily["precipitation_sum"][0],
-        "precip_probability": daily["precipitation_probability_max"][0],
-        "wind_max": daily["wind_speed_10m_max"][0],
-        "weather_code": daily["weather_code"][0],
-        "source": "open-meteo",
-    }
+    return day_weather(response.json()["hourly"])
 
 
 def weather_icon(code: int) -> str:

@@ -74,7 +74,8 @@ def test_rain_prefers_water_resistant_outer_and_shoes():
         garment("shoes", warmth=3), garment("shoes", warmth=3, water_resistant=True),
         garment("shoes", warmth=1, water_resistant=True),
     ]
-    result = candidate_filter(items, cond(temperature=12, wet=True))
+    soaked = Conditions(temperature=12, wet=True, soaked=True, level=3, season="autumn")
+    result = candidate_filter(items, soaked)
     assert [(g["category"], g["water_resistant"], g["warmth"]) for g in result] == [
         ("outer", True, 3), ("shoes", True, 3),
     ]

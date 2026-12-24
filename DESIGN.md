@@ -23,7 +23,7 @@ reads the photos and composes the outfits.
 | AI | **Gemini via AI Studio**, plain REST with `httpx`, no SDK; `gemini-flash-lite-latest` for extraction and composition, overridable per task | Plain REST keeps the image small. A bigger model only when a measurement shows a concrete failure: the lite model met every target on the sample set (`docs/eval/`). |
 | Auth | **Authelia ForwardAuth** in front of everything | A PWA is a browser context, so session cookies work. No token of its own and no bypass on `/api/*`. |
 | Profiles | **Persons without accounts**: whoever holds the phone picks the profile, each device remembers it, every request names the person (`X-Person`) | Two people share one installation. Every garment has exactly one owner, nothing is shared. Personal settings (temperature offset, morning time, rest days, language, style) live in the profile; env holds server settings only. |
-| Weather | **Open-Meteo**, feels-like temperature | Free, no key. |
+| Weather | **Open-Meteo**, feels-like temperature of 7:00 to 21:00 | Free, no key. Frost and rain of the night once put rain boots into a sunny Sunday. |
 | Calendar | **Deferred**; the dress-code control covers it by hand | When it comes: CalDAV against iCloud, server-side, because browsers have no calendar API and EventKit only sees the device while the app is open. Fallback: an ICS subscription. |
 | Notifications | **Web Push from the PWA** (VAPID, `pywebpush`); `ntfy` and `log` stay as alternatives | The push comes from iDress with its own icon and opens the app. Needs iOS ≥ 16.4, HTTPS and the app on the home screen. |
 | Background removal | **Not now** | `rembg` needs `onnxruntime`, which has no Python 3.15 wheels; Gemini image models need billing (no free-tier quota on the key). Cut-outs come back when one of these changes; until then uniform tiles and manual cropping. |
@@ -74,6 +74,12 @@ with sport in the middle cannot be ordered.
   (`assign_roles`): the warmer of two tops is the mid layer, a jacket under a
   coat is too. A jacket too light for the outer layer may only be the mid layer
 - above lounge, an outer layer below 17 °C or in rain, water-resistant in rain. A rain jacket may be one warmth step lighter than the day calls for (any light one from 24 °C), and below 10 °C it needs warmth 3 and goes only over a mid layer or a base top of warmth 3 or more; a rain jacket is never the mid layer. Rain pushes out non-water-resistant outer layers only when a water-resistant one is warm enough on its own, so the wool coat stays when the only rain jacket is lighter than the day
+- a blazer has category outer but is worn indoors: below 10 °C it is only a mid
+  layer, up to 17 °C it can be the jacket, and on days without an outer layer it
+  stays optional from smart casual up (from 24 °C only from business up)
+- shoes follow the ground: rubber boots only from 3 mm of rain, then waterproof
+  shoes come first; no suede, mesh or cloth in rain or snow. From 1 cm of fresh
+  snow it is a snow day, not a wet one, so the wool coat stays
 - tops, bottoms and one-pieces rest for the person's rest days after being worn
 - a role the rules leave empty gets the two closest pieces back as stopgaps,
   ranked last and named in the UI
@@ -81,6 +87,8 @@ with sport in the middle cannot be ordered.
 **Stage 2, Gemini composes** three outfits from the candidates only, with a
 headline and a rationale. The answer is validated against the rules; outfits
 that fail are dropped and the valid ones are shown, even if fewer than three.
+Trousers, shoes or an outer layer that the model left out are added by the rules
+first, because a look was often dropped for that one piece.
 Only Gemini composes: an error or an answer without one valid outfit is no
 result, never replaced by rule-based outfits, and never overwrites a stored
 set. The rule-based composer exists only as `fake`, for tests, development
