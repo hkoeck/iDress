@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.18 — 2026-12-24
+
+- The weather is that of the day, 7:00 to 21:00, in the suggestions, on the Today screen and in the morning notification. Before, the frost and the rain of the night counted too, and a sunny day after a wet night got rain boots and a rain jacket
+- A blazer is no winter jacket any more: below 10 °C a coat or jacket goes over it. On warm, dry days it is allowed again, for example at a summer wedding or a client meeting; before, it was left out there from about 17 °C
+- Shoes follow the ground: rubber boots only on days with real rain (3 mm or more), no suede, mesh or cloth shoes in rain or snow
+- Snow is no longer treated as rain, so the wool coat stays in, and the notification says snow
+- When Gemini leaves out the coat, the trousers or the shoes, the app adds a fitting piece. Before, it dropped the whole look
+
+**Upgrade:** no migration and no configuration changes. Looks already stored for today stay until "New" is tapped.
+
 ## 0.1.17 — 2026-12-23
 
 - A look made while the weather was not available is composed again once there is a forecast. Before, opening the app during an outage could leave a look that did not match the weather named in the morning notification. Looks edited or added during the outage are replaced too; worn ones stay (#31)

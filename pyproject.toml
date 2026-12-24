@@ -1,6 +1,6 @@
 [project]
 name = "idress"
-version = "0.1.17"
+version = "0.1.18"
 description = "Outfit suggestions from weather, dress code and a photographed wardrobe"
 readme = "README.md"
 requires-python = ">=3.15"
