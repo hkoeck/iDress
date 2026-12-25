@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.19 — 2026-12-25
 
 - New on the wardrobe page: "What is missing in my wardrobe?" names the gaps for the season, each with its reason: warm tights when skirts and dresses stay in the wardrobe without them, a second coat when only one is warm enough for frost, trousers, shoes or a jacket that no piece covers, and something water-resistant for the rain. At most three hints, closed until tapped; "I don't need it" hides one, and it can be shown again
 - Pieces in the laundry count as there. The hints follow the profile's dress-code levels and temperature setting, and no data goes to Gemini for them
