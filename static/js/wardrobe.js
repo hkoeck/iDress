@@ -35,6 +35,7 @@ export async function loadGarments() {
   renderGrid();
   renderBadges();
   schedulePoll();
+  loadGaps();
 }
 
 export function renderBadges() {
@@ -76,6 +77,64 @@ export function renderReviewBanner() {
     <span>${escapeHtml(t("review.banner", { count: state.unreviewed }))}</span>
     <button class="btn btn-filled btn-compact" id="btn-review">${t("review.start")}</button>`;
   $("#btn-review").onclick = startReview;
+}
+
+/* What the wardrobe lacks for the season: only on the unfiltered wardrobe. */
+async function loadGaps() {
+  const plain = () => state.filter === "all" && !state.query && !state.color && !state.pending;
+  if (!plain()) { $("#gaps").hidden = true; return; }
+  const person = state.person?.id;
+  try {
+    const result = await api("/api/gaps");
+    // The profile or the filter may have changed while the answer was on its way.
+    if (plain() && person === state.person?.id) renderGaps(result);
+  } catch { $("#gaps").hidden = true; }  // a hint is never worth an error message
+}
+
+const dayText = (gap) => t(`gap.day.${gap.day}`);
+
+function gapTitle(gap) {
+  return t(`gap.${gap.kind}.${gap.role}`, gap.day ? { day: dayText(gap) } : {});
+}
+
+function gapReason(gap) {
+  return t(gap.level ? "gap.missing.why_level" : `gap.${gap.kind}.why`, {
+    day: gap.day ? dayText(gap) : "", count: gap.count,
+    level: gap.level ? t(`formality.${gap.level}`) : "",
+    piece: gap.piece ? garmentName(gap.piece) : "",
+  });
+}
+
+function renderGaps({ season, gaps, hidden }) {
+  const host = $("#gaps");
+  host.hidden = !gaps.length && !hidden.length;
+  if (host.hidden) return;
+  const row = (gap, isHidden) => `
+    <li class="gap ${isHidden ? "is-hidden" : ""}">
+      <p class="gap-title">${escapeHtml(gapTitle(gap))}</p>
+      <p class="muted">${escapeHtml(gapReason(gap))}</p>
+      <button type="button" class="link" data-gap="${escapeHtml(gap.key)}" data-hide="${!isHidden}">${
+        t(isHidden ? "gap.show" : "gap.hide")}</button>
+    </li>`;
+  host.innerHTML = `
+    <summary><span>${t("gap.title")}<span class="muted">${escapeHtml(gaps.length
+      ? t("gap.summary", { season: t(`gap.season.${season}`), count: gaps.length })
+      : t("gap.all_hidden"))}</span></span></summary>
+    <ul>${gaps.map((gap) => row(gap, false)).join("")}</ul>
+    ${gaps.length ? `<p class="footnote">${escapeHtml(t("gap.note"))}</p>
+      <a class="btn btn-quiet btn-compact" href="#scan">${t("gap.scan")}</a>` : ""}
+    ${hidden.length ? `<p class="group-title">${t("gap.hidden")}</p>
+      <ul>${hidden.map((gap) => row(gap, true)).join("")}</ul>` : ""}`;
+  host.querySelectorAll("[data-gap]").forEach((button) => {
+    button.onclick = async () => {
+      try {
+        renderGaps(await api("/api/gaps/hidden", {
+          method: "PUT",
+          body: JSON.stringify({ key: button.dataset.gap, hidden: button.dataset.hide === "true" }),
+        }));
+      } catch (error) { toast(error.message); }
+    };
+  });
 }
 
 export function renderGrid() {

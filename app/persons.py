@@ -49,6 +49,7 @@ def _person(row) -> dict | None:
     person = dict(row)
     person["style"] = StyleProfile.model_validate(json.loads(person.get("style") or "{}")
                                                   ).model_dump(mode="json")
+    person["hidden_gaps"] = json.loads(person["hidden_gaps"])
     return person
 
 

@@ -121,6 +121,15 @@ piece swapped out of a look 1, for 60 days; from 2 on the piece comes after the
 others in the selection, and Gemini sees the score. "New" may only mean "show me
 more", so it is counted in the quality check but lowers no piece.
 
+**What is missing in my wardrobe?** The wardrobe page names the gaps of the season, at most three
+hints, each with its reason. The stage-1 rules run over a few typical Vienna days at
+the profile's two levels, so a hint always matches what the looks can use; Gemini is not
+asked. A hint is about something nothing fits, warm tights when two or more skirts or
+dresses suit the cold, water-resistant pieces, and the only coat or pair of shoes for the
+coldest days. Laundry counts as owned, and "missing" may mean "not photographed", so the
+text says so. It stays off the Today screen, because it is no help on the morning
+itself, and "I don't need it" hides a hint for good.
+
 **Quality checks.** `suggestion_set` is only what is on screen: "New" replaces it.
 `suggestion_log` is append-only and keeps every composed or edited look with the
 garments' attributes at that time, the conditions, the pieces the model chose from

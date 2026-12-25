@@ -154,6 +154,7 @@ app/context.py     Open-Meteo and the dress-code rules
 app/suggest.py     stage 1 (candidate rules) and the rule-based composer behind `fake`
 app/compose.py     stage 2: Gemini composes, checked against the rules
 app/outfits.py     suggestions, stored day sets, feedback, outfit edits
+app/gaps.py        what the wardrobe lacks for the season
 app/style.py       style profile proposal from feedback
 app/morning.py     daily set prepared ahead, then the notification per person
 app/notify.py      notifiers: log, ntfy; app/webpush.py: Web Push

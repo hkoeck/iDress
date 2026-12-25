@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New on the wardrobe page: "What is missing in my wardrobe?" names the gaps for the season, each with its reason: warm tights when skirts and dresses stay in the wardrobe without them, a second coat when only one is warm enough for frost, trousers, shoes or a jacket that no piece covers, and something water-resistant for the rain. At most three hints, closed until tapped; "I don't need it" hides one, and it can be shown again
+- Pieces in the laundry count as there. The hints follow the profile's dress-code levels and temperature setting, and no data goes to Gemini for them
+
+**Upgrade:** migration 019 adds a column to `person` and runs on start. No configuration changes.
+
 ## 0.1.18 — 2026-12-24
 
 - The weather is that of the day, 7:00 to 21:00, in the suggestions, on the Today screen and in the morning notification. Before, the frost and the rain of the night counted too, and a sunny day after a wet night got rain boots and a rain jacket
