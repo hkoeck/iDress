@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.20 — 2026-12-25
 
 - "Check my wardrobe" on the wardrobe page, started by hand: Gemini compares similar pieces side by side and shows where the warmth seems wrong, with a reason. Change it or leave it with one tap; what you leave is not asked again, and values you set yourself are not questioned. Pieces added twice with the same photo show up too
 - A photo you already have is not added a second time. The scan page says so, with "Add it anyway" for a piece you own twice
