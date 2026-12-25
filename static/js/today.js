@@ -225,6 +225,7 @@ function renderLook(outfit, index, result) {
       <div class="look-text">
         ${outfit.decision === "worn" ? `<span class="badge">${t("outfit.worn_badge")}</span>` : ""}
         <h3 class="look-title">${escapeHtml(headline)}</h3>
+        ${(outfit.tips || []).map((tip) => `<p class="look-tip">${escapeHtml(t(tip.key, tip.args))}</p>`).join("")}
         <p class="look-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</p>
         ${stopgapNote(outfit)}
       </div>

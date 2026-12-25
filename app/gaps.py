@@ -50,17 +50,22 @@ def find_gaps(garments: list[dict], season: str, levels: set[int],
     # Everybody leaves the house now and then, also with a lounge profile.
     levels = sorted({max(level, LOUNGE + 1) for level in levels})
 
-    def candidates(temperature: float, level: int, rain: bool = False) -> list[dict]:
+    def candidates(temperature: float, level: int, rain: bool = False,
+                   bare_legs_ok: bool = False) -> list[dict]:
         return candidate_filter(owned, Conditions(
             temperature=temperature - temp_offset, wet=rain, soaked=rain, level=level,
-            season=season))
+            season=season), bare_legs_ok=bare_legs_ok)
 
     days = {day: {level: candidates(temperature, level) for level in levels}
             for day, temperature in DRY_DAYS[season].items()}
     rainy = [candidates(RAINY_DAY[season], level, rain=True) for level in levels]
+    # Without tights the looks have no skirts and dresses in the cold; here they count.
+    cold = [[g for level in levels for g in candidates(DRY_DAYS[season][day], level,
+                                                       bare_legs_ok=True)]
+            for day in ("frost", "cold") if day in DRY_DAYS[season]]
     missing = _missing(days, season, temp_offset)
     reported = {gap["role"] for gap in missing}
-    return [*missing, *_legwear(days), *_rain(rainy, season, reported),
+    return [*missing, *_legwear(cold), *_rain(rainy, season, reported),
             *_single(days, season, temp_offset, reported)]
 
 
@@ -91,11 +96,9 @@ def _missing(days: dict, season: str, temp_offset: float) -> list[dict]:
     return [gaps[role] for role in ("outer", "shoes", "bottom", "top") if role in gaps]
 
 
-def _legwear(days: dict) -> list[dict]:
+def _legwear(cold: list[list[dict]]) -> list[dict]:
     """Skirts and dresses for cold days that stay in the wardrobe without tights."""
-    for day in ("frost", "cold"):
-        found = [g for by_level in [days.get(day, {})] for items in by_level.values()
-                 for g in items]
+    for found in cold:
         bare = {g["id"] for g in found
                 if g["category"] in ("dress", "skirt") and not g.get("_relaxed")}
         if len(bare) >= MIN_BARE_LEGS and not _choices(found, "legwear"):

@@ -108,6 +108,23 @@ function gapReason(gap) {
   });
 }
 
+/* Nobody photographs tights: a piece without a photo that fits any cold day. */
+async function haveTights(event) {
+  event.currentTarget.disabled = true;
+  try {
+    await api("/api/garments/manual", {
+      method: "POST",
+      body: JSON.stringify({
+        category: "legwear", subcategory: t("gap.legwear.legwear"), pattern: "solid",
+        colors: [{ name: t("color.black"), hex: "#1c1c1e" }], materials: [], season_tags: [],
+        warmth: 3, formality: 3, water_resistant: false, layerable: false,
+      }),
+    });
+    toast(t("gap.have_done"));
+  } catch (error) { toast(error.message); }
+  loadGarments();
+}
+
 function renderGaps({ season, gaps, hidden }) {
   const host = $("#gaps");
   host.hidden = !gaps.length && !hidden.length;
@@ -116,6 +133,8 @@ function renderGaps({ season, gaps, hidden }) {
     <li class="gap ${isHidden ? "is-hidden" : ""}">
       <p class="gap-title">${escapeHtml(gapTitle(gap))}</p>
       <p class="muted">${escapeHtml(gapReason(gap))}</p>
+      ${gap.kind === "legwear" && !isHidden
+        ? `<button type="button" class="link" data-have>${t("gap.have")}</button>` : ""}
       <button type="button" class="link" data-gap="${escapeHtml(gap.key)}" data-hide="${!isHidden}">${
         t(isHidden ? "gap.show" : "gap.hide")}</button>
     </li>`;
@@ -128,6 +147,7 @@ function renderGaps({ season, gaps, hidden }) {
       <a class="btn btn-quiet btn-compact" href="#scan">${t("gap.scan")}</a>` : ""}
     ${hidden.length ? `<p class="group-title">${t("gap.hidden")}</p>
       <ul>${hidden.map((gap) => row(gap, true)).join("")}</ul>` : ""}`;
+  host.querySelectorAll("[data-have]").forEach((button) => { button.onclick = haveTights; });
   host.querySelectorAll("[data-gap]").forEach((button) => {
     button.onclick = async () => {
       try {

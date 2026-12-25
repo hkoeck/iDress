@@ -78,6 +78,11 @@ with sport in the middle cannot be ordered.
   season is a preference: other seasons' pieces come last and Gemini sees them
   marked `off_season`
 - below 10 °C and below business, a light dress needs a mid layer
+- below 10 °C, or when the coldest waking hour is below 8 °C, no skirts, dresses or shorts
+  without tights. Formal occasions are exempt: an evening dress goes under the coat, with
+  a hint to wear tights
+- the coldest hour counts for the jacket too: on a day that is mild on average but starts
+  below 10 °C, a blazer or a thin jacket is only a mid layer if there is a warmer jacket
 - warmth windows per role (top, bottom, shoes, outer, accessory), shifted by
   the person's temperature offset
 - outfits are layered: the base top is worn indoors, so below 24 °C it may
@@ -116,7 +121,14 @@ The model sees at most eight pieces per category: of those that suit the day
 only breaks ties there; ranked first, an avoided pattern once kept the same
 eight tops on screen every day.
 
-Below 10 °C a dress or skirt look is only asked for when the wardrobe has tights.
+In the cold a dress or skirt look is only asked for when the wardrobe has tights, and the
+rules add them if the model forgets.
+
+**Practical hints** (`app/tips.py`) stand above the rationale: pack shoes, take an umbrella,
+scarf and gloves, tights, when the jacket can come off. Fixed rules write them, not Gemini, whose
+sentences promised that a cardigan keeps bare legs warm in the snow; the rationale is
+about style only and may not mention the weather. The push shows the first hint instead of
+the rationale.
 
 The day's suggestions are stored per level and shown again until "New" is tapped;
 worn outfits stay pinned. Gemini writes headline and rationale in German and
@@ -141,7 +153,8 @@ the profile's two levels, so a hint always matches what the looks can use; Gemin
 asked. A hint is about something nothing fits, warm tights when two or more skirts or
 dresses suit the cold, water-resistant pieces, and the only coat or pair of shoes for the
 coldest days. Laundry counts as owned, and "missing" may mean "not photographed", so the
-text says so. It stays off the Today screen, because it is no help on the morning
+text says so. For tights there is "I have some", which adds a piece without a photo, because
+nobody photographs tights; from then on all rules treat it like any other piece. It stays off the Today screen, because it is no help on the morning
 itself, and "I don't need it" hides a hint for good.
 
 **Quality checks.** `suggestion_set` is only what is on screen: "New" replaces it.

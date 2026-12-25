@@ -44,6 +44,9 @@ def role_of(garment: dict) -> str:
 
 # Below this, skirts and dresses get tights when the wardrobe has some.
 LEGWEAR_BELOW = 15
+# Bare legs are too cold below MID_WANTED_BELOW, or when the coldest waking hour is
+# below this, however warm the afternoon gets.
+BARE_LEGS_COLDEST = 8
 # Skirts and dresses leave the legs bare; trousers and jumpsuits do not. Known
 # from the garment type, German or English, since there is no field for it.
 BARE_LEGS = re.compile(r"rock|skirt|jupe|kleid|dress|gown|robe|shorts", re.I)
@@ -94,6 +97,7 @@ LOUNGE = 1
 # cold: pumps and evening dresses are worn under a coat in winter too, so only
 # the upper end of their warmth window applies.
 DRESSY_FROM = 4
+FORMAL = 5
 DRESSY_ROLES = {"shoes", "onepiece"}
 
 # From this spread (°C) over the day, layerable pieces are preferred (wardrowbe
@@ -160,6 +164,25 @@ class Conditions:
     swing: float = 0.0  # feels-like spread over the day
     soaked: bool = False  # so much rain that shoes must be waterproof
     snow: bool = False
+    coldest: float | None = None  # feels-like minimum of the waking hours, after the offset
+
+    @property
+    def cold_morning(self) -> bool:
+        """A mild day with a cold hour in it: the way to work is colder than the mean."""
+        return self.coldest is not None and self.coldest < MID_WANTED_BELOW <= self.temperature
+
+    @property
+    def cold_for_legs(self) -> bool:
+        return (self.temperature < MID_WANTED_BELOW
+                or (self.coldest is not None and self.coldest < BARE_LEGS_COLDEST))
+
+    @property
+    def bare_legs_cold(self) -> bool:
+        """Too cold to leave the house in a skirt or a dress without tights.
+
+        Not on formal occasions: an evening dress is worn under the coat in winter too.
+        """
+        return LOUNGE < self.level < FORMAL and self.cold_for_legs
 
     @property
     def layered(self) -> bool:
@@ -209,6 +232,7 @@ def conditions(ctx: dict, temp_offset: float = 0.0) -> Conditions:
         level=ctx["chosen_formality"],
         season=ctx["season"],
         swing=high - low,
+        coldest=low - temp_offset,
     )
 
 
@@ -355,8 +379,12 @@ def resting(garment: dict, date: str | None, rest_days: int) -> bool:
 
 
 def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = None,
-                     rest_days: int = 0) -> list[dict]:
-    """Stage 1: everything that may be worn on `date`, with `_season_fit` set."""
+                     rest_days: int = 0, bare_legs_ok: bool = False) -> list[dict]:
+    """Stage 1: everything that may be worn on `date`, with `_season_fit` set.
+
+    `bare_legs_ok` keeps the skirts and dresses that lack tights in the cold: the
+    wardrobe hints count them.
+    """
     windows = warmth_windows(cond.temperature)
     out = []
     for garment in garments:
@@ -394,7 +422,33 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
     if cond.soaked:
         out = _prefer_water_resistant(out, "shoes", cond)
     out = _widen_single_choices(out, garments, cond, date, rest_days)
+    if cond.cold_morning:
+        out = _warm_enough_for_the_morning(out, cond)
+    if cond.bare_legs_cold and not bare_legs_ok and all(role_of(g) != "legwear" for g in out):
+        out = [g for g in out if not bare_legs(g)]
     return _fill_empty_roles(out, garments, cond, date, rest_days)
+
+
+def _warm_enough_for_the_morning(out: list[dict], cond: Conditions) -> list[dict]:
+    """On a mild day with a cold hour no blazer or thin jacket as the only jacket.
+
+    They stay as mid layers. Without a warmer jacket everything stays as it is, and
+    in rain a water-resistant one always does.
+    """
+    def warm(garment: dict) -> bool:
+        return garment["warmth"] >= COLD_OUTER_MIN_WARMTH and not is_blazer(garment)
+
+    outside = [g for g in out if role_of(g) == "outer" and not g.get("_mid_only")]
+    if not any(warm(g) for g in outside):
+        return out
+    kept = []
+    for garment in out:
+        if (role_of(garment) != "outer" or garment.get("_mid_only") or warm(garment)
+                or (cond.wet and garment["water_resistant"])):
+            kept.append(garment)
+        elif can_be_mid(garment, cond):
+            kept.append({**garment, "_mid_only": True})
+    return kept
 
 
 def _widen_single_choices(out: list[dict], garments: list[dict], cond: Conditions,
@@ -459,6 +513,7 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
                 and not resting(g, date, rest_days)]
         pool.sort(key=lambda g: (
             not shoes_fit_ground(g, cond), cond.mid_wanted and is_blazer(g),
+            cond.bare_legs_cold and bare_legs(g),
             wrong_season(g, cond), min(abs(g["warmth"] - w) for w in window),
             abs(g["formality"] - cond.level), g["wear_count"], g["id"],
         ))
@@ -615,7 +670,7 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         if cond.needs_shoes and by_role.get("bag"):
             bags = by_role["bag"]
             items.append({"role": "bag", **bags[rank % len(bags)]})
-        if ((cond.temperature < LEGWEAR_BELOW or fixed_role == "legwear")
+        if ((cond.temperature < LEGWEAR_BELOW or cond.bare_legs_cold or fixed_role == "legwear")
                 and by_role.get("legwear") and any(bare_legs(item) for item in items)):
             legwear = by_role["legwear"]
             items.append({"role": "legwear", **legwear[rank % len(legwear)]})

@@ -81,11 +81,21 @@ TEXTS = {
     "de": {"title": "Heute: {level}", "worn": "Getragen", "rain": "Regen", "snow": "Schnee",
            "dry": "trocken",
            "no_weather": "Wetter nicht verfügbar",
+           "tip.tights": "Gefühlt bis {low} °C: Strumpfhose dazu.",
+           "tip.rain_boots": "{mm} mm Regen: Schuhe zum Wechseln einpacken.",
+           "tip.umbrella": "Regen: Schirm mitnehmen.",
+           "tip.frost": "Gefühlt bis {low} °C: Schal, Mütze und Handschuhe dazu.",
+           "tip.layers": "{low} bis {high} °C: Die Jacke kannst du zwischendurch ausziehen.",
            "levels": {1: "Lounge", 2: "Casual", 3: "Smart Casual", 4: "Business", 5: "Festlich"},
            "empty": "Kein passendes Outfit — für heute fehlen Teile in der Garderobe."},
     "en": {"title": "Today: {level}", "worn": "Worn it", "rain": "rain", "snow": "snow",
            "dry": "dry",
            "no_weather": "Weather not available",
+           "tip.tights": "Feels like {low} °C at the coldest: wear tights with it.",
+           "tip.rain_boots": "{mm} mm of rain: pack shoes to change into.",
+           "tip.umbrella": "Rain: take an umbrella.",
+           "tip.frost": "Feels like {low} °C at the coldest: add a scarf, hat and gloves.",
+           "tip.layers": "{low} to {high} °C: you can take the jacket off in between.",
            "levels": {1: "Lounge", 2: "Casual", 3: "Smart casual", 4: "Business", 5: "Formal"},
            "empty": "No matching outfit — the wardrobe is missing items for today."},
 }
@@ -93,7 +103,8 @@ TEXTS = {
 
 def morning_notification(suggestions: dict, weather: dict, lang: str,
                          public_url: str | None) -> Notification:
-    """Title with the dress code, weather line, the first outfit and its rationale.
+    """Title with the dress code, weather line, the first outfit and its practical hint,
+    or its rationale when there is none.
 
     Placeholder weather is not stated: neither its numbers nor the rationale, which
     may refer to them.
@@ -114,7 +125,10 @@ def morning_notification(suggestions: dict, weather: dict, lang: str,
         outfit = suggestions["outfits"][0]
         lines.append(", ".join(item["subcategory"] or item["category"]
                                for item in outfit["items"]))
-        if known and outfit.get("rationale"):
+        if known and outfit.get("tips"):
+            tip = outfit["tips"][0]
+            lines.append(texts[tip["key"]].format(**tip["args"]))
+        elif known and outfit.get("rationale"):
             lines.append(outfit["rationale"])
     else:
         lines.append(texts["empty"])

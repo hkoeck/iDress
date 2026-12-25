@@ -175,8 +175,9 @@ def test_the_quality_check_reads_the_log(client, monkeypatch, isolated_settings)
     with sqlite3.connect(isolated_settings.db_path) as conn:
         outfits = json.loads(conn.execute("SELECT outfits FROM suggestion_log").fetchone()[0])
         outfits[0]["items"][0]["season_tags"] = ["summer"]
+        outfits[0]["rationale"] = {"de": "Der Mantel hält dich schön warm.", "en": "x"}
         conn.execute("UPDATE suggestion_log SET outfits = ?", (json.dumps(outfits),))
     result = subprocess.run(
         [sys.executable, "scripts/eval_suggestions.py", "--db", str(isolated_settings.db_path),
          "--list"], capture_output=True, text=True, check=True)
-    assert "2026-W48" in result.stdout and "[off_season]" in result.stdout
+    assert "2026-W48" in result.stdout and "[off_season, stock_reason]" in result.stdout

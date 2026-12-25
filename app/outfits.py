@@ -16,6 +16,7 @@ from .context import MOCK_WEATHER
 from .day import load_context
 from .models import REJECT_REASONS, Feedback
 from .persons import Person
+from .tips import look_tips
 
 HISTORY_SIZE = 8
 # Days before the target whose suggestions count as "recently suggested".
@@ -102,7 +103,7 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
         "candidate_count": len(candidates),
         "source": source,
         "outfits": [
-            {**public_outfit(outfit, lang),
+            {**public_outfit(outfit, lang, cond, ctx["weather_json"]),
              **decisions.get(outfit_key(i["id"] for i in outfit["items"]),
                              {"decision": None, "comment": None, "reasons": [],
                               "piece_id": None})}
@@ -417,7 +418,7 @@ def outfit_around(person: Person, around: Around) -> dict:
             " AND level = ?", (db.dumps([entry, *rest]), *key),
         )
         log_looks(conn, "around", person, today.isoformat(), cond, ctx, source, looks[:1], report)
-    return public_outfit(looks[0], around.lang)
+    return public_outfit(looks[0], around.lang, cond, ctx["weather_json"])
 
 
 @router.post("/feedback")
@@ -572,7 +573,7 @@ def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
         log_looks(conn, "edited", person, date, cond, ctx, row["source"], [edited], {
             "dropped": [{"garment_ids": edit.old_ids, "reason": "edited",
                          "swapped_out": swapped_out(old, items)}]})
-    return public_outfit(edited)
+    return public_outfit(edited, cond=cond, weather=ctx["weather_json"])
 
 
 def localized(value, lang: str):
@@ -582,13 +583,14 @@ def localized(value, lang: str):
     return value
 
 
-def public_outfit(outfit: dict, lang: str = "en") -> dict:
+def public_outfit(outfit: dict, lang: str = "en", cond=None, weather: dict | None = None) -> dict:
     """Only what the UI needs; no raw model output."""
     keep = ("id", "role", "category", "subcategory", "colors", "warmth", "formality",
             "thumb_path")
     return {
         **{k: localized(v, lang) if k in ("headline", "rationale") else v
            for k, v in outfit.items() if k != "items"},
+        **({"tips": look_tips(outfit["items"], cond, weather)} if cond and weather else {}),
         "items": [{**{k: item[k] for k in keep if k in item},
                    **({"stopgap": True} if item.get("_relaxed") else {})}
                   for item in outfit["items"]],

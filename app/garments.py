@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from . import db
 from .check import same_photo, summary
-from .images import PLACEHOLDER_SVG, color_key, process_upload, transform
+from .images import PLACEHOLDER_SVG, PLACEHOLDER_TIGHTS_SVG, color_key, process_upload, transform
 from .jobs import enqueue_extraction
 from .models import GarmentAttributes, GarmentPatch
 from .persons import Person, get_person
@@ -195,7 +195,8 @@ def garment_photo(garment_id: int, size: str = Query("thumb", pattern="^(thumb|f
     name = garment["thumb_path"] if size == "thumb" else garment["photo_path"]
     path = db.photo_dir() / (name or "")
     if not name or not path.is_file():
-        return Response(PLACEHOLDER_SVG, media_type="image/svg+xml",
+        drawing = PLACEHOLDER_TIGHTS_SVG if garment["category"] == "legwear" else PLACEHOLDER_SVG
+        return Response(drawing, media_type="image/svg+xml",
                         headers={"Cache-Control": "no-cache"})
     return FileResponse(path, media_type="image/jpeg",
                         headers={"Cache-Control": "max-age=604800"})

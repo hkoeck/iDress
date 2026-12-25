@@ -2,8 +2,9 @@
 
 Counts per week (or app version) how often a look has a known weakness: pieces out
 of season, a light dress or top without a warm layer, bare legs in the cold, a rain
-jacket on a dry day. Reads only, needs only the standard library, so it can run
-inside the production container without being part of the image:
+jacket on a dry day, a reason that fits every look. Reads only, needs only the
+standard library, so it can run inside the production container without being part of
+the image:
 
     uv run python scripts/eval_suggestions.py --db data/idress.db
     podman exec -i idress python - --list < scripts/eval_suggestions.py
@@ -13,6 +14,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sqlite3
 from collections import Counter, defaultdict
 
@@ -27,7 +29,11 @@ CHECKS = {
     "thin_top": "cold day, a light top without a mid layer",
     "bare_legs": "cold day, a dress or skirt without tights",
     "dry_rain_jacket": "dry day, a rain jacket as the outer layer",
+    "stock_reason": "the German reason has a phrase that fits every look (keeps you warm, perfect)",
 }
+STOCK_PHRASES = re.compile(
+    r"\b(h(ä|a)lt\w* (dich|euch)\b.*\b(warm|trocken)|perfekt|ideal|kuschel|wohlig|gemütlich"
+    r"|bequem|stilvoll)", re.IGNORECASE)
 
 
 def read(db: str, person: str | None, since: str) -> tuple[list[dict], dict]:
@@ -136,6 +142,11 @@ def weaknesses(items: list[dict], temperature: float, wet: bool, season: str) ->
     return found
 
 
+def stock_reason(look: dict) -> bool:
+    reason = look.get("rationale") or ""
+    return bool(STOCK_PHRASES.search(reason.get("de", "") if isinstance(reason, dict) else reason))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--db", default=os.path.join(
@@ -159,6 +170,8 @@ def main() -> None:
         group["rerolls"] += entry["reroll"]
         for look in entry["outfits"]:
             found = weaknesses(look["items"], *weather_of(entry))
+            if stock_reason(look):
+                found.add("stock_reason")
             group["looks"] += 1
             group["pieces"].update(i["id"] for i in look["items"])
             group["found"].update(found)

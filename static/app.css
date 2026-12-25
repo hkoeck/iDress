@@ -390,7 +390,7 @@ h1, h2, h3, p { margin: 0; }
 .gaps ul { list-style: none; margin: 0; padding: 0; }
 .gap { padding: 12px 0; border-top: 1px solid var(--line); }
 .gap-title { font-weight: 600; }
-.gap .link { font-size: 14px; min-height: 32px; }
+.gap .link { font-size: 14px; min-height: 32px; margin-right: 16px; }
 .gap.is-hidden .gap-title { color: var(--ink-2); }
 .gaps .footnote { margin: 4px 0 12px; }
 
@@ -684,6 +684,7 @@ h1, h2, h3, p { margin: 0; }
 .fav-toggle.is-on { color: var(--ink); }
 .demo-offer { margin-top: 18px; display: grid; gap: 10px; justify-items: center; }
 .notice .demo-offer { justify-items: start; }
+.look-tip { font-size: 14px; margin-top: 4px; }
 .look-gap { font-size: 13px; color: var(--hint); margin-top: 6px; }
 .demo-banner { display: flex; align-items: center; justify-content: space-between;
                gap: 10px; padding: calc(env(safe-area-inset-top) + 6px) 16px 6px;

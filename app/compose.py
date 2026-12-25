@@ -86,8 +86,14 @@ the outer layer and the bag may repeat, and only if there is no alternative.
 
 headline_de, headline_en: a title for the look, 2 to 5 words, like a magazine
 caption (e.g. "Navy on a rainy Monday"), no full stop.
-rationale_de, rationale_en: one short sentence saying why the outfit works
-(colours, style, weather). Address the wearer directly, no more than 20 words.
+rationale_de, rationale_en: one plain sentence of at most 12 words on what makes this
+combination work. Name at least one of its pieces and what it does here: which colour
+it picks up or sets off, how textures or cuts balance, or how it makes the look
+dressier or more relaxed. Say how pieces work together, not only that they match or
+harmonise. Never mention the weather, warmth or comfort: the app tells the wearer about
+that itself. No praise such as stylish, perfect or ideal, which is true of every look
+here. Claim only what the candidate data shows. Make a different point for each outfit,
+in different words.
 The _de texts are in natural German (informal "du"), the _en texts in English.
 {style}{motto}{history}
 Candidates (JSON):
@@ -213,7 +219,7 @@ def motto_text(motto: str) -> str:
 
 def _legs_covered(candidates: list[dict], cond: Conditions) -> bool:
     """Whether a dress or skirt can be asked for: on a cold day only with tights."""
-    return not cond.mid_wanted or any(g["category"] == "legwear" for g in candidates)
+    return not cond.bare_legs_cold or any(g["category"] == "legwear" for g in candidates)
 
 
 def ground_text(cond: Conditions) -> str:
@@ -315,7 +321,7 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
 
 def completed(ids: list[int], shown: list[dict], cond: Conditions,
               last_seen: dict[int, str]) -> list[int]:
-    """The outfit plus the trousers, shoes or outer layer the model left out.
+    """The outfit plus the trousers, shoes, outer layer or tights the model left out.
 
     It forgets them when the choice is small, or takes a blazer for a winter
     jacket, and the whole look would be dropped for that one piece.
@@ -338,6 +344,11 @@ def completed(ids: list[int], shown: list[dict], cond: Conditions,
             role == "outer" and jacket and g["category"] != "coat",
             g["formality"] < cond.level, off_season(g, cond),
             abs(g["formality"] - cond.level), last_seen.get(g["id"], ""), g["id"]))["id"])
+    look = [by_id[i] for i in [*ids, *added]]
+    if cond.bare_legs_cold and any(bare_legs(g) for g in look) and "legwear" not in roles:
+        tights = [g for g in shown if role_of(g) == "legwear"]
+        if tights:
+            added.append(min(tights, key=lambda g: (last_seen.get(g["id"], ""), g["id"]))["id"])
     return [*ids, *added]
 
 

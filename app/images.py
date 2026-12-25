@@ -98,6 +98,13 @@ PLACEHOLDER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 40
 L115 195 L90 150 Z" fill="none" stroke="#b8aca0" stroke-width="10" stroke-linejoin="round"/>
 </svg>"""
 
+PLACEHOLDER_TIGHTS_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<rect width="400" height="400" fill="#ece7e1"/>
+<path d="M150 90 L250 90 L262 290 L300 312 L292 330 L230 318 L204 170 L196 170 L170 318
+L108 330 L100 312 L138 290 Z" fill="none" stroke="#b8aca0" stroke-width="10"
+stroke-linejoin="round"/>
+</svg>"""
+
 
 def dominant_colors(path: Path, count: int = 2) -> list[dict]:
     """The most prominent colours of an image, for the fake extractor."""
