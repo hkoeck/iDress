@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.21 — 2026-12-25
+
+- No more skirts and dresses with bare legs in the cold: below 10 °C, or when the day starts below 8 °C, they come up only when there are tights. Formal evenings are the exception; there a hint says to wear tights
+- "What is missing in my wardrobe?" has a new answer for the tights, "I have some". It adds them without a photo, and skirts and dresses come up in winter again, with the tights in the look
+- The cold morning counts: on a day from 7 to 21 °C a blazer or a thin jacket is no longer the only jacket when there is a warmer one
+- Each look says what to do about the weather: pack shoes to change into, take an umbrella, add a scarf, hat and gloves, or take the jacket off in between. The morning notification shows this too
+- The sentence below it is about the style: which piece does what in the look, instead of "keeps you warm" and "perfect"
+- `scripts/eval_suggestions.py` counts such stock phrases
+
+**Upgrade:** no migration and no configuration changes. A look stored for today that has a skirt or a dress without tights in the cold is composed again when the app is opened.
+
 ## 0.1.20 — 2026-12-25
 
 - "Check my wardrobe" on the wardrobe page, started by hand: Gemini compares similar pieces side by side and shows where the warmth seems wrong, with a reason. Change it or leave it with one tap; what you leave is not asked again, and values you set yourself are not questioned. Pieces added twice with the same photo show up too
