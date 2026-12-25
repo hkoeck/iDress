@@ -366,6 +366,17 @@ h1, h2, h3, p { margin: 0; }
 }
 .review-banner .btn-filled { width: auto; }
 
+.check-open { margin: 0 0 16px; }
+.check-list { text-align: left; }
+.check-list:empty { display: none; }
+.check-row { align-items: flex-start; }
+.check-row .queue-state { line-height: 1.4; }
+.check-photos { display: grid; gap: 6px; align-self: flex-start; }
+.check-photos .queue-thumb { width: 64px; height: 80px; }
+.check-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.check-actions .btn { padding: 0 9px; }
+.queue-row .link { display: block; font-size: 13px; min-height: 30px; }
+
 .card.gaps { padding: 0 18px; margin: 8px 0 16px; }
 .gaps summary { display: flex; align-items: center; justify-content: space-between; gap: 12px;
                 min-height: 60px; font-weight: 650; cursor: pointer; list-style: none; }

@@ -2,6 +2,9 @@
 
 import { t } from "/static/i18n.js";
 import {
+  openCheck
+} from "/static/js/check.js";
+import {
   $, FILTERS, api, demoButton, escapeHtml, garmentName, photoUrl, state, toast, wireDemoButton
 } from "/static/js/core.js";
 import {
@@ -141,6 +144,9 @@ export function renderGrid() {
   const grid = $("#grid");
   const empty = state.garments.length === 0 && state.filter === "all" && !state.query && !state.color;
   $("#wardrobe-empty").hidden = !empty;
+  // The second look is for the whole wardrobe, so it is offered only there.
+  $("#btn-check").hidden = empty || state.filter !== "all" || Boolean(state.query || state.color);
+  $("#btn-check").onclick = openCheck;
   if (empty) {
     const host = $("#demo-offer");
     host.innerHTML = demoButton();

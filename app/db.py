@@ -16,7 +16,7 @@ from .config import get_settings
 
 JSON_COLUMNS = {
     "colors", "materials", "season_tags", "gemini_raw",
-    "weather_json", "payload", "derived_reason_args",
+    "weather_json", "payload", "derived_reason_args", "kept",
 }
 
 IntegrityError = sqlite3.IntegrityError

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- "Check my wardrobe" on the wardrobe page, started by hand: Gemini compares similar pieces side by side and shows where the warmth seems wrong, with a reason. Change it or leave it with one tap; what you leave is not asked again, and values you set yourself are not questioned. Pieces added twice with the same photo show up too
+- A photo you already have is not added a second time. The scan page says so, with "Add it anyway" for a piece you own twice
+
+**Upgrade:** migration 020 adds a column to `garment` and runs on start. No configuration changes. The check sends the small photos of the pieces to Gemini, as the scan does, with about one question per 16 pieces.
+
 ## 0.1.19 — 2026-12-25
 
 - New on the wardrobe page: "What is missing in my wardrobe?" names the gaps for the season, each with its reason: warm tights when skirts and dresses stay in the wardrobe without them, a second coat when only one is warm enough for frost, trousers, shoes or a jacket that no piece covers, and something water-resistant for the rain. At most three hints, closed until tapped; "I don't need it" hides one, and it can be shown again

@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from . import db
+from .check import same_photo, summary
 from .images import PLACEHOLDER_SVG, color_key, process_upload, transform
 from .jobs import enqueue_extraction
 from .models import GarmentAttributes, GarmentPatch
@@ -46,8 +47,10 @@ def read_upload(photo: UploadFile) -> bytes:
 
 @router.post("", status_code=202)
 def create_garment(
-    person: Person, photo: UploadFile, lang: str = Query("de", pattern="^(de|en)$"),
+    person: Person, photo: UploadFile, response: Response,
+    lang: str = Query("de", pattern="^(de|en)$"), again: bool = False,
 ) -> dict:
+    """A new garment, unless the person has one with this very photo (`again` adds it)."""
     # A plain function: FastAPI runs it in a thread, so decoding the photo does not
     # hold up every other request.
     raw = read_upload(photo)
@@ -57,9 +60,20 @@ def create_garment(
         raise HTTPException(415, f"image not readable: {type(exc).__name__}") from exc
 
     with db.connect() as conn:
+        owned = [db.row_to_dict(row) for row in conn.execute(
+            "SELECT * FROM garment WHERE owner_id = ? AND status != 'retired'"
+            " ORDER BY id", (person["id"],))]
+    same = same_photo(full_name, owned)
+    if same and not again:
+        for name in (full_name, thumb_name):
+            (db.photo_dir() / name).unlink(missing_ok=True)
+        response.status_code = 200
+        return {"id": None, "duplicate_of": summary(same[0])}
+
+    with db.connect() as conn:
         garment_id = conn.execute(
-            "INSERT INTO garment (photo_path, thumb_path, owner_id) VALUES (?, ?, ?)",
-            (full_name, thumb_name, person["id"]),
+            "INSERT INTO garment (photo_path, thumb_path, owner_id, kept) VALUES (?, ?, ?, ?)",
+            (full_name, thumb_name, person["id"], db.dumps({"duplicate": True} if same else {})),
         ).lastrowid
 
     # 202 + job: the user photographs 30 items in a row and does not wait for

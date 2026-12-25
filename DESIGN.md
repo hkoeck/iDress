@@ -42,6 +42,20 @@ the model said. Every new garment goes through the review queue (`confirmed_at`)
 because the suggestion rules rest on `warmth` and `formality`, the two fields a
 model misjudges most.
 
+A photo whose stored file is byte for byte the same as another one of the person is
+not added, unless they insist: a batch chosen twice had put three pieces into the wardrobe
+twice. Similar photos are not compared, because black T-shirts look alike.
+
+**Check my wardrobe** is a second look the wearer starts by hand. The extraction judges
+each photo alone, and nobody corrects a warmth: of 81 confirmed pieces not one was changed,
+though a thin rain jacket at 3 kept the wool coat away on cold wet days. Here Gemini sees up
+to 16 similar pieces in one question and judges their warmth against each other; it is told
+the stored value, because judging blind moved whole kinds (all pumps) by one step. On the
+demo wardrobe with 14 values falsified per run it found 22 of 28 and made 11 to 14 further
+proposals for 83 pieces, about half of them sensible. So it only proposes, with a visible reason, and
+the wearer decides. Values the wearer set are not questioned, and what they keep is not
+asked again (`garment.kept`). Formality was tried and left out: a matter of taste.
+
 ## Dress code
 
 The dress code is derived, but visible and changeable with one tap. A wrong

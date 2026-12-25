@@ -155,12 +155,13 @@ app/suggest.py     stage 1 (candidate rules) and the rule-based composer behind 
 app/compose.py     stage 2: Gemini composes, checked against the rules
 app/outfits.py     suggestions, stored day sets, feedback, outfit edits
 app/gaps.py        what the wardrobe lacks for the season
+app/check.py       second look: duplicates and doubtful warmth, started by hand
 app/style.py       style profile proposal from feedback
 app/morning.py     daily set prepared ahead, then the notification per person
 app/notify.py      notifiers: log, ntfy; app/webpush.py: Web Push
 static/js/         PWA as native ES modules (no build step):
                    app (entry), core (state, api, helpers), nav, today,
-                   wardrobe, sheet, scan, settings
+                   wardrobe, check, sheet, scan, settings
 static/i18n.js     German and English texts
 static/app.css     two styles (Atelier, Studio) as design tokens
 scripts/           sample photos, expected attributes, extraction and suggestion eval

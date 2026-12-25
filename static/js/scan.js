@@ -13,6 +13,26 @@ import {
 
 /* ------------------------------------------------------------------- Scan */
 
+async function upload(entry, file, again = false) {
+  entry.state = "uploading";
+  renderQueue();
+  try {
+    const form = new FormData();
+    form.append("photo", file, file.name || "capture.jpg");
+    // Pass the language: Gemini phrases the name and colour names in it.
+    const result = await api(`/api/garments?lang=${lang}${again ? "&again=true" : ""}`,
+      { method: "POST", body: form });
+    entry.id = result.id;
+    entry.state = result.duplicate_of ? "duplicate" : "extracting";
+    entry.garment = result.duplicate_of;
+    entry.again = result.duplicate_of ? () => upload(entry, file, true).then(schedulePoll) : null;
+  } catch (error) {
+    entry.state = "error";
+    entry.error = error.message;
+  }
+  renderQueue();
+}
+
 export async function uploadFiles(files) {
   for (const file of files) {
     const entry = {
@@ -22,20 +42,7 @@ export async function uploadFiles(files) {
       id: null,
     };
     state.queue.unshift(entry);
-    renderQueue();
-
-    try {
-      const form = new FormData();
-      form.append("photo", file, file.name || "capture.jpg");
-      // Pass the language: Gemini phrases the name and colour names in it.
-      const result = await api(`/api/garments?lang=${lang}`, { method: "POST", body: form });
-      entry.id = result.id;
-      entry.state = "extracting";
-    } catch (error) {
-      entry.state = "error";
-      entry.error = error.message;
-    }
-    renderQueue();
+    await upload(entry, file);
   }
   schedulePoll();
   if (state.tab !== "scan") loadGarments();
@@ -61,16 +68,19 @@ export async function refreshQueue() {
 
 export function renderQueue() {
   $("#queue-title").hidden = state.queue.length === 0;
-  $("#queue").innerHTML = state.queue.map((entry) => {
-    const label = entry.garment ? garmentName(entry.garment) : entry.name;
+  $("#queue").innerHTML = state.queue.map((entry, index) => {
+    const label = entry.garment?.category ? garmentName(entry.garment) : entry.name;
     const status = entry.state === "error"
       ? `<span class="queue-state queue-err">${escapeHtml(entry.error || t("queue.error"))}</span>`
       : entry.state === "done"
         ? `<span class="queue-state queue-ok">${t("queue.done")}</span>`
+        : entry.state === "duplicate"
+          ? `<span class="queue-state">${t("queue.duplicate")}</span>
+             <button class="link" data-again="${index}">${t("queue.again")}</button>`
         : `<span class="queue-state">${t(`queue.${entry.state}`)}</span>`;
     const indicator = entry.state === "uploading" || entry.state === "extracting"
       ? `<div class="spinner"></div>`
-      : entry.state === "done"
+      : entry.state === "done" || entry.state === "duplicate"
         ? `<svg class="icon queue-ok" style="width:20px;height:20px"><use href="#i-check"/></svg>`
         : `<svg class="icon queue-err" style="width:20px;height:20px"><use href="#i-close"/></svg>`;
     return `
@@ -85,6 +95,9 @@ export function renderQueue() {
 
   $("#queue").querySelectorAll(".queue-row[data-id]").forEach((row) => {
     row.onclick = () => openSheet(Number(row.dataset.id));
+  });
+  $("#queue").querySelectorAll("[data-again]").forEach((button) => {
+    button.onclick = () => state.queue[Number(button.dataset.again)].again();
   });
 }
 
