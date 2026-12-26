@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.1.22 — 2026-12-26
+
+- "I have some" for the tights opens a window: one or several colours, how thick they are, and a photo if you like. Tights you retired are offered again instead of being added twice
+- New on the wardrobe page: "Add without photo" for tights, scarf, hat and gloves, with a drawing in their colour, and for any other piece. The button on the scan page opens the same window, and nothing is added until you confirm
+- "Retire" in the menu of a piece in a look: the piece is gone from the looks at once, and new ones are put together. It can be brought back in the wardrobe
+- Tights go with formal looks too. A skirt suit counts as bare legs and gets no blazer over its own jacket
+- Better looks: waterproof shoes first in snow, no boots from 20 °C on unless it rains, a sweater or another warm layer under the coat below 3 °C, and no leather, denim, corduroy or quilted jacket under a second jacket unless it is below 3 °C
+- What holds for the whole day is said once above the looks, not with each one. In frost it names the scarf, hat and gloves you have entered
+- "Back" closes the open window and stays on the page
+- A changed colour gets a matching name. After a change to a piece on the Today screen the looks are up to date without "New"
+- "Outfit with this piece" shows the new look at once, also when a look was already worn today
+- Messages of the server are shown in the language of the app, the profile window fits the phone, and in the Material and iOS designs the chosen answer to a look is easy to see again
+
+**Upgrade:** no migration and no configuration changes. New API routes: `GET` and `POST /api/basics`. The looks stored for today stay until "New" is tapped.
+
 ## 0.1.21 — 2026-12-25
 
 - No more skirts and dresses with bare legs in the cold: below 10 °C, or when the day starts below 8 °C, they come up only when there are tights. Formal evenings are the exception; there a hint says to wear tights
