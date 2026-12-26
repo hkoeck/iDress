@@ -116,10 +116,7 @@ def tip_text(tip: dict, texts: dict) -> str:
 def morning_notification(suggestions: dict, weather: dict, lang: str,
                          public_url: str | None) -> Notification:
     """Title with the dress code, weather line, the first outfit and its practical hint,
-    else the day's, or its rationale when there is none.
-
-    Placeholder weather is not stated: neither its numbers nor the rationale, which
-    may refer to them.
+    else the day's. The numbers of placeholder weather are not stated.
     """
     texts = TEXTS.get(lang, TEXTS["en"])
     level = texts["levels"][suggestions["chosen_formality"]]
@@ -140,8 +137,6 @@ def morning_notification(suggestions: dict, weather: dict, lang: str,
         tips = [*outfit.get("tips", []), *suggestions.get("tips", [])]
         if known and tips:
             lines.append(tip_text(tips[0], texts))
-        elif known and outfit.get("rationale"):
-            lines.append(outfit["rationale"])
     else:
         lines.append(texts["empty"])
     click = f"{public_url.rstrip('/')}/#today" if public_url else None

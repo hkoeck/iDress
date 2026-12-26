@@ -129,7 +129,7 @@ def test_swap_a_piece_of_an_outfit(client):
             "garment_ids": swapped}
     response = client.put("/api/suggestions/outfit", json=edit)
     assert response.status_code == 200, response.text
-    assert response.json()["rationale_key"] == "outfit.edited_rationale"
+    assert "headline" not in response.json()
 
     again = client.post("/api/suggestions", json={"date": MONDAY, "lang": "de"}).json()
     assert sorted(i["id"] for i in again["outfits"][0]["items"]) == sorted(swapped)

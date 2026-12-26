@@ -86,7 +86,7 @@ def test_a_light_dress_needs_a_warm_layer_in_the_cold():
     sweater = described("top", layerable=True)
     wardrobe = [dress, sweater, described("shoes"), described("outer")]
     bare = {"garment_ids": [g["id"] for g in wardrobe if g is not sweater],
-            "headline": "x", "rationale": "x"}
+            "headline": "x"}
     layered = {**bare, "garment_ids": [g["id"] for g in wardrobe]}
     report = {}
     outfits, _ = composer(lambda r: answer([bare, layered])).compose(
@@ -140,7 +140,7 @@ def test_the_log_keeps_replaced_and_edited_looks(client, monkeypatch):
 def test_an_answer_without_a_valid_look_is_logged(client, monkeypatch):
     seed_outfit()
     use_gemini(monkeypatch, lambda r: answer(
-        [{"garment_ids": [999], "headline": "x", "rationale": "x"}]))
+        [{"garment_ids": [999], "headline": "x"}]))
     assert client.post("/api/suggestions", json={"date": MONDAY}).status_code == 503
     [row] = log_rows()
     assert json.loads(row["outfits"]) == []
@@ -181,3 +181,15 @@ def test_the_quality_check_reads_the_log(client, monkeypatch, isolated_settings)
         [sys.executable, "scripts/eval_suggestions.py", "--db", str(isolated_settings.db_path),
          "--list"], capture_output=True, text=True, check=True)
     assert "2026-W48" in result.stdout and "[off_season, stock_reason]" in result.stdout
+
+
+def test_a_sentence_from_an_older_set_is_not_shown(client, monkeypatch, isolated_settings):
+    reply = seed_outfit()
+    use_gemini(monkeypatch, lambda r: reply)
+    client.post("/api/suggestions", json={"date": MONDAY})
+    with sqlite3.connect(isolated_settings.db_path) as conn:
+        outfits = json.loads(conn.execute("SELECT outfits FROM suggestion_set").fetchone()[0])
+        outfits[0]["rationale"] = {"de": "Passt perfekt.", "en": "Perfect."}
+        conn.execute("UPDATE suggestion_set SET outfits = ?", (json.dumps(outfits),))
+    [look] = client.post("/api/suggestions", json={"date": MONDAY}).json()["outfits"]
+    assert look["headline"] and "rationale" not in look

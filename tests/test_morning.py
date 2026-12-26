@@ -66,8 +66,7 @@ def gemini(notifier, monkeypatch):
     with db.connect() as conn:
         ids = [row["id"] for row in conn.execute(
             "SELECT id FROM garment WHERE owner_id = ? ORDER BY id", (HERWIG,))]
-    good = answer([{"garment_ids": ids, "headline": "Navy Monday",
-                    "rationale": "Gemini picked this."}])
+    good = answer([{"garment_ids": ids, "headline": "Navy Monday"}])
     state = {"calls": 0, "replies": []}
 
     def handler(request):
@@ -100,7 +99,7 @@ def test_prepare_retries_after_five_minutes_then_pushes_gemini_look(gemini, noti
 
     assert morning.morning_tick(MONDAY_MORNING) == 1
     assert gemini["calls"] == 3  # the push only reads the stored set
-    assert "Gemini picked this." in notifier.sent[0].message
+    assert "my top" in notifier.sent[0].message
 
 
 def test_a_prepared_set_is_pushed_without_asking_gemini(gemini, notifier):
@@ -156,7 +155,7 @@ def test_a_push_without_weather_says_so(gemini, notifier, weather_down):
     assert morning.morning_tick(MONDAY_MORNING) == 1
     message = notifier.sent[0].message
     assert message.startswith("Wetter nicht verfügbar\nmy top")
-    assert "°C" not in message and "Gemini picked this." not in message
+    assert "°C" not in message
 
 
 def test_a_look_for_placeholder_weather_is_composed_again(gemini, notifier, weather_down, client):
@@ -172,7 +171,7 @@ def test_a_look_for_placeholder_weather_is_composed_again(gemini, notifier, weat
     assert morning.morning_tick(MONDAY_MORNING) == 1
     assert gemini["calls"] == 2  # once is enough
     message = notifier.sent[0].message
-    assert message.startswith("8–14 °C, trocken") and "Gemini picked this." in message
+    assert message.startswith("8–14 °C, trocken") and "my top" in message
 
 
 def test_the_old_look_is_not_pushed_while_gemini_fails(gemini, notifier, weather_down, client):

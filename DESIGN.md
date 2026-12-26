@@ -112,11 +112,11 @@ with sport in the middle cannot be ordered.
   next to winter boots
 
 **Stage 2, Gemini composes** three outfits from the candidates only, with a
-headline and a rationale. The answer is validated against the rules; outfits
+headline. The answer is validated against the rules; outfits
 that fail are dropped and the valid ones are shown, even if fewer than three.
 Trousers, shoes, an outer layer or the warm layer in frost that the model left out are
 added by the rules first, because a look was often dropped for that one piece. A second
-jacket too many is taken out, and with it the model's texts, which may be about it.
+jacket too many is taken out, and with it the headline, which may be about it.
 Only Gemini composes: an error or an answer without one valid outfit is no
 result, never replaced by rule-based outfits, and never overwrites a stored
 set. The rule-based composer exists only as `fake`, for tests, development
@@ -134,15 +134,17 @@ In the cold a dress or skirt look is only asked for when the wardrobe has tights
 rules add them if the model forgets.
 
 **Practical hints** (`app/tips.py`) come from fixed rules, not from Gemini, whose sentences
-promised that a cardigan keeps bare legs warm in the snow; the rationale is about style
-only and may not mention the weather. What holds for the whole day is said once above the
+promised that a cardigan keeps bare legs warm in the snow. Its sentence on why a look works
+is gone since 0.1.23: about half of them said nothing ("the blazer complements the
+trousers"), stricter prompts made them wooden or wrong, and a stronger model took longer
+than 45 seconds. What holds for the whole day is said once above the
 looks (frost, when the jacket can come off, the umbrella if every look needs it); a look
 has only what is about itself (tights, shoes to change into). The frost hint names the
 scarf, hat and gloves the wearer has entered. The push shows the first hint of the look,
-else of the day, instead of the rationale.
+else of the day.
 
 The day's suggestions are stored per level and shown again until "New" is tapped;
-worn outfits stay pinned. Gemini writes headline and rationale in German and
+worn outfits stay pinned. Gemini writes the headline in German and
 English at once, so devices in different languages show the same looks. A stored set counts only if the
 active composer made it, and a set made for placeholder weather only until there
 is real weather (`suggestion_log` has the weather of each composition). The morning job composes the day's set from an hour

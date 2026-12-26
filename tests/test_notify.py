@@ -17,7 +17,6 @@ SUGGESTIONS = {"chosen_formality": 2, "outfits": [{
     "items": [{"category": "top", "subcategory": "Kapuzenpullover"},
               {"category": "bottom", "subcategory": "Jeans"},
               {"category": "shoes", "subcategory": None}],
-    "rationale": "Hält dich trocken.",
 }]}
 
 
@@ -70,7 +69,7 @@ def test_morning_notification_text():
     n = morning_notification(SUGGESTIONS, WEATHER, "de", "https://i.example/")
     assert n.title == "Heute: Casual"
     assert n.message.splitlines() == [
-        "5–11 °C, Regen", "Kapuzenpullover, Jeans, shoes", "Hält dich trocken.",
+        "5–11 °C, Regen", "Kapuzenpullover, Jeans, shoes",
     ]
     assert n.click == "https://i.example/#today"
 

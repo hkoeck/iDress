@@ -757,7 +757,7 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         if key in seen:
             continue
         seen.add(key)
-        outfits.append({"items": items, "rationale_key": "outfit.heuristic_rationale"})
+        outfits.append({"items": items})
     return outfits
 
 

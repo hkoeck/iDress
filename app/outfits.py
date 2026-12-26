@@ -174,7 +174,7 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dic
             " AND level = ?", (person["id"], date, level),
         ).fetchone()
         worn_rows = conn.execute(
-            "SELECT garment_ids, rationale FROM suggestion WHERE person_id = ? AND date = ?"
+            "SELECT garment_ids FROM suggestion WHERE person_id = ? AND date = ?"
             " AND decision = 'worn' ORDER BY created_at", (person["id"], date),
         ).fetchall()
         outdated = (ctx["weather_json"]["source"] != MOCK_WEATHER["source"]
@@ -220,8 +220,6 @@ def day_suggestions(date: str, person: dict, cond, ctx: dict, garments: list[dic
     pinned = []
     for worn in worn_rows:
         entry = {"garment_ids": json.loads(worn["garment_ids"])}
-        entry["rationale" if worn["rationale"] else "rationale_key"] = (
-            worn["rationale"] or "outfit.worn_rationale")
         pinned.extend(hydrate([entry], all_by_id, cond) or [])
     pinned_keys = {outfit_key(i["id"] for i in o["items"]) for o in pinned}
     rest = [o for o in outfits if outfit_key(i["id"] for i in o["items"]) not in pinned_keys]
@@ -445,13 +443,13 @@ def suggestion_feedback(person: Person, feedback: Feedback) -> dict:
             (person["id"], date, key),
         ).fetchone()
         conn.execute(
-            "INSERT INTO suggestion (person_id, date, outfit_key, garment_ids, rationale, source,"
-            " decision, comment, reasons, piece_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO suggestion (person_id, date, outfit_key, garment_ids, source,"
+            " decision, comment, reasons, piece_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
             " ON CONFLICT (person_id, date, outfit_key) DO UPDATE SET"
             " decision = excluded.decision, comment = excluded.comment,"
             " reasons = excluded.reasons, piece_id = excluded.piece_id,"
             " created_at = datetime('now')",
-            (person["id"], date, key, db.dumps(feedback.garment_ids), feedback.rationale,
+            (person["id"], date, key, db.dumps(feedback.garment_ids),
              feedback.source, feedback.decision, feedback.comment, db.dumps(reasons), piece_id),
         )
         if feedback.decision == "worn" or (previous and previous["decision"] == "worn"):
@@ -558,15 +556,14 @@ def edit_outfit(person: Person, edit: OutfitEdit) -> dict:
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
-    # The model's sentence may name a piece that is gone; an edit gets a neutral line.
-    stored[index] = {"garment_ids": [i["id"] for i in items],
-                     "rationale_key": "outfit.edited_rationale"}
+    # The model's title may name a piece that is gone, so an edited look has none.
+    stored[index] = {"garment_ids": [i["id"] for i in items]}
     with db.connect() as conn:
         conn.execute(
             "UPDATE suggestion_set SET outfits = ? WHERE person_id = ? AND date = ? AND level = ?",
             (db.dumps(stored), person["id"], date, edit.chosen_formality),
         )
-        edited = {"items": items, "rationale_key": "outfit.edited_rationale"}
+        edited = {"items": items}
         try:
             old = rules.assign_roles([by_id[i] for i in edit.old_ids if i in by_id], cond)
         except ValueError:  # warmth corrected since; then the swap has no clear role
@@ -589,8 +586,9 @@ def public_outfit(outfit: dict, lang: str = "en", cond=None, weather: dict | Non
     keep = ("id", "role", "category", "subcategory", "colors", "warmth", "formality",
             "thumb_path")
     return {
-        **{k: localized(v, lang) if k in ("headline", "rationale") else v
-           for k, v in outfit.items() if k != "items"},
+        # Sets from before 0.1.23 hold a sentence on each look, which is no longer shown.
+        **{k: localized(v, lang) if k == "headline" else v for k, v in outfit.items()
+           if k not in ("items", "rationale", "rationale_key")},
         **({"tips": look_tips(outfit["items"], cond, weather)} if cond and weather else {}),
         "items": [{**{k: item[k] for k in keep if k in item},
                    **({"stopgap": True} if item.get("_relaxed") else {})}

@@ -130,12 +130,12 @@ def test_every_hint_has_a_text_in_the_app_and_in_the_notification():
         assert app.count(f'"{key}":') == 2 and all(key in texts for texts in TEXTS.values())
 
 
-def test_the_notification_has_the_hint_instead_of_the_rationale():
-    look = {"items": [{"category": "coat", "subcategory": "Mantel"}], "rationale": "Schön.",
+def test_the_notification_has_the_hint():
+    look = {"items": [{"category": "coat", "subcategory": "Mantel"}],
             "tips": [{"key": "tip.frost", "args": {"low": -6}}]}
     text = morning_notification({"chosen_formality": 3, "outfits": [look]},
                                 day(-6, 0)[1], "de", None).message
-    assert "Gefühlt bis -6 °C" in text and "Schön" not in text
+    assert "Gefühlt bis -6 °C" in text
 
 
 def test_the_button_in_the_wardrobe_closes_the_gap(client, monkeypatch):

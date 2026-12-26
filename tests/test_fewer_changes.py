@@ -126,15 +126,14 @@ def test_a_second_jacket_is_taken_out_together_with_the_text_about_it():
     garments = [TOP, TROUSERS, LEATHER, BLAZER, LEATHER_JACKET]
     # Not from the filter, which would leave the blazer out.
     shown = [{**g, "_season_fit": True} for g in garments]
-    text = {"headline_de": "Blazer", "headline_en": "Blazer", "rationale_de": "Der Blazer passt.",
-            "rationale_en": "The blazer fits."}
+    text = {"headline_de": "Blazer", "headline_en": "Blazer"}
     answer = {"outfits": [{"garment_ids": [1, 2, 3, 4, 45], **text}]}
     transport = httpx.MockTransport(lambda _request: httpx.Response(200, json={
         "candidates": [{"content": {"parts": [{"text": json.dumps(answer)}]}}]}))
     composer = GeminiComposer("key", "model", httpx.Client(transport=transport))
     [outfit], _ = composer.compose(shown, cond, weather)
     assert {i["id"] for i in outfit["items"]} == {1, 2, 3, 45}
-    assert "rationale" not in outfit and "headline" not in outfit and outfit["rationale_key"]
+    assert "headline" not in outfit
 
 
 def test_the_prompt_says_so():

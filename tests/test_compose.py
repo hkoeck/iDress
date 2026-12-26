@@ -35,8 +35,8 @@ def composer(handler, calls=None):
 def both_languages(outfit):
     """A proposal with its texts in the two languages the model is asked for."""
     texts = {f"{key}_{lang}": f"{outfit[key]} ({lang})"
-             for key in ("headline", "rationale") if key in outfit for lang in ("de", "en")}
-    return {**{k: v for k, v in outfit.items() if k not in ("headline", "rationale")}, **texts}
+             for key in ("headline",) if key in outfit for lang in ("de", "en")}
+    return {**{k: v for k, v in outfit.items() if k != "headline"}, **texts}
 
 
 def answer(outfits):
@@ -53,7 +53,7 @@ def test_recorded_answer_gives_three_valid_outfits():
         roles = [item["role"] for item in outfit["items"]]
         assert ("onepiece" in roles) or ("top" in roles and "bottom" in roles)
         assert "shoes" in roles and "outer" in roles
-        assert outfit["rationale"]
+        assert outfit["headline"]["de"] and "rationale" not in outfit
 
 
 def test_prompt_has_context_but_no_event_titles():
@@ -69,17 +69,17 @@ RECORDED_OUTFITS = json.loads(RECORDED["candidates"][0]["content"]["parts"][0]["
 def test_no_valid_outfit_is_no_result():
     with pytest.raises(ComposeError, match="passed the rules"):
         composer(lambda r: answer([
-            {"garment_ids": [99999, 1], "headline": "x", "rationale": "x"},
+            {"garment_ids": [99999, 1], "headline": "x"},
         ])).compose(CANDIDATES, COND, WEATHER)
 
 
 def test_a_short_answer_is_kept_as_it_is():
     # #26: 2 valid of 3 asked for are stored as they are, nothing is added.
-    broken = {"garment_ids": [99999], "headline": "x", "rationale": "x"}
+    broken = {"garment_ids": [99999], "headline": "x"}
     outfits, source = composer(lambda r: answer([*RECORDED_OUTFITS[:2], broken])).compose(
         CANDIDATES, COND, WEATHER)
     assert (source, len(outfits)) == ("gemini", 2)
-    assert all(o["rationale"] and "rationale_key" not in o for o in outfits)
+    assert all(o["headline"]["de"] for o in outfits)
 
 
 @pytest.mark.parametrize(("response", "reason"), [
@@ -210,7 +210,7 @@ def use_gemini(monkeypatch, handler, calls=None):
 def seed_outfit():
     ids = [seed_garment(category=category, warmth=3, formality=4)
            for category in ("top", "bottom", "shoes", "outer")]
-    return answer([{"garment_ids": ids, "headline": "Look", "rationale": "Works."}])
+    return answer([{"garment_ids": ids, "headline": "Look"}])
 
 
 def stored_sets():

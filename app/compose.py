@@ -87,16 +87,8 @@ each other: every outfit has its own top, mid layer, bottom and dress. Only shoe
 the outer layer and the bag may repeat, and only if there is no alternative.
 
 headline_de, headline_en: a title for the look, 2 to 5 words, like a magazine
-caption (e.g. "Navy on a rainy Monday"), no full stop.
-rationale_de, rationale_en: one plain sentence of at most 12 words on what makes this
-combination work. Name at least one of its pieces and what it does here: which colour
-it picks up or sets off, how textures or cuts balance, or how it makes the look
-dressier or more relaxed. Say how pieces work together, not only that they match or
-harmonise. Never mention the weather, warmth or comfort: the app tells the wearer about
-that itself. No praise such as stylish, perfect or ideal, which is true of every look
-here. Claim only what the candidate data shows. Make a different point for each outfit,
-in different words.
-The _de texts are in natural German (informal "du"), the _en texts in English.
+caption (e.g. "Navy on a rainy Monday"), no full stop. It names only colours and pieces
+the look has. headline_de is in natural German, headline_en in English.
 {style}{motto}{history}
 Candidates (JSON):
 {candidates}"""
@@ -107,15 +99,9 @@ class ProposedOutfit(BaseModel):
     # Both languages at once: a day has one set, whatever language a device uses.
     headline_de: str = Field(description="title of the look in German, 2 to 5 words")
     headline_en: str = Field(description="title of the look in English, 2 to 5 words")
-    rationale_de: str
-    rationale_en: str
-
 
     def texts(self) -> dict[str, dict[str, str]]:
-        return {
-            "headline": {"de": self.headline_de.strip(), "en": self.headline_en.strip()},
-            "rationale": {"de": self.rationale_de.strip(), "en": self.rationale_en.strip()},
-        }
+        return {"headline": {"de": self.headline_de.strip(), "en": self.headline_en.strip()}}
 
 
 class Proposal(BaseModel):
@@ -218,9 +204,8 @@ def motto_text(motto: str) -> str:
             f"changes the required outfit shape: {json.dumps(motto, ensure_ascii=False)}. It has "
             "priority over the styling advice and over making the outfits different: put the "
             "pieces that fit it into every outfit where they work, even if a piece repeats. "
-            "Headline and rationale describe only what the outfit really contains. Never claim "
-            "a colour or style its pieces do not have; if the candidates can only hint at the "
-            "motto, say so plainly in the rationale.\n")
+            "The headline describes only what the outfit really contains. Never claim a colour "
+            "or style its pieces do not have.\n")
 
 
 def _legs_covered(candidates: list[dict], cond: Conditions) -> bool:
@@ -482,8 +467,7 @@ class GeminiComposer:
                     chosen = completed([i for i in chosen if i != extra["id"]], shown, cond,
                                        last_seen or {}, used)
                     items = validate_outfit(chosen, by_id, cond)
-                    # The model's texts may be about the jacket that is gone.
-                    texts = {"rationale_key": "outfit.heuristic_rationale"}
+                    texts = {}  # the title may be about the jacket that is gone
                 if anchor is not None and anchor not in chosen:
                     raise ValueError("the chosen garment is missing")
                 # Not in validate_outfit: the wearer's own edits may do this.

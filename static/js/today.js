@@ -228,7 +228,6 @@ function renderLook(outfit, index, result) {
         ${outfit.decision === "worn" ? `<span class="badge">${t("outfit.worn_badge")}</span>` : ""}
         <h3 class="look-title">${escapeHtml(headline)}</h3>
         ${(outfit.tips || []).map((tip) => `<p class="look-tip">${escapeHtml(tipText(tip))}</p>`).join("")}
-        <p class="look-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</p>
         ${stopgapNote(outfit)}
       </div>
       <div class="outfit-actions" data-index="${index}">${renderDecision(outfit)}</div>
@@ -369,7 +368,6 @@ export function wireDecision(el, outfit, result) {
         comment: comment || null,
         reasons: reasons || [],
         piece_id: piece_id ?? null,
-        rationale: outfit.rationale || null,
         source: result.source,
       }),
     });
@@ -423,7 +421,6 @@ export function wireDecision(el, outfit, result) {
         const look = el.closest(".look");
         look.classList.remove("is-worn");
         look.querySelector(".badge")?.remove();
-        if (outfit.rationale_key === "outfit.worn_rationale") look.querySelector(".look-why").remove();
       }
     };
   });
