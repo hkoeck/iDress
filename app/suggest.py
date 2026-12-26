@@ -588,6 +588,9 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
             wrong_season(g, cond), min(abs(g["warmth"] - w) for w in window),
             abs(g["formality"] - cond.level), g["wear_count"], g["id"],
         ))
+        if role == "shoes" and (cond.snow or cond.freezing):
+            # Loafers are no second choice next to boots that suit the winter.
+            pool = [g for g in pool if wrong_season(g, cond) == wrong_season(pool[0], cond)]
         out += [{**g, "_season_fit": False, "_relaxed": True} for g in pool[:FALLBACK_PER_ROLE]]
     return out
 

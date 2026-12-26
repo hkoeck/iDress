@@ -167,3 +167,12 @@ def test_a_stopgap_in_snow_is_waterproof_if_there_is_one():
     loafers = {**LEATHER, "id": 61, "subcategory": "loafers", "formality": 3}
     casual = [{**LEATHER, "id": n, "formality": 3} for n in (62, 63)]
     assert 40 in ids([loafers, *casual, PROOF], snow)
+
+
+def test_loafers_are_no_stopgap_next_to_winter_boots():
+    snow, _ = day(-3, 1, level=5, precipitation=6, snowfall=4)
+    boots = {**LEATHER, "id": 64, "subcategory": "Chelsea boots", "formality": 3, "warmth": 3,
+             "season_tags": ["autumn", "winter"]}
+    loafers = {**boots, "id": 65, "subcategory": "loafers", "season_tags": ["summer", "autumn"]}
+    assert ids([boots, loafers], snow) == {64}
+    assert ids([loafers], snow) == {65}

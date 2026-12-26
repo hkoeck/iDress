@@ -591,7 +591,7 @@ h1, h2, h3, p { margin: 0; }
 .setting-row > span { min-width: 0; }
 .settings-list, .profile-form { grid-template-columns: minmax(0, 1fr); }
 /* Four designs next to their label are wider than a phone. */
-.setting-row:has(#style-switch) { flex-wrap: wrap; padding: 8px 0; }
+.setting-row:has(#style-switch), #accent-row:not([hidden]) { flex-wrap: wrap; padding: 8px 0; }
 .form-row input[type="color"] { width: 40px; height: 32px; padding: 2px; }
 .form-row .list-input { text-align: right; }
 .push-actions { display: flex; gap: 6px; flex: none; }

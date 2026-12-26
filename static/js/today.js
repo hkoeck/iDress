@@ -419,7 +419,12 @@ export function wireDecision(el, outfit, result) {
       outfit.decision = decision;
       redraw();
       if (decision === "worn") toast(t("toast.worn"));
-      else if (wasWorn) el.closest(".look").querySelector(".badge")?.remove();
+      else if (wasWorn) {
+        const look = el.closest(".look");
+        look.classList.remove("is-worn");
+        look.querySelector(".badge")?.remove();
+        if (outfit.rationale_key === "outfit.worn_rationale") look.querySelector(".look-why").remove();
+      }
     };
   });
   const comment = el.querySelector(".decision-comment");

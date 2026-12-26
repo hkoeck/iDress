@@ -108,7 +108,8 @@ with sport in the middle cannot be ordered.
   quilted jacket only below 3 °C. A blazer never goes over a suit, which has its own jacket
 - tops, bottoms and one-pieces rest for the person's rest days after being worn
 - a role the rules leave empty gets the two closest pieces back as stopgaps,
-  ranked last and named in the UI
+  ranked last and named in the UI; in snow and frost, shoes of another season are none
+  next to winter boots
 
 **Stage 2, Gemini composes** three outfits from the candidates only, with a
 headline and a rationale. The answer is validated against the rules; outfits
