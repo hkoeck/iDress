@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.23 — 2026-12-26
+
+- The sentence under the title of a look ("The brown blazer complements the black chinos") is gone, on the Today screen and in the morning notification: it mostly said nothing new and was sometimes wrong. The title and the practical hints on tights, frost and umbrella stay
+
+**Upgrade:** no migration and no configuration changes. `rationale` and `rationale_key` are gone from the suggestions API; the database column `suggestion.rationale` stays and is no longer written.
+
 ## 0.1.22 — 2026-12-26
 
 - "I have some" for the tights opens a window: one or several colours, how thick they are, and a photo if you like. Tights you retired are offered again instead of being added twice
