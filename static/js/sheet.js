@@ -23,6 +23,8 @@ export const fullHex = (hex) => (/^#[0-9a-f]{3}$/i.test(hex)
   ? `#${hex.slice(1).split("").map((c) => c + c).join("")}` : hex || "#888888");
 
 export let sheetGarment = null;
+// Something was saved, so the looks behind the sheet may be out of date.
+let changed = false;
 
 export async function openSheet(id, { keepScroll = false } = {}) {
   const scroll = keepScroll ? $("#sheet-body").scrollTop : 0;
@@ -36,6 +38,7 @@ export async function openSheet(id, { keepScroll = false } = {}) {
   $("#sheet-delete").onclick = async () => {
     if (!confirm(t("detail.delete_confirm"))) return;
     await api(`/api/garments/${id}`, { method: "DELETE" });
+    changed = true;
     toast(t("toast.deleted"));
     if (state.review) { nextInReview(); return; }
     closeSheet();
@@ -51,6 +54,8 @@ export function closeSheet() {
     state.review = null;
     loadGarments();
   }
+  if (changed && state.tab === "today") loadSuggestions();
+  changed = false;
 }
 
 export function renderDetail(g) {
@@ -296,6 +301,7 @@ export function wireDetail(garment) {
         method: "PATCH", body: JSON.stringify(changes),
       });
       Object.assign(garment, saved);
+      changed = true;
     } catch (error) { toast(error.message); }
     if (rerender) openSheet(garment.id, { keepScroll: true });
     loadGarments();
@@ -346,7 +352,12 @@ export function wireDetail(garment) {
     name: row.querySelector(".color-name").value.trim(),
   }));
   body.querySelectorAll(".color-row input").forEach((input) => {
-    input.onchange = () => patch({ colors: colors() }, { rerender: input.type === "color" });
+    const picker = input.type === "color";
+    input.onchange = () => {
+      // The old name does not fit another colour; the server names it anew.
+      if (picker) input.closest(".color-row").querySelector(".color-name").value = "";
+      patch({ colors: colors() }, { rerender: picker });
+    };
   });
   body.querySelectorAll("[data-remove-color]").forEach((button) => {
     button.onclick = () => {
@@ -387,14 +398,16 @@ export function wireDetail(garment) {
   body.querySelector("#btn-around")?.addEventListener("click", async (event) => {
     event.currentTarget.disabled = true;
     try {
-      await api("/api/suggestions/around", {
+      const look = await api("/api/suggestions/around", {
         method: "POST", body: JSON.stringify({ garment_id: garment.id, lang }),
       });
+      state.showLook = look.items.map((item) => item.id);
     } catch (error) {
       toast(error.message);
       $("#btn-around").disabled = false;
       return;
     }
+    changed = false;  // the tab loads the looks anyway
     closeSheet();
     setTab("today");
   });
@@ -437,7 +450,7 @@ export function wireDetail(garment) {
       <span class="review-progress">${state.review.index + 1}/${state.review.ids.length}</span>
       <button class="btn btn-tinted" id="btn-skip">${t("review.skip")}</button>
       <button class="btn btn-filled" id="btn-confirm-next">${t("review.confirm_next")}</button>`;
-    $("#btn-skip").onclick = nextInReview;
+    $("#btn-skip").onclick = () => { state.review.skipped = true; nextInReview(); };
     $("#btn-confirm-next").onclick = async () => {
       // A name typed but not yet blurred still counts.
       const name = body.querySelector('[data-field="subcategory"]');

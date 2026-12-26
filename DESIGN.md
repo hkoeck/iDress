@@ -80,7 +80,8 @@ with sport in the middle cannot be ordered.
 - below 10 °C and below business, a light dress needs a mid layer
 - below 10 °C, or when the coldest waking hour is below 8 °C, no skirts, dresses or shorts
   without tights. Formal occasions are exempt: an evening dress goes under the coat, with
-  a hint to wear tights
+  a hint to wear tights. Tights entered as smart casual or dressier go with every level
+  above lounge
 - the coldest hour counts for the jacket too: on a day that is mild on average but starts
   below 10 °C, a blazer or a thin jacket is only a mid layer if there is a warmer jacket
 - warmth windows per role (top, bottom, shoes, outer, accessory), shifted by
@@ -96,9 +97,15 @@ with sport in the middle cannot be ordered.
 - a blazer has category outer but is worn indoors: below 10 °C it is only a mid
   layer, up to 17 °C it can be the jacket, and on days without an outer layer it
   stays optional from smart casual up (from 24 °C only from business up)
-- shoes follow the ground: rubber boots only from 3 mm of rain, then waterproof
+- shoes follow the day: rubber boots only from 3 mm of rain; then, and in snow, waterproof
   shoes come first; no suede, mesh or cloth in rain or snow. From 1 cm of fresh
-  snow it is a snow day, not a wet one, so the wool coat stays
+  snow it is a snow day, not a wet one, so the wool coat stays. From 20 °C no boots,
+  unless it rains
+- below 3 °C no thin top straight under the coat: a mid layer, or a top of warmth 3 or
+  more (from business up a dress is worn as it is)
+- one jacket is enough: under a second jacket (not a coat) goes a sweater, a fleece or a
+  gilet; a blazer in the cold, in rain and from business up; a leather, denim, corduroy or
+  quilted jacket only below 3 °C. A blazer never goes over a suit, which has its own jacket
 - tops, bottoms and one-pieces rest for the person's rest days after being worn
 - a role the rules leave empty gets the two closest pieces back as stopgaps,
   ranked last and named in the UI
@@ -106,8 +113,9 @@ with sport in the middle cannot be ordered.
 **Stage 2, Gemini composes** three outfits from the candidates only, with a
 headline and a rationale. The answer is validated against the rules; outfits
 that fail are dropped and the valid ones are shown, even if fewer than three.
-Trousers, shoes or an outer layer that the model left out are added by the rules
-first, because a look was often dropped for that one piece.
+Trousers, shoes, an outer layer or the warm layer in frost that the model left out are
+added by the rules first, because a look was often dropped for that one piece. A second
+jacket too many is taken out, and with it the model's texts, which may be about it.
 Only Gemini composes: an error or an answer without one valid outfit is no
 result, never replaced by rule-based outfits, and never overwrites a stored
 set. The rule-based composer exists only as `fake`, for tests, development
@@ -124,11 +132,13 @@ eight tops on screen every day.
 In the cold a dress or skirt look is only asked for when the wardrobe has tights, and the
 rules add them if the model forgets.
 
-**Practical hints** (`app/tips.py`) stand above the rationale: pack shoes, take an umbrella,
-scarf and gloves, tights, when the jacket can come off. Fixed rules write them, not Gemini, whose
-sentences promised that a cardigan keeps bare legs warm in the snow; the rationale is
-about style only and may not mention the weather. The push shows the first hint instead of
-the rationale.
+**Practical hints** (`app/tips.py`) come from fixed rules, not from Gemini, whose sentences
+promised that a cardigan keeps bare legs warm in the snow; the rationale is about style
+only and may not mention the weather. What holds for the whole day is said once above the
+looks (frost, when the jacket can come off, the umbrella if every look needs it); a look
+has only what is about itself (tights, shoes to change into). The frost hint names the
+scarf, hat and gloves the wearer has entered. The push shows the first hint of the look,
+else of the day, instead of the rationale.
 
 The day's suggestions are stored per level and shown again until "New" is tapped;
 worn outfits stay pinned. Gemini writes headline and rationale in German and
@@ -153,9 +163,19 @@ the profile's two levels, so a hint always matches what the looks can use; Gemin
 asked. A hint is about something nothing fits, warm tights when two or more skirts or
 dresses suit the cold, water-resistant pieces, and the only coat or pair of shoes for the
 coldest days. Laundry counts as owned, and "missing" may mean "not photographed", so the
-text says so. For tights there is "I have some", which adds a piece without a photo, because
-nobody photographs tights; from then on all rules treat it like any other piece. It stays off the Today screen, because it is no help on the morning
+text says so. It stays off the Today screen, because it is no help on the morning
 itself, and "I don't need it" hides a hint for good.
+
+**Pieces without a photo** (`app/basics.py`). Nobody photographs tights, a scarf, a hat or
+gloves, so they are added by kind and colour, one piece per colour, with a drawing in that
+colour. "I have some" at the tights hint opens the same window. They are normal garments,
+and all rules treat them like any other piece. Switches in the profile were considered and
+dropped: with two pairs of tights and one of them broken, a switch would turn off both.
+Instead a piece is retired where it is seen, in the look or in the wardrobe, and the
+window offers retired pieces again before a new one is added.
+
+**Back closes the open window** (`static/js/overlay.js`), as in any phone app: an open
+window adds one entry to the browser history.
 
 **Quality checks.** `suggestion_set` is only what is on screen: "New" replaces it.
 `suggestion_log` is append-only and keeps every composed or edited look with the

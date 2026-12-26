@@ -13,8 +13,9 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from . import db
+from .basics import insert_manual, kind_of
 from .check import same_photo, summary
-from .images import PLACEHOLDER_SVG, PLACEHOLDER_TIGHTS_SVG, color_key, process_upload, transform
+from .images import color_key, placeholder, process_upload, transform
 from .jobs import enqueue_extraction
 from .models import GarmentAttributes, GarmentPatch
 from .persons import Person, get_person
@@ -145,6 +146,9 @@ def update_garment(garment_id: int, patch: GarmentPatch) -> dict:
         if field == "owner_id" and get_person(value) is None:
             raise HTTPException(422, "unknown owner")
         assignments.append(f"{field} = ?")
+        if field == "colors":
+            # A colour picked without a name is called what it looks like.
+            value = [{**c, "name": c["name"].strip() or color_key(c["hex"])} for c in value or []]
         if field in JSON_FIELDS:
             params.append(db.dumps(value))
         else:
@@ -195,8 +199,8 @@ def garment_photo(garment_id: int, size: str = Query("thumb", pattern="^(thumb|f
     name = garment["thumb_path"] if size == "thumb" else garment["photo_path"]
     path = db.photo_dir() / (name or "")
     if not name or not path.is_file():
-        drawing = PLACEHOLDER_TIGHTS_SVG if garment["category"] == "legwear" else PLACEHOLDER_SVG
-        return Response(drawing, media_type="image/svg+xml",
+        color = next((c["hex"] for c in garment["colors"] or []), None)
+        return Response(placeholder(kind_of(garment), color), media_type="image/svg+xml",
                         headers={"Cache-Control": "no-cache"})
     return FileResponse(path, media_type="image/jpeg",
                         headers={"Cache-Control": "max-age=604800"})
@@ -257,18 +261,7 @@ def edit_photo(garment_id: int, edit: PhotoEdit) -> dict:
 @router.post("/manual", status_code=201)
 def create_manual(person: Person, attrs: GarmentAttributes) -> dict:
     """A garment without a photo, e.g. one that is at the cleaner's."""
-    values = attrs.model_dump(mode="json")
-    with db.connect() as conn:
-        garment_id = conn.execute(
-            "INSERT INTO garment (owner_id, category, subcategory, colors, pattern, materials,"
-            " warmth, formality, water_resistant, layerable, season_tags, extract_state,"
-            " confirmed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'done', datetime('now'))",
-            (person["id"], values["category"], values["subcategory"], db.dumps(values["colors"]),
-             values["pattern"], db.dumps(values["materials"]), values["warmth"],
-             values["formality"], int(values["water_resistant"]), int(values["layerable"]),
-             db.dumps(values["season_tags"])),
-        ).lastrowid
-    return load(garment_id)
+    return load(insert_manual(person, attrs))
 
 
 @router.get("/{garment_id}/history")

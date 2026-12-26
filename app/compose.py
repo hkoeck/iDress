@@ -30,7 +30,9 @@ from .suggest import (
     bare_legs,
     can_be_mid,
     compose_heuristic,
+    doubled_jacket,
     dress_needs_layer,
+    lacks_warm_layer,
     light_dress,
     off_season,
     outfit_roles,
@@ -170,7 +172,11 @@ def shape_text(cond: Conditions) -> str:
                   " of each, but never two mid-layer tops or two mid-layer jackets. A piece"
                   f" of category {MID_JACKET} is never the outer layer itself. An outer layer"
                   " marked only_over_a_warm_layer is worn only over a mid layer or over a top"
-                  f" or dress of warmth {MID_FROM} or more, never over a light top alone")
+                  f" or dress of warmth {MID_FROM} or more, never over a light top alone."
+                  " Under a jacket of category outer there is room for a sweater, a fleece or a"
+                  " gilet, but not for a leather, denim, corduroy or quilted jacket")
+        if not (cond.wet or cond.mid_wanted or cond.level >= DRESSY_FROM):
+            shape += ", nor for a blazer"
     elif cond.blazer_indoors:
         shape += (f". Optionally add one blazer (category {MID_JACKET}) over the top or the dress;"
                   " it is warm enough without any other jacket")
@@ -240,7 +246,11 @@ def build_prompt(candidates: list[dict], cond: Conditions, weather: dict, count:
     if cond.layered:
         layers = (f"\nThe day swings by {cond.swing:.0f} °C: build in layers that still work"
                   " when the outer one comes off; layerable pieces are marked.")
-    if cond.mid_wanted:
+    if cond.freezing:
+        layers += (f"\nIt is freezing: every outfit has a mid layer, or a top or dress of warmth"
+                   f" {MID_FROM} or more, under the coat. A light top is worn indoors under a"
+                   " sweater or cardigan, never straight under the coat.")
+    elif cond.mid_wanted:
         layers += ("\nIt is cold: the base top is worn indoors, so a light top under a mid layer"
                    " is often better than one heavy top. At least one outfit has a mid layer,"
                    " if the candidates allow.")
@@ -320,11 +330,12 @@ def validate_outfit(ids: list[int], by_id: dict[int, dict], cond: Conditions) ->
 
 
 def completed(ids: list[int], shown: list[dict], cond: Conditions,
-              last_seen: dict[int, str]) -> list[int]:
-    """The outfit plus the trousers, shoes, outer layer or tights the model left out.
+              last_seen: dict[int, str], used: frozenset[int] = frozenset()) -> list[int]:
+    """The outfit plus the trousers, shoes, outer layer, sweater or tights the model left out.
 
     It forgets them when the choice is small, or takes a blazer for a winter
-    jacket, and the whole look would be dropped for that one piece.
+    jacket, and the whole look would be dropped for that one piece. A sweater that is
+    in none of the other looks (`used`) comes first.
     """
     by_id = {g["id"]: g for g in shown}
     if any(i not in by_id for i in ids):
@@ -344,8 +355,19 @@ def completed(ids: list[int], shown: list[dict], cond: Conditions,
             role == "outer" and jacket and g["category"] != "coat",
             g["formality"] < cond.level, off_season(g, cond),
             abs(g["formality"] - cond.level), last_seen.get(g["id"], ""), g["id"]))["id"])
-    look = [by_id[i] for i in [*ids, *added]]
-    if cond.bare_legs_cold and any(bare_legs(g) for g in look) and "legwear" not in roles:
+    look = assign_roles([by_id[i] for i in [*ids, *added]], cond)
+    if lacks_warm_layer(look, cond):
+        base = max((i["warmth"] for i in look if i["role"] == "top"), default=0)
+        outer = [i for i in look if i["role"] == "outer"]
+        mids = [g for g in shown if can_be_mid(g, cond) and g["id"] not in ids
+                and not doubled_jacket([*look, {**g, "role": "mid"}], cond)
+                and (g["warmth"] > base if g["category"] == "top" else outer
+                     and outer[0]["category"] == "coat")]
+        if mids:
+            added.append(min(mids, key=lambda g: (
+                g["category"] != "top", g["id"] in used, off_season(g, cond),
+                abs(g["formality"] - cond.level), last_seen.get(g["id"], ""), g["id"]))["id"])
+    if cond.tights_wanted and any(bare_legs(g) for g in look) and "legwear" not in roles:
         tights = [g for g in shown if role_of(g) == "legwear"]
         if tights:
             added.append(min(tights, key=lambda g: (last_seen.get(g["id"], ""), g["id"]))["id"])
@@ -449,10 +471,19 @@ class GeminiComposer:
             raise ComposeError(failure_reason(exc)) from exc
 
         outfits, seen = [], set()
+        used = frozenset(i for proposed in proposal.outfits for i in proposed.garment_ids)
         for proposed in proposal.outfits[:count]:
+            texts = proposed.texts()
             try:
-                chosen = completed(proposed.garment_ids, shown, cond, last_seen or {})
+                chosen = completed(proposed.garment_ids, shown, cond, last_seen or {}, used)
                 items = validate_outfit(chosen, by_id, cond)
+                extra = doubled_jacket(items, cond)
+                if extra and extra["id"] != anchor:
+                    chosen = completed([i for i in chosen if i != extra["id"]], shown, cond,
+                                       last_seen or {}, used)
+                    items = validate_outfit(chosen, by_id, cond)
+                    # The model's texts may be about the jacket that is gone.
+                    texts = {"rationale_key": "outfit.heuristic_rationale"}
                 if anchor is not None and anchor not in chosen:
                     raise ValueError("the chosen garment is missing")
                 # Not in validate_outfit: the wearer's own edits may do this.
@@ -466,7 +497,8 @@ class GeminiComposer:
             ids = frozenset(chosen)
             if ids not in seen:
                 seen.add(ids)
-                outfits.append({"items": items, **proposed.texts()})
+                used |= ids
+                outfits.append({"items": items, **texts})
         if not outfits:
             raise ComposeError("no proposed outfit passed the rules")
 

@@ -16,7 +16,7 @@ from .context import MOCK_WEATHER
 from .day import load_context
 from .models import REJECT_REASONS, Feedback
 from .persons import Person
-from .tips import look_tips
+from .tips import day_tips, look_tips, share_umbrella
 
 HISTORY_SIZE = 8
 # Days before the target whose suggestions count as "recently suggested".
@@ -94,21 +94,22 @@ def build_suggestions(target: dt.date, person: dict, lang: str, level: int | Non
         return None
     outfits, source = suggestions
     decisions = decisions_for(person, target.isoformat())
+    weather = ctx["weather_json"]
+    looks = [{**public_outfit(outfit, lang, cond, weather),
+              **decisions.get(outfit_key(i["id"] for i in outfit["items"]),
+                              {"decision": None, "comment": None, "reasons": [],
+                               "piece_id": None})}
+             for outfit in outfits]
     return {
         "date": target.isoformat(),
         "person_id": person["id"],
         "chosen_formality": ctx["chosen_formality"],
-        "weather": ctx["weather_json"],
+        "weather": weather,
+        "tips": share_umbrella(day_tips(garments, cond, weather), looks),
         "wardrobe_size": len(garments),
         "candidate_count": len(candidates),
         "source": source,
-        "outfits": [
-            {**public_outfit(outfit, lang, cond, ctx["weather_json"]),
-             **decisions.get(outfit_key(i["id"] for i in outfit["items"]),
-                             {"decision": None, "comment": None, "reasons": [],
-                              "piece_id": None})}
-            for outfit in outfits
-        ],
+        "outfits": looks,
     }
 
 

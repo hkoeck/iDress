@@ -2,11 +2,17 @@
 
 import { applyStaticStrings, lang, setLang, t } from "/static/i18n.js";
 import {
-  $, $$, api, escapeHtml, inDemo, openModal, setDemo, state, toast
+  openBasics
+} from "/static/js/basics.js";
+import {
+  $, $$, api, escapeHtml, openModal, state, toast
 } from "/static/js/core.js";
 import {
-  setTab, tabFromHash, updateNavbar
+  renderDemoBanner, renderTitles, setTab, tabFromHash, updateNavbar
 } from "/static/js/nav.js";
+import {
+  closeTopWindow, initOverlays
+} from "/static/js/overlay.js";
 import {
   shoot, startCamera, stopCamera, uploadFiles
 } from "/static/js/scan.js";
@@ -14,7 +20,7 @@ import {
   loadPersons, openPersonPicker, renderLangSwitch, renderPush, syncThemeColor
 } from "/static/js/settings.js";
 import {
-  closeSheet, openSheet
+  closeSheet
 } from "/static/js/sheet.js";
 import {
   loadGarments
@@ -38,6 +44,7 @@ export function init() {
     });
   });
 
+  initOverlays();
   window.addEventListener("hashchange", () => setTab(tabFromHash(), { pushHash: false }));
 
   $("#scroll").addEventListener("scroll", updateNavbar, { passive: true });
@@ -64,19 +71,7 @@ export function init() {
     if (images.length) uploadFiles(images);
   });
 
-  $("#btn-manual").onclick = async () => {
-    try {
-      const created = await api("/api/garments/manual", {
-        method: "POST",
-        body: JSON.stringify({
-          category: "top", subcategory: t("manual.name"), pattern: "solid",
-          colors: [{ name: "", hex: "#888888" }], warmth: 3, formality: 3,
-        }),
-      });
-      openSheet(created.id);
-      loadGarments();
-    } catch (error) { toast(error.message); }
-  };
+  $("#btn-manual").onclick = () => openBasics();
   $("#btn-camera").onclick = startCamera;
   $("#btn-camera-cancel").onclick = stopCamera;
   $("#btn-shutter").onclick = shoot;
@@ -86,7 +81,7 @@ export function init() {
     if (event.target.id === "sheet-backdrop") closeSheet();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeSheet();
+    if (event.key === "Escape") closeTopWindow();
   });
 
   $("#search").addEventListener("input", (event) => {
@@ -107,21 +102,9 @@ export function init() {
   $$(".avatar-button").forEach((button) => {
     button.onclick = () => openPersonPicker();
   });
-  if (inDemo()) {
-    const banner = $("#demo-banner");
-    banner.hidden = false;
-    banner.innerHTML = `
-      <span>${t("demo.banner")}</span>
-      <button class="link" id="demo-reset">${t("demo.reset")}</button>
-      <button class="link" id="demo-exit">${t("demo.exit")}</button>`;
-    $("#demo-exit").onclick = () => setDemo(false);
-    $("#demo-reset").onclick = async () => {
-      if (!confirm(t("demo.reset_confirm"))) return;
-      await api("/api/demo/reset", { method: "POST" });
-      location.reload();
-    };
-  }
+  renderDemoBanner();
   state.tab = tabFromHash();
+  renderTitles();
   loadPersons().catch((error) => toast(error.message));
 
   if ("serviceWorker" in navigator) {

@@ -22,7 +22,7 @@ I18N_EXPORTS = re.findall(r"^export (?:let |const |function )(\w+)",
 
 
 def strip_comments(code: str) -> str:
-    code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)
+    code = re.sub(r"(?<!\w)/\*.*?\*/", "", code, flags=re.S)  # not the one in "image/*"
     return re.sub(r"(?<!:)//[^\n]*", "", code)
 
 

@@ -2,13 +2,13 @@
 
 import { applyStaticStrings, t } from "/static/i18n.js";
 import {
-  $, $$, state
+  $, $$, api, inDemo, setDemo, state
 } from "/static/js/core.js";
 import {
   renderQueue
 } from "/static/js/scan.js";
 import {
-  renderLangSwitch, renderPush
+  openPersonPicker, renderLangSwitch, renderPush
 } from "/static/js/settings.js";
 import {
   closeSheet
@@ -36,8 +36,7 @@ export function setTab(tab, { pushHash = true } = {}) {
     el.classList.toggle("is-active", el.dataset.tab === tab));
   $$(".tab-panel").forEach((el) =>
     el.classList.toggle("is-active", el.id === `tab-${tab}`));
-  $("#nav-title").textContent = t(`tab.${tab}`);
-  $("#large-title").textContent = t(`tab.${tab}`);
+  renderTitles();
   // Today has its own header with the greeting.
   $(".title-row").hidden = tab === "today";
   $("#scroll").scrollTop = 0;
@@ -46,16 +45,40 @@ export function setTab(tab, { pushHash = true } = {}) {
   if (tab === "today") loadToday();
 }
 
+export function renderTitles() {
+  $("#nav-title").textContent = t(`tab.${state.tab}`);
+  $("#large-title").textContent = t(`tab.${state.tab}`);
+}
+
 export function updateNavbar() {
   $(".navbar").classList.toggle("is-visible", $("#scroll").scrollTop > 36);
+}
+
+/* The bar on top while the browser shows the demo world. */
+export function renderDemoBanner() {
+  if (!inDemo()) return;
+  const banner = $("#demo-banner");
+  banner.hidden = false;
+  banner.innerHTML = `
+    <span>${t("demo.banner")}</span>
+    <button class="link" id="demo-reset">${t("demo.reset")}</button>
+    <button class="link" id="demo-exit">${t("demo.exit")}</button>`;
+  $("#demo-exit").onclick = () => setDemo(false);
+  $("#demo-reset").onclick = async () => {
+    if (!confirm(t("demo.reset_confirm"))) return;
+    await api("/api/demo/reset", { method: "POST" });
+    location.reload();
+  };
 }
 
 /** After a language switch: reapply static strings and re-render everything
  *  that contains translated content. */
 export function relocalize() {
   applyStaticStrings();
-  $("#nav-title").textContent = t(`tab.${state.tab}`);
-  $("#large-title").textContent = t(`tab.${state.tab}`);
+  renderTitles();
+  renderDemoBanner();
+  // The language is switched in the profile window, which stays open.
+  if (!$("#person-picker").hidden) openPersonPicker();
   renderLangSwitch();
   renderPush();
   renderFilters();

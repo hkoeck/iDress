@@ -5,7 +5,7 @@ import {
   collageBoxStyle, collageLayout, collageStyle
 } from "/static/js/collage.js";
 import {
-  $, api, closeModal, demoButton, escapeHtml, garmentName, openModal, photoUrl, state, toast, wireDemoButton
+  $, api, closeModal, demoButton, escapeHtml, garmentName, openModal, photoUrl, state, tipText, toast, wireDemoButton
 } from "/static/js/core.js";
 import {
   openSheet
@@ -208,8 +208,10 @@ function stopgapNote(outfit) {
 }
 
 function renderLook(outfit, index, result) {
-  const headline = outfit.headline
-    || t("outfit.headline", { level: t(`formality.${result.chosen_formality}`) });
+  // A worn look stays whatever level is chosen now, so the level is not its title.
+  const headline = outfit.headline || (outfit.decision === "worn" ? t("outfit.worn_title")
+    : t(dayOffset() ? "outfit.headline_tomorrow" : "outfit.headline",
+      { level: t(`formality.${result.chosen_formality}`) }));
   const order = ["onepiece", "top", "mid", "bottom", "outer", "shoes", "legwear", "bag", "accessory"];
   const items = [...outfit.items].sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
   const canAdd = outfit.decision !== "worn";
@@ -225,7 +227,7 @@ function renderLook(outfit, index, result) {
       <div class="look-text">
         ${outfit.decision === "worn" ? `<span class="badge">${t("outfit.worn_badge")}</span>` : ""}
         <h3 class="look-title">${escapeHtml(headline)}</h3>
-        ${(outfit.tips || []).map((tip) => `<p class="look-tip">${escapeHtml(t(tip.key, tip.args))}</p>`).join("")}
+        ${(outfit.tips || []).map((tip) => `<p class="look-tip">${escapeHtml(tipText(tip))}</p>`).join("")}
         <p class="look-why">${escapeHtml(outfit.rationale || t(outfit.rationale_key))}</p>
         ${stopgapNote(outfit)}
       </div>
@@ -256,6 +258,7 @@ export async function loadSuggestions({ refresh = false } = {}) {
         <div class="skeleton-line" style="width:85%"></div></div>
     </article>`;
   $("#look-dots").innerHTML = "";
+  $("#day-tips").innerHTML = "";
   $("#looks-foot").innerHTML = "";
   let result;
   try {
@@ -296,8 +299,16 @@ export async function loadSuggestions({ refresh = false } = {}) {
     return;
   }
 
+  // True of the whole day, so said once and not with every look.
+  $("#day-tips").innerHTML = (result.tips || []).map((tip) =>
+    `<p class="look-tip">${escapeHtml(tipText(tip))}</p>`).join("");
   host.innerHTML = result.outfits.map((outfit, index) => renderLook(outfit, index, result)).join("");
-  host.scrollLeft = 0;
+  // The look just made around a piece may stand behind the ones worn today.
+  const wanted = state.showLook;
+  state.showLook = null;
+  const position = wanted ? result.outfits.findIndex((outfit) =>
+    outfit.items.length === wanted.length && outfit.items.every((i) => wanted.includes(i.id))) : 0;
+  host.scrollLeft = position > 0 ? host.children[position].offsetLeft - host.firstElementChild.offsetLeft : 0;
   renderLookDots(result.outfits.length);
   $("#looks-foot").innerHTML = `
     <p class="muted">${escapeHtml(t("outfit.candidates", {
@@ -399,6 +410,7 @@ export function wireDecision(el, outfit, result) {
   el.querySelectorAll("[data-decision]").forEach((button) => {
     button.onclick = async () => {
       const decision = button.dataset.decision;
+      const wasWorn = outfit.decision === "worn";
       try {
         // Tapping "No" again keeps the reason that was already given.
         await send(decision, decision === "rejected" ? outfit : {});
@@ -407,6 +419,7 @@ export function wireDecision(el, outfit, result) {
       outfit.decision = decision;
       redraw();
       if (decision === "worn") toast(t("toast.worn"));
+      else if (wasWorn) el.closest(".look").querySelector(".badge")?.remove();
     };
   });
   const comment = el.querySelector(".decision-comment");
@@ -463,11 +476,22 @@ export async function openItemMenu(result, index, garmentId) {
       ${editable ? `<button class="btn btn-tinted" data-act="swap">${t("outfit.swap")}</button>` : ""}
       ${editable && OPTIONAL_ROLES.includes(item.role)
         ? `<button class="btn btn-tinted btn-destructive" data-act="remove">${t("outfit.remove")}</button>` : ""}
+      <button class="btn btn-tinted btn-destructive" data-act="retire">${t("outfit.retire")}</button>
     </div>
     <div id="alt-host"></div>`);
   host.querySelector('[data-act="details"]').onclick = () => { closeModal(); openSheet(garmentId); };
   host.querySelector('[data-act="remove"]')?.addEventListener("click", () =>
     saveOutfit(result, outfit, outfit.items.filter((i) => i.id !== garmentId).map((i) => i.id)));
+  host.querySelector('[data-act="retire"]').onclick = async () => {
+    try {
+      await api(`/api/garments/${garmentId}`, {
+        method: "PATCH", body: JSON.stringify({ status: "retired" }) });
+    } catch (error) { toast(error.message); return; }
+    closeModal();
+    toast(t("toast.retired", { name: garmentName(item) }), 4000);
+    // The stored looks contain a piece that is gone, so the server puts new ones together.
+    loadSuggestions();
+  };
   host.querySelector('[data-act="swap"]')?.addEventListener("click", async () => {
     const items = (await fetchAlternatives(result, item.role)).filter((i) => i.id !== garmentId);
     const altHost = $("#alt-host");

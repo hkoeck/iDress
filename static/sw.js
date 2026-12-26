@@ -12,6 +12,8 @@ const ASSETS = [
   "/static/js/core.js",
   "/static/js/collage.js",
   "/static/js/check.js",
+  "/static/js/basics.js",
+  "/static/js/overlay.js",
   "/static/js/nav.js",
   "/static/js/today.js",
   "/static/js/wardrobe.js",

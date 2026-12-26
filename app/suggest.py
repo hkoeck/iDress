@@ -49,7 +49,9 @@ LEGWEAR_BELOW = 15
 BARE_LEGS_COLDEST = 8
 # Skirts and dresses leave the legs bare; trousers and jumpsuits do not. Known
 # from the garment type, German or English, since there is no field for it.
-BARE_LEGS = re.compile(r"rock|skirt|jupe|kleid|dress|gown|robe|shorts", re.I)
+BARE_LEGS = re.compile(r"rock|skirt|jupe|kleid|dress|gown|robe|shorts|kostüm", re.I)
+# These come with their own jacket.
+SUIT = re.compile(r"kostüm|anzug\b|\bsuit|pantsuit", re.I)
 
 
 def bare_legs(garment: dict) -> bool:
@@ -76,11 +78,19 @@ DELICATE = re.compile(r"suede|velours|wildleder|rauleder|nubu[ck]|mesh|canvas|se
                       r"|leinen|textil|satin", re.I)
 
 
-def shoes_fit_ground(garment: dict, cond: Conditions) -> bool:
+# From this temperature on boots are too warm, unless it rains.
+BOOTS_BELOW = 20
+BOOTS = re.compile(r"boots?\b|booties|stiefel", re.I)
+
+
+def shoes_fit_day(garment: dict, cond: Conditions) -> bool:
     if role_of(garment) != "shoes":
         return True
     if RAIN_BOOTS.search(garment.get("subcategory") or ""):
         return cond.soaked
+    if (cond.temperature >= BOOTS_BELOW and not cond.wet
+            and BOOTS.search(garment.get("subcategory") or "")):
+        return False
     if not (cond.wet or cond.snow):
         return True
     texts = [garment.get("subcategory") or "", *(garment.get("materials") or [])]
@@ -182,7 +192,17 @@ class Conditions:
 
         Not on formal occasions: an evening dress is worn under the coat in winter too.
         """
-        return LOUNGE < self.level < FORMAL and self.cold_for_legs
+        return self.tights_wanted and self.level < FORMAL
+
+    @property
+    def tights_wanted(self) -> bool:
+        """Leaving the house in a skirt or a dress, tights belong under it if there are any."""
+        return self.level > LOUNGE and self.cold_for_legs
+
+    @property
+    def freezing(self) -> bool:
+        """Too cold to leave the house with a thin top right under the coat."""
+        return self.level > LOUNGE and self.temperature < COLD_BELOW
 
     @property
     def layered(self) -> bool:
@@ -253,6 +273,9 @@ def formality_fits(garment: dict, cond: Conditions) -> bool:
     if garment["formality"] is None:
         return False
     above = garment["formality"] - cond.level
+    # The same tights go with a casual skirt and with an evening dress.
+    if garment["category"] == "legwear" and cond.level > LOUNGE and garment["formality"] >= SMART:
+        return True
     if garment["category"] == "coat" and cond.level > LOUNGE and 0 <= above <= COAT_LEVELS_ABOVE:
         return True
     return abs(above) <= 1
@@ -319,6 +342,40 @@ def warm_underneath(items: list[dict]) -> bool:
     return any(item["role"] == "mid"
                or (item["role"] in ("top", "onepiece") and item["warmth"] >= MID_FROM)
                for item in items)
+
+
+def lacks_warm_layer(items: list[dict], cond: Conditions) -> bool:
+    """A thin top, or below business a thin dress, straight under the coat in frost."""
+    dressed_up = cond.level >= DRESSY_FROM and any(i["role"] == "onepiece" for i in items)
+    return cond.freezing and not dressed_up and not warm_underneath(items)
+
+
+# Jackets for outside: under a coat they do, under a second jacket they do not fit.
+STREET_JACKET = re.compile(r"leather|leder|denim|jeans|corduroy|cord(jacke|sakko)|bomber|biker"
+                           r"|parka|puffer|daunen|stepp|quilted", re.I)
+
+
+def doubled_jacket(items: list[dict], cond: Conditions) -> dict | None:
+    """The jacket worn under a second jacket where one of them is enough.
+
+    A coat goes over any jacket, and a fleece or a gilet is made for under a jacket. A
+    blazer goes there in the cold, in rain and from business up, but not together with a
+    sweater; a street jacket only in frost.
+    """
+    outer = next((i for i in items if i["role"] == "outer"), None)
+    under = next((i for i in items if i["role"] == "mid" and i["category"] == "outer"), None)
+    suit = any(i["role"] == "onepiece" and SUIT.search(i.get("subcategory") or "") for i in items)
+    if under and suit and is_blazer(under):
+        return under
+    if not outer or not under or outer["category"] == "coat":
+        return None
+    if is_blazer(under):
+        fine = ((cond.wet or cond.mid_wanted or cond.level >= DRESSY_FROM)
+                and all(i["role"] != "mid" or i is under for i in items))
+    else:
+        fine = (cond.temperature < COLD_BELOW
+                or not STREET_JACKET.search(under.get("subcategory") or ""))
+    return None if fine else under
 
 
 def rain_jacket(garment: dict, cond: Conditions) -> bool:
@@ -401,7 +458,7 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
             window = set(range(1, max(window) + 1))
         if warmth not in window and not rain and not can_be_mid(garment, cond):
             continue
-        if not shoes_fit_ground(garment, cond):
+        if not shoes_fit_day(garment, cond):
             continue
         # On milder days the season is a soft hint: it only lowers the ranking.
         tags = garment["season_tags"] or []
@@ -419,11 +476,13 @@ def candidate_filter(garments: list[dict], cond: Conditions, date: str | None = 
 
     if cond.wet:
         out = _prefer_water_resistant(out, "outer", cond)
-    if cond.soaked:
+    if cond.soaked or cond.snow:
         out = _prefer_water_resistant(out, "shoes", cond)
     out = _widen_single_choices(out, garments, cond, date, rest_days)
     if cond.cold_morning:
         out = _warm_enough_for_the_morning(out, cond)
+    if cond.needs_outer:
+        out = _without_useless_jackets(out, cond)
     if cond.bare_legs_cold and not bare_legs_ok and all(role_of(g) != "legwear" for g in out):
         out = [g for g in out if not bare_legs(g)]
     return _fill_empty_roles(out, garments, cond, date, rest_days)
@@ -451,6 +510,17 @@ def _warm_enough_for_the_morning(out: list[dict], cond: Conditions) -> list[dict
     return kept
 
 
+def _without_useless_jackets(out: list[dict], cond: Conditions) -> list[dict]:
+    """Drop the jackets that may only go under another one, but fit under none of today's.
+
+    The model puts them there all the same, whatever the prompt says.
+    """
+    outside = [{**g, "role": "outer"} for g in out
+               if role_of(g) == "outer" and not g.get("_mid_only")]
+    return [g for g in out if not g.get("_mid_only") or not outside
+            or any(not doubled_jacket([o, {**g, "role": "mid"}], cond) for o in outside)]
+
+
 def _widen_single_choices(out: list[dict], garments: list[dict], cond: Conditions,
                           date: str | None, rest_days: int) -> list[dict]:
     """Add slightly lighter pieces to a needed role that has a single candidate.
@@ -475,9 +545,9 @@ def _widen_single_choices(out: list[dict], garments: list[dict], cond: Condition
                 and g["status"] == "active" and g["extract_state"] == "done"
                 and g["warmth"] == lighter and formality_fits(g, cond)
                 and not wrong_season(g, cond)
-                and (not ((cond.soaked if role == "shoes" else cond.wet)
+                and (not ((cond.soaked or cond.snow if role == "shoes" else cond.wet)
                           and present[0]["water_resistant"]) or g["water_resistant"])
-                and shoes_fit_ground(g, cond)
+                and shoes_fit_day(g, cond)
                 and not (cold_outer and is_blazer(g))
                 and (not cold_outer or g["warmth"] >= COLD_OUTER_MIN_WARMTH)
                 and not resting(g, date, rest_days)]
@@ -512,7 +582,8 @@ def _fill_empty_roles(out: list[dict], garments: list[dict], cond: Conditions,
                 and g["extract_state"] == "done" and g["formality"] is not None
                 and not resting(g, date, rest_days)]
         pool.sort(key=lambda g: (
-            not shoes_fit_ground(g, cond), cond.mid_wanted and is_blazer(g),
+            not shoes_fit_day(g, cond), cond.mid_wanted and is_blazer(g),
+            role == "shoes" and (cond.soaked or cond.snow) and not g["water_resistant"],
             cond.bare_legs_cold and bare_legs(g),
             wrong_season(g, cond), min(abs(g["warmth"] - w) for w in window),
             abs(g["formality"] - cond.level), g["wear_count"], g["id"],
@@ -662,15 +733,16 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
         items = [{"role": role, **by_role[role][rank % len(by_role[role])]} for role in roles]
         needs_mid = any(item.get("_needs_mid") for item in items)
         if (needs_mid or dress_needs_layer(items, candidates, cond)
+                or lacks_warm_layer(items, cond)
                 or (cond.mid_wanted and len(outfits) % 2 == 0)):
-            items = _layered(items, by_role, rank, fixed_role)
+            items = _layered(items, by_role, rank, fixed_role, cond)
         if needs_mid and not warm_underneath(items):
             continue
         # One bag when leaving the house, if the wardrobe has one.
         if cond.needs_shoes and by_role.get("bag"):
             bags = by_role["bag"]
             items.append({"role": "bag", **bags[rank % len(bags)]})
-        if ((cond.temperature < LEGWEAR_BELOW or cond.bare_legs_cold or fixed_role == "legwear")
+        if ((cond.temperature < LEGWEAR_BELOW or cond.tights_wanted or fixed_role == "legwear")
                 and by_role.get("legwear") and any(bare_legs(item) for item in items)):
             legwear = by_role["legwear"]
             items.append({"role": "legwear", **legwear[rank % len(legwear)]})
@@ -687,7 +759,7 @@ def compose_heuristic(candidates: list[dict], cond: Conditions, count: int = 3,
 
 
 def _layered(items: list[dict], by_role: dict[str, list[dict]], rank: int,
-             fixed_role: str | None) -> list[dict]:
+             fixed_role: str | None, cond: Conditions) -> list[dict]:
     """The look with a light base top and a mid layer over it, if one fits."""
     if fixed_role != "top":
         light = [g for g in by_role.get("top", []) if g["warmth"] < MID_FROM]
@@ -703,8 +775,9 @@ def _layered(items: list[dict], by_role: dict[str, list[dict]], rank: int,
         if garment["category"] == "top":
             return base["role"] == "onepiece" or garment["warmth"] > base["warmth"]
         # A jacket is the mid layer only under a coat or a warmer jacket.
-        return outer is not None and (outer["category"] == "coat"
-                                      or garment["warmth"] < outer["warmth"])
+        return (outer is not None and (outer["category"] == "coat"
+                                       or garment["warmth"] < outer["warmth"])
+                and not doubled_jacket([base, outer, {**garment, "role": "mid"}], cond))
 
     mids = [g for g in by_role.get("mid", []) if fits(g)]
     if not mids:

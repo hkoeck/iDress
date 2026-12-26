@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import check, day, db, demo, gaps, garments, outfits, persons, style, webpush
+from . import basics, check, day, db, demo, gaps, garments, outfits, persons, style, webpush
 from .compose import get_composer
 from .config import get_settings
 from .extract import get_extractor
@@ -70,7 +70,7 @@ class DatasetMiddleware:
 
 app = FastAPI(title="iDress", docs_url="/api/docs", lifespan=lifespan)
 app.add_middleware(DatasetMiddleware)
-for module in (persons, style, garments, gaps, check, demo, day, outfits, webpush):
+for module in (persons, style, garments, basics, gaps, check, demo, day, outfits, webpush):
     app.include_router(module.router)
 
 

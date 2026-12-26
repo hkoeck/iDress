@@ -2,6 +2,9 @@
 
 import { t } from "/static/i18n.js";
 import {
+  openBasics
+} from "/static/js/basics.js";
+import {
   openCheck
 } from "/static/js/check.js";
 import {
@@ -77,7 +80,8 @@ export function renderReviewBanner() {
   const banner = $("#review-banner");
   banner.hidden = state.unreviewed === 0;
   banner.innerHTML = `
-    <span>${escapeHtml(t("review.banner", { count: state.unreviewed }))}</span>
+    <span>${escapeHtml(t(state.unreviewed === 1 ? "review.banner_one" : "review.banner",
+      { count: state.unreviewed }))}</span>
     <button class="btn btn-filled btn-compact" id="btn-review">${t("review.start")}</button>`;
   $("#btn-review").onclick = startReview;
 }
@@ -108,23 +112,6 @@ function gapReason(gap) {
   });
 }
 
-/* Nobody photographs tights: a piece without a photo that fits any cold day. */
-async function haveTights(event) {
-  event.currentTarget.disabled = true;
-  try {
-    await api("/api/garments/manual", {
-      method: "POST",
-      body: JSON.stringify({
-        category: "legwear", subcategory: t("gap.legwear.legwear"), pattern: "solid",
-        colors: [{ name: t("color.black"), hex: "#1c1c1e" }], materials: [], season_tags: [],
-        warmth: 3, formality: 3, water_resistant: false, layerable: false,
-      }),
-    });
-    toast(t("gap.have_done"));
-  } catch (error) { toast(error.message); }
-  loadGarments();
-}
-
 function renderGaps({ season, gaps, hidden }) {
   const host = $("#gaps");
   host.hidden = !gaps.length && !hidden.length;
@@ -147,7 +134,7 @@ function renderGaps({ season, gaps, hidden }) {
       <a class="btn btn-quiet btn-compact" href="#scan">${t("gap.scan")}</a>` : ""}
     ${hidden.length ? `<p class="group-title">${t("gap.hidden")}</p>
       <ul>${hidden.map((gap) => row(gap, true)).join("")}</ul>` : ""}`;
-  host.querySelectorAll("[data-have]").forEach((button) => { button.onclick = haveTights; });
+  host.querySelectorAll("[data-have]").forEach((button) => { button.onclick = () => openBasics("tights"); });
   host.querySelectorAll("[data-gap]").forEach((button) => {
     button.onclick = async () => {
       try {
@@ -167,10 +154,18 @@ export function renderGrid() {
   // The second look is for the whole wardrobe, so it is offered only there.
   $("#btn-check").hidden = empty || state.filter !== "all" || Boolean(state.query || state.color);
   $("#btn-check").onclick = openCheck;
+  // Where the pieces that nobody photographs would be.
+  $("#btn-basics").hidden = empty || Boolean(state.query || state.color)
+    || !["all", "legwear", "accessory"].includes(state.filter);
+  $("#btn-basics").onclick = () => openBasics(state.filter === "legwear" ? "tights" : null);
   if (empty) {
     const host = $("#demo-offer");
     host.innerHTML = demoButton();
     wireDemoButton(host);
+  }
+  if (!state.garments.length && !empty) {
+    grid.innerHTML = `<p class="muted grid-empty">${t("wardrobe.nothing")}</p>`;
+    return;
   }
   grid.innerHTML = state.garments.map((garment) => {
     const pending = garment.extract_state === "pending";
@@ -180,7 +175,8 @@ export function renderGrid() {
     const name = pending ? t("tile.pending") : failed ? t("tile.failed") : garmentName(garment);
     const meta = pending || failed
       ? "&nbsp;"
-      : `${t(`category.${garment.category}`)} · ${t(`warmth.${garment.warmth}`)}`;
+      : `${t(`category.${garment.category}`)} · ${garment.category === "legwear"
+        ? t(`thickness.${Math.min(Math.max(garment.warmth, 2), 4)}`) : t(`warmth.${garment.warmth}`)}`;
     return `
       <button class="tile ${pending ? "is-pending" : ""}" data-id="${garment.id}">
         <span class="tile-photo"
@@ -226,7 +222,7 @@ export function nextInReview() {
   if (review.index >= review.ids.length) {
     state.review = null;
     closeSheet();
-    toast(t("review.done"));
+    toast(t(review.skipped ? "review.done_skipped" : "review.done"));
     loadGarments();
     return;
   }

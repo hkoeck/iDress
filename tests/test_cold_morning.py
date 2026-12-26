@@ -107,13 +107,11 @@ WATERPROOF = {**RAIN_JACKET, "role": "outer"}
     ([{**RUBBER, "role": "shoes"}, WATERPROOF], 7, 12,
      {"precipitation": 9, "precip_probability": 90}, ["tip.rain_boots"]),
     ([JACKET], 7, 12, {"precipitation": 2, "precip_probability": 90}, ["tip.umbrella"]),
-    ([JACKET], -6, 0, {}, ["tip.frost"]),
-    ([JACKET], 7, 21, {}, ["tip.layers"]),
     ([{**DRESS, "role": "onepiece"}], 0, 4, {}, ["tip.tights"]),
     ([{**DRESS, "role": "onepiece"}, {**TIGHTS, "role": "legwear"}], 0, 4, {}, []),
     ([], 7, 21, {}, []),
     ([JACKET], 11, 15, {}, []),
-    ([JACKET], -6, 0, {"source": "mock"}, []),
+    ([JACKET], 7, 12, {"precipitation": 2, "source": "mock"}, []),
 ])
 def test_hints(items, low, high, extra, expected):
     assert tips(items, low, high, **extra) == expected
@@ -150,15 +148,10 @@ def test_the_button_in_the_wardrobe_closes_the_gap(client, monkeypatch):
         return [g["key"] for g in client.get("/api/gaps").json()["gaps"]]
 
     assert "legwear" in ask()
-    # The body the button sends (static/js/wardrobe.js).
-    answer = client.post("/api/garments/manual", json={
-        "category": "legwear", "subcategory": "Warme Strumpfhose", "pattern": "solid",
-        "colors": [{"name": "Schwarz", "hex": "#1c1c1e"}], "materials": [], "season_tags": [],
-        "warmth": 3, "formality": 3, "water_resistant": False, "layerable": False})
-    assert answer.status_code == 201
+    thin = client.post("/api/basics", json={"kind": "tights", "colors": ["gray"], "warmth": 2})
+    assert thin.status_code == 201 and "legwear" in ask()
+    assert client.post("/api/basics", json={"kind": "tights", "colors": ["gray"]}).is_success
     assert "legwear" not in ask()
-    photo = client.get(f"/api/garments/{answer.json()['id']}/photo")
-    assert photo.headers["content-type"].startswith("image/svg")
 
 
 def test_conditions_without_a_morning_behave_as_before():

@@ -589,6 +589,9 @@ h1, h2, h3, p { margin: 0; }
                                     background: var(--fill); color: var(--ink); width: 52%; min-width: 0; }
 .form-row input[type="number"], .form-row input[type="time"] { width: auto; }
 .setting-row > span { min-width: 0; }
+.settings-list, .profile-form { grid-template-columns: minmax(0, 1fr); }
+/* Four designs next to their label are wider than a phone. */
+.setting-row:has(#style-switch) { flex-wrap: wrap; padding: 8px 0; }
 .form-row input[type="color"] { width: 40px; height: 32px; padding: 2px; }
 .form-row .list-input { text-align: right; }
 .push-actions { display: flex; gap: 6px; flex: none; }
@@ -604,7 +607,7 @@ h1, h2, h3, p { margin: 0; }
 
 .toast { position: fixed; left: 50%; transform: translateX(-50%); z-index: 120;
          bottom: calc(80px + env(safe-area-inset-bottom)); background: var(--ink); color: var(--bg);
-         padding: 11px 18px; border-radius: var(--r-pill); font-size: 14px; font-weight: 650;
+         padding: 11px 18px; border-radius: 22px; width: max-content; font-size: 14px; font-weight: 650;
          animation: toast-in 0.3s ease; max-width: calc(100vw - 32px); text-align: center; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } }
 
@@ -779,7 +782,6 @@ h1, h2, h3, p { margin: 0; }
 [data-style="material"] .btn-destructive { color: var(--danger); }
 [data-style="material"] .camera-bar .btn-plain { color: #fff; }
 [data-style="material"] .action { font-weight: 500; }
-[data-style="material"] .action-rejected.is-active { background: var(--m-container); color: var(--m-on-container); }
 
 [data-style="material"] .chip, [data-style="material"] .pill {
   display: inline-flex; align-items: center; min-height: 32px; padding: 0 16px; border-radius: 8px;
@@ -932,7 +934,6 @@ h1, h2, h3, p { margin: 0; }
 [data-style="ios"] .chip, [data-style="ios"] .segmented button { position: relative; }
 [data-style="ios"] .chip::before, [data-style="ios"] .pill::before,
 [data-style="ios"] .segmented button::before { content: ""; position: absolute; inset: -5px 0; }
-[data-style="ios"] .action-rejected.is-active { background: var(--fill-2); color: var(--ink); }
 
 [data-style="ios"] .chip, [data-style="ios"] .pill { background: var(--fill); box-shadow: none; color: var(--ink);
                                                      font-weight: 500; }
@@ -990,3 +991,18 @@ h1, h2, h3, p { margin: 0; }
 .tile-photo { position: relative; }
 .tile-new { position: absolute; left: 8px; bottom: 8px; font-size: 10px; font-weight: 700;
   padding: 3px 8px; border-radius: 999px; background: var(--surface); color: var(--ink-2); }
+.day-tips:not(:empty) { margin: 0 2px 12px; }
+.basics-form { display: grid; gap: 12px; text-align: left; }
+.basics-form:empty { display: none; }
+.basics-kinds { justify-content: center; margin: 0; }
+.basics-label { font-size: 14px; font-weight: 600; }
+.basics-form .chips-wrap { margin: 0; }
+.basics-colors { display: flex; flex-wrap: wrap; gap: 6px; }
+.basics-color { display: inline-flex; align-items: center; gap: 7px; }
+.basics-color .swatch { width: 16px; height: 16px; }
+.basics-color.is-active .swatch { box-shadow: 0 0 0 1.5px var(--bg); }
+.basics-photo { justify-self: start; }
+.btn:disabled { opacity: 0.4; }
+.basics-form .list-input { width: 100%; text-align: left; padding: 10px 12px; border-radius: var(--r-sm);
+                           background: var(--fill); }
+.grid-empty { grid-column: 1 / -1; padding: 24px 2px; text-align: center; }

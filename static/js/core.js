@@ -1,6 +1,6 @@
 /* Shared state and helpers: API calls, toasts, escaping, modals. */
 
-import { t, tOr } from "/static/i18n.js";
+import { lang, t, tOr } from "/static/i18n.js";
 
 export const FILTERS = ["all", "unreviewed", "top", "bottom", "skirt", "dress", "onepiece", "outer", "coat", "shoes", "legwear", "bag", "accessory", "stale", "laundry"];
 export const CATEGORIES = ["top", "bottom", "skirt", "dress", "onepiece", "outer", "coat", "shoes", "legwear", "bag", "accessory"];
@@ -23,6 +23,7 @@ export const state = {
   persons: [],
   person: null,  // the chosen profile
   colors: [],    // profile colours the server offers
+  showLook: null,  // garment ids of the look to scroll to on Today
 };
 
 export const $ = (sel) => document.querySelector(sel);
@@ -55,6 +56,28 @@ function goToLogin() {
   return true;
 }
 
+/* The server's messages are English; those a wearer can run into have a text here. */
+const ERRORS = [
+  [/^no complete outfit/, "error.no_outfit"],
+  [/^not needed for today/, "error.not_needed"],
+  [/^garment is not available/, "error.not_available"],
+  [/^unknown garment|^outfit not among|^no suggestions stored/, "error.gone"],
+  [/^a person named|already taken/, "error.person_exists"],
+  [/^needs a Gemini key/, "error.no_gemini"],
+  [/^no feedback yet/, "error.no_feedback"],
+  [/^no suggestion:/, "error.gemini"],
+  [/^image not readable|^empty upload/, "error.photo"],
+  [/^photo larger/, "error.photo_size"],
+  [/^push is not available/, "error.push_demo"],
+  // Why an edited look is refused.
+  [/needs exactly one|unexpected items|legwear without|mid layer|outer layer|same warmth/, "error.look"],
+];
+
+export function errorText(detail) {
+  const known = ERRORS.find(([pattern]) => pattern.test(detail));
+  return known ? t(known[1]) : String(detail);
+}
+
 export async function api(path, options = {}) {
   const response = await fetch(path, {
     redirect: "manual",
@@ -79,9 +102,7 @@ export async function api(path, options = {}) {
       composeFailed = Boolean(body.detail?.compose_error);
       // FastAPI validation errors (422) carry a list of {loc, msg}.
       detail = composeFailed ? t("compose.failed", { error: body.detail.compose_error })
-        : Array.isArray(body.detail)
-          ? body.detail.map((err) => `${err.loc.slice(1).join(".")}: ${err.msg}`).join("; ")
-          : body.detail || detail;
+        : Array.isArray(body.detail) ? t("error.invalid") : errorText(body.detail || detail);
     } catch { /* keep statusText */ }
     throw Object.assign(new Error(detail), { composeFailed });
   }
@@ -153,5 +174,14 @@ export function closeModal() { $("#modal").hidden = true; }
 
 // Photo URLs carry the file name as a version: a rotated or replaced photo gets
 // a new name, so the long browser cache never shows the old one.
+// Without a photo there is a drawing in the garment's colour.
 export const photoUrl = (g, size = "thumb") =>
-  `/api/garments/${g.id}/photo?size=${size}&v=${encodeURIComponent(g.thumb_path || "none")}`;
+  `/api/garments/${g.id}/photo?size=${size}&v=${encodeURIComponent(g.thumb_path
+    || `none-${g.category}-${g.subcategory}-${g.colors?.[0]?.hex}`)}`;
+
+/* A practical hint about the weather; `pieces` are kinds like "scarf". */
+export function tipText({ key, args }) {
+  const pieces = args.pieces?.map((kind) => t(`tip.piece.${kind}`));
+  return t(key, pieces
+    ? { ...args, pieces: new Intl.ListFormat(lang).format(pieces) } : args);
+}

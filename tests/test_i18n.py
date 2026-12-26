@@ -30,3 +30,19 @@ def test_the_current_version_has_whats_new_notes():
     version = tomllib.loads(pyproject.read_text())["project"]["version"]
     key = f"whatsnew.{version}"
     assert key in keys("de") and key in keys("en"), f"add {key} to static/i18n.js"
+
+
+def test_server_messages_a_wearer_sees_are_translated():
+    """What the app answers must match a pattern in core.js, or it shows up in English."""
+    root = Path(__file__).resolve().parent.parent
+    core = (root / "static" / "js" / "core.js").read_text()
+    pairs = re.findall(r"\[/(.+)/, \"(error\.\w+)\"\]", core)
+    assert pairs and {key for _, key in pairs} <= set(keys("de"))
+    source = "".join((root / "app" / f"{name}.py").read_text()
+                     for name in ("outfits", "persons", "style", "compose", "suggest"))
+    for message in ("no complete outfit with this garment", "garment is not available",
+                    "not needed for today's weather and dress code", "needs a Gemini key",
+                    "a person named ", "no feedback yet", "needs exactly one ",
+                    "legwear without a skirt or dress", "two tops of the same warmth"):
+        assert message in source, message
+        assert any(re.search(pattern, message) for pattern, _ in pairs), message

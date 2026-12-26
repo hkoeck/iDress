@@ -220,12 +220,14 @@ export function openPersonPicker({ firstStart = false } = {}) {
   $("#person-add").onsubmit = async (event) => {
     event.preventDefault();
     const name = event.target.name.value.trim();
-    if (!name) return;
+    const button = event.target.querySelector("button");
+    if (!name || button.disabled) return;
+    button.disabled = true;
     try {
       const created = await api("/api/persons", { method: "POST", body: JSON.stringify({ name }) });
       state.persons.push(created);
       openPersonPicker({ firstStart });
-    } catch (error) { toast(error.message); }
+    } catch (error) { toast(error.message); button.disabled = false; }
   };
   $("#picker-close")?.addEventListener("click", () => { host.hidden = true; });
   $("#profile-form")?.addEventListener("submit", saveProfile);
@@ -263,9 +265,9 @@ export const STYLE_KEYS = ["classic", "minimal", "casual", "sporty", "elegant", 
   "preppy", "streetwear", "boho", "romantic"];
 // Display swatches for the colour keys; the garments keep their real colours.
 export const COLOR_SWATCHES = {
-  white: "#f4f3ef", light_gray: "#cfcdc8", gray: "#8d8b86", black: "#1e1d1c", navy: "#22304a",
+  white: "#f4f3ef", light_gray: "#cfcdc8", gray: "#85837e", black: "#1e1d1c", navy: "#22304a",
   blue: "#46709f", teal: "#3b7c78", green: "#56784f", yellow: "#d9bd55", orange: "#cf8a4a",
-  red: "#a9443a", pink: "#d9a0b0", violet: "#77619a", brown: "#73553c",
+  red: "#a9443a", pink: "#dc9ab8", violet: "#77619a", brown: "#73553c",
   multi: "conic-gradient(#a9443a, #d9bd55, #56784f, #46709f, #77619a, #a9443a)",
 };
 

@@ -2,6 +2,7 @@
 
 import io
 import logging
+import re
 import secrets
 from pathlib import Path
 
@@ -92,18 +93,36 @@ def transform(full_path: Path, photo_dir: Path, rotate: int = 0,
     return save_pair(image, photo_dir)
 
 
-PLACEHOLDER_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
-<rect width="400" height="400" fill="#ece7e1"/>
-<path d="M150 110 L200 135 L250 110 L310 150 L285 195 L260 182 L260 300 L140 300 L140 182
-L115 195 L90 150 Z" fill="none" stroke="#b8aca0" stroke-width="10" stroke-linejoin="round"/>
-</svg>"""
+# The colours of the wardrobe's colour filter (COLOR_SWATCHES in static/js/settings.js).
+SWATCH_HEX = {
+    "white": "#f4f3ef", "light_gray": "#cfcdc8", "gray": "#85837e", "black": "#1e1d1c",
+    "navy": "#22304a", "blue": "#46709f", "teal": "#3b7c78", "green": "#56784f",
+    "yellow": "#d9bd55", "orange": "#cf8a4a", "red": "#a9443a", "pink": "#dc9ab8",
+    "violet": "#77619a", "brown": "#73553c",
+}
 
-PLACEHOLDER_TIGHTS_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
-<rect width="400" height="400" fill="#ece7e1"/>
-<path d="M150 90 L250 90 L262 290 L300 312 L292 330 L230 318 L204 170 L196 170 L170 318
-L108 330 L100 312 L138 290 Z" fill="none" stroke="#b8aca0" stroke-width="10"
-stroke-linejoin="round"/>
-</svg>"""
+# Drawings for garments without a photo; basics (app/basics.py) are filled with their colour.
+DRAWINGS = {
+    None: "M150 110 L200 135 L250 110 L310 150 L285 195 L260 182 L260 300 L140 300 L140 182"
+          " L115 195 L90 150 Z",
+    "tights": "M150 90 L250 90 L262 290 L300 312 L292 330 L230 318 L204 170 L196 170 L170 318"
+              " L108 330 L100 312 L138 290 Z",
+    "scarf": "M130 100 Q200 150 270 100 L285 140 Q250 170 225 172 L240 320 L190 320 L180 172"
+             " Q145 165 115 140 Z",
+    "hat": "M110 250 Q110 120 200 120 Q290 120 290 250 L305 250 L305 300 L95 300 L95 250 Z"
+           " M200 120 m-22 -14 a22 22 0 1 1 44 0 a22 22 0 1 1 -44 0",
+    "gloves": "M140 320 L140 230 L100 190 Q92 168 116 168 L150 196 L150 110 Q162 92 174 110"
+              " L180 100 Q192 82 204 100 L210 104 Q222 88 234 108 L238 124 Q250 112 258 130"
+              " L258 240 L240 320 Z",
+}
+
+
+def placeholder(kind: str | None, color: str | None = None) -> str:
+    fill = color if kind and re.fullmatch(r"#[0-9a-fA-F]{3,6}", color or "") else "none"
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">'
+            '<rect width="400" height="400" fill="#ece7e1"/>'
+            f'<path d="{DRAWINGS[kind]}" fill="{fill}" stroke="#b8aca0" stroke-width="10"'
+            ' stroke-linejoin="round"/></svg>')
 
 
 def dominant_colors(path: Path, count: int = 2) -> list[dict]:

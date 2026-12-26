@@ -84,7 +84,9 @@ TEXTS = {
            "tip.tights": "Gefühlt bis {low} °C: Strumpfhose dazu.",
            "tip.rain_boots": "{mm} mm Regen: Schuhe zum Wechseln einpacken.",
            "tip.umbrella": "Regen: Schirm mitnehmen.",
-           "tip.frost": "Gefühlt bis {low} °C: Schal, Mütze und Handschuhe dazu.",
+           "tip.frost": "Gefühlt bis {low} °C: Kopf, Hals und Hände warm einpacken.",
+           "tip.frost_with": "Gefühlt bis {low} °C: {pieces} dazu.",
+           "pieces": {"scarf": "Schal", "hat": "Mütze", "gloves": "Handschuhe"}, "and": "und",
            "tip.layers": "{low} bis {high} °C: Die Jacke kannst du zwischendurch ausziehen.",
            "levels": {1: "Lounge", 2: "Casual", 3: "Smart Casual", 4: "Business", 5: "Festlich"},
            "empty": "Kein passendes Outfit — für heute fehlen Teile in der Garderobe."},
@@ -94,17 +96,27 @@ TEXTS = {
            "tip.tights": "Feels like {low} °C at the coldest: wear tights with it.",
            "tip.rain_boots": "{mm} mm of rain: pack shoes to change into.",
            "tip.umbrella": "Rain: take an umbrella.",
-           "tip.frost": "Feels like {low} °C at the coldest: add a scarf, hat and gloves.",
+           "tip.frost": "Feels like {low} °C at the coldest: cover your head, neck and hands.",
+           "tip.frost_with": "Feels like {low} °C at the coldest: add your {pieces}.",
+           "pieces": {"scarf": "scarf", "hat": "hat", "gloves": "gloves"}, "and": "and",
            "tip.layers": "{low} to {high} °C: you can take the jacket off in between.",
            "levels": {1: "Lounge", 2: "Casual", 3: "Smart casual", 4: "Business", 5: "Formal"},
            "empty": "No matching outfit — the wardrobe is missing items for today."},
 }
 
 
+def tip_text(tip: dict, texts: dict) -> str:
+    args = dict(tip["args"])
+    if "pieces" in args:
+        *first, last = [texts["pieces"][kind] for kind in args["pieces"]]
+        args["pieces"] = f"{', '.join(first)} {texts['and']} {last}" if first else last
+    return texts[tip["key"]].format(**args)
+
+
 def morning_notification(suggestions: dict, weather: dict, lang: str,
                          public_url: str | None) -> Notification:
     """Title with the dress code, weather line, the first outfit and its practical hint,
-    or its rationale when there is none.
+    else the day's, or its rationale when there is none.
 
     Placeholder weather is not stated: neither its numbers nor the rationale, which
     may refer to them.
@@ -125,9 +137,9 @@ def morning_notification(suggestions: dict, weather: dict, lang: str,
         outfit = suggestions["outfits"][0]
         lines.append(", ".join(item["subcategory"] or item["category"]
                                for item in outfit["items"]))
-        if known and outfit.get("tips"):
-            tip = outfit["tips"][0]
-            lines.append(texts[tip["key"]].format(**tip["args"]))
+        tips = [*outfit.get("tips", []), *suggestions.get("tips", [])]
+        if known and tips:
+            lines.append(tip_text(tips[0], texts))
         elif known and outfit.get("rationale"):
             lines.append(outfit["rationale"])
     else:
