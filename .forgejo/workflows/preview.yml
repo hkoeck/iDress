@@ -32,7 +32,7 @@ jobs:
           podman build --format docker \
             --label org.opencontainers.image.version=preview \
             --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
-            --label org.opencontainers.image.source="${{ github.server_url }}/${{ github.repository }}" \
+            --label org.opencontainers.image.source="https://$REGISTRY/${{ github.repository }}" \
             -t "$IMAGE:preview" .
 
       - name: push
