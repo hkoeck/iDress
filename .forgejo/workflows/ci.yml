@@ -1,4 +1,5 @@
-# Lint and tests on every push to main. No pull_request trigger on purpose:
+# Lint and tests on every push to main and to the update branches of Renovate
+# (renovate.yml). No pull_request trigger on purpose:
 # the runner uses the host executor, so code from a pull request must never
 # run on it: a host step runs on the server as the runner user.
 # Runner contract: infra#471 (label "podman": git, rootless podman, network).
@@ -8,14 +9,14 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, "renovate/**"]
 
 jobs:
   test:
     runs-on: podman
     steps:
       - uses: actions/checkout@v4
-      - name: ruff and pytest in python:3.15.2-slim
+      - name: ruff and pytest
         run: |
           podman run --rm -v "$PWD":/src:Z -w /src docker.io/library/python:3.15.2-slim \
             sh -c 'pip install --quiet uv==0.14.0 && uv sync --frozen && uv run ruff check && uv run pytest -q'

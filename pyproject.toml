@@ -4,14 +4,15 @@ version = "0.1.23"
 description = "Outfit suggestions from weather, dress code and a photographed wardrobe"
 readme = "README.md"
 requires-python = ">=3.15"
+# Every entry needs a lower bound: Renovate skips packages without one.
 dependencies = [
-    "fastapi",
-    "uvicorn",
-    "httpx",
-    "pillow",
-    "pillow-heif",
-    "python-multipart",
-    "pydantic",
+    "fastapi>=0.165.0",
+    "uvicorn>=0.54.0",
+    "httpx>=0.28.1",
+    "pillow>=13.0.0",
+    "pillow-heif>=1.8.1",
+    "python-multipart>=0.0.34",
+    "pydantic>=2.14.4",
     "pywebpush>=2.5.0",
     "requests>=2",
 ]
@@ -19,12 +20,15 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2>=2.16.2",
-    "pytest",
-    "ruff",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
 ]
 
 [tool.uv]
 package = false
+# Never lock a release younger than this, transitive packages included.
+# Same span as minimumReleaseAge in renovate.json.
+exclude-newer = "7 days"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

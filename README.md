@@ -67,7 +67,7 @@ data is never touched, and the demo can be reset.
 
 CI and releases run on Forgejo Actions (runner: infra#471):
 
-- every push to `main`: `ruff` and `pytest` (`.forgejo/workflows/ci.yml`)
+- every push to `main` or `renovate/**`: `ruff` and `pytest` (`.forgejo/workflows/ci.yml`)
 - a tag `X.Y.Z`: tests, image build, push to
   `forgejo.home.int.hkoeck.com/hkoeck/idress:X.Y.Z` (`.forgejo/workflows/release.yml`)
 - a push to `preview`: tests, image build, push to `…/idress:preview` (see below)
@@ -78,6 +78,26 @@ checks them), commit,
 then `git tag -a X.Y.Z -m "…" && git push origin X.Y.Z`. The workflow refuses a tag
 that does not match the version in `pyproject.toml`. An existing tag can be
 rebuilt by starting the release workflow by hand with that tag.
+
+### Dependency updates
+
+Every Monday, or when started by hand, Renovate (`.forgejo/workflows/renovate.yml`, rules in
+`renovate.json`) opens or refreshes up to two pull requests: one with the packages named in
+`pyproject.toml`, the Python image and uv, including changelogs, and one that refreshes
+`uv.lock` for the packages those pull in. Renovate cannot combine the two. The tests run on
+each branch and show on the pull request. Nothing is merged automatically, and a merged
+update ships with the next normal release.
+
+- Only releases that are at least 7 days old are taken (`minimumReleaseAge`, and
+  `exclude-newer` in `pyproject.toml` for everything `uv lock` resolves).
+- A new package in `pyproject.toml` needs a lower bound (`>=`), or Renovate skips it.
+- The versions in `uses:` lines and of the Renovate image itself are changed by hand.
+
+Two Actions secrets of this repo: `RENOVATE_TOKEN`, a token of the Forgejo user `renovate`,
+who can write to this repo only (scopes `write:repository`, `write:issue`, `read:user`,
+`read:organization`), and `RENOVATE_GITHUB_COM_TOKEN`, a copy of the server's GitHub token
+`server-renovate`, which has no permissions, for the changelogs. Where to renew them:
+homeserver-infra, `docs/secrets-reference.md`.
 
 ### Preview
 

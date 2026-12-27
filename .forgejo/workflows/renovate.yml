@@ -1,0 +1,33 @@
+# Dependency updates: once a week Renovate opens or refreshes its pull
+# requests (rules in renovate.json). Nothing is merged or released automatically.
+# Can be started by hand.
+# Renovate runs in a container on the default network, never as a host step.
+# RENOVATE_TOKEN belongs to the Forgejo user "renovate", which can write to this
+# repo only. It also pushes the branches: a push with the automatic job token
+# would not start ci.yml. RENOVATE_GITHUB_COM_TOKEN has no permissions and is only
+# used to read changelogs.
+# Runner contract: infra#471 (label "podman").
+name: renovate
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+jobs:
+  renovate:
+    runs-on: podman
+    steps:
+      - name: renovate
+        env:
+          RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+          RENOVATE_GITHUB_COM_TOKEN: ${{ secrets.RENOVATE_GITHUB_COM_TOKEN }}
+        run: |
+          podman run --rm \
+            -e RENOVATE_TOKEN -e RENOVATE_GITHUB_COM_TOKEN \
+            -e RENOVATE_PLATFORM=forgejo \
+            -e RENOVATE_ENDPOINT="${{ github.server_url }}" \
+            -e RENOVATE_REPOSITORIES="${{ github.repository }}" \
+            -e RENOVATE_ONBOARDING=false \
+            -e RENOVATE_REQUIRE_CONFIG=required \
+            ghcr.io/renovatebot/renovate:45.56.0
