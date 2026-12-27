@@ -4,6 +4,7 @@
 # Renovate runs in a container, never as a host step. The runner is on the same
 # host as Forgejo, which a container on the default network cannot reach: --network
 # forwards only Traefik's port, as in the server's own renovate.service.
+# github.server_url is no use here: it is the runner's own http://127.0.0.1:3000.
 # RENOVATE_TOKEN belongs to the Forgejo user "renovate", which can write to this
 # repo only. It also pushes the branches: a push with the automatic job token
 # would not start ci.yml. RENOVATE_GITHUB_COM_TOKEN has no permissions and is only
@@ -29,7 +30,7 @@ jobs:
             --network=pasta:-T,443:8443 --add-host=forgejo.home.int.hkoeck.com:127.0.0.1 \
             -e RENOVATE_TOKEN -e RENOVATE_GITHUB_COM_TOKEN \
             -e RENOVATE_PLATFORM=forgejo \
-            -e RENOVATE_ENDPOINT="${{ github.server_url }}" \
+            -e RENOVATE_ENDPOINT=https://forgejo.home.int.hkoeck.com \
             -e RENOVATE_REPOSITORIES="${{ github.repository }}" \
             -e RENOVATE_ONBOARDING=false \
             -e RENOVATE_REQUIRE_CONFIG=required \
