@@ -11,6 +11,7 @@ SCRIPT = """
 import logging
 import app.main
 logging.getLogger("app.compose").info("dropped a proposed outfit: needs exactly one outer")
+logging.getLogger("app.compose").warning("composition failed: %s", "503\\nFor more information")
 logging.getLogger("app.compose").debug("not shown")
 logging.getLogger("httpx").info("HTTP Request: also not shown")
 try:
@@ -27,6 +28,8 @@ def test_app_log_lines_start_with_their_level():
                             capture_output=True, text=True, check=True)
     lines = result.stderr.splitlines()
     assert lines[0] == "INFO: app.compose: dropped a proposed outfit: needs exactly one outer"
-    assert lines[1] == "ERROR: app.morning: morning loop"
+    assert lines[1] == "WARNING: app.compose: composition failed: 503 For more information"
+    assert lines[2] == "ERROR: app.morning: morning loop"
+    assert lines[3] == "Traceback (most recent call last):"
     assert "RuntimeError: boom" in result.stderr
     assert "not shown" not in result.stderr  # DEBUG, and httpx below WARNING

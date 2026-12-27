@@ -25,10 +25,21 @@ from .extract import get_extractor
 from .jobs import worker_loop
 from .morning import morning_loop
 
+
+class LevelFormatter(logging.Formatter):
+    """Keep a message on one line: a second line, as in httpx's errors, has no
+    level and would count as an error. Tracebacks stay as they are."""
+
+    def formatMessage(self, record):
+        return " ".join(super().formatMessage(record).splitlines())
+
+
 # The level leads each line, as in uvicorn's own lines, so the server's log
 # pipeline reads it; without a handler Python prints bare messages to stderr,
 # which journald files as errors, and drops everything below WARNING.
-logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(name)s: %(message)s")
+_handler = logging.StreamHandler()
+_handler.setFormatter(LevelFormatter("%(levelname)s: %(name)s: %(message)s"))
+logging.basicConfig(level=logging.INFO, handlers=[_handler])
 # httpx logs every outgoing request at INFO; failures surface through our own logs.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
