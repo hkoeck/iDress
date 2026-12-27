@@ -93,8 +93,8 @@ update ships with the next normal release.
 - A new package in `pyproject.toml` needs a lower bound (`>=`), or Renovate skips it.
 - The versions in `uses:` lines and of the Renovate image itself are changed by hand.
 
-Two Actions secrets of this repo: `RENOVATE_TOKEN`, a token of the Forgejo user `renovate`,
-who can write to this repo only (scopes `write:repository`, `write:issue`, `read:user`,
+Two Actions secrets of this repo: `RENOVATE_TOKEN`, the token `server-renovate-idress` of the
+Forgejo user `renovate`, who is a collaborator with write access here (scopes `write:repository`, `write:issue`, `read:user`,
 `read:organization`), and `RENOVATE_GITHUB_COM_TOKEN`, a copy of the server's GitHub token
 `server-renovate`, which has no permissions, for the changelogs. Where to renew them:
 homeserver-infra, `docs/secrets-reference.md`.
