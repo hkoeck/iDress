@@ -10,7 +10,9 @@
   "separateMajorMinor": false,
   "groupName": "dependencies",
   "lockFileMaintenance": {
+    "description": "uv enforces the age here (exclude-newer in pyproject.toml). With a value, the release age check of the pull request never turns green.",
     "enabled": true,
+    "minimumReleaseAge": null,
     "schedule": ["at any time"]
   },
   "customManagers": [
