@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.26 — 2026-12-31
+
+- The public image has a tag `latest`, always the newest release. README and setup guide use it, so their commands no longer name a version
+- Removed the leftovers of a calendar connection that was never built, and texts nobody saw. The suggested dress code is the same as before
+
+**Upgrade:** no migration and no configuration changes. `/api/context` no longer has `events` and `derived_reason_args`; the database column `day_context.derived_reason_args` stays and is no longer written. If you run the public image with a fixed version, you can switch to `ghcr.io/hkoeck/idress:latest` with `--pull=always`.
+
 ## 0.1.25 — 2026-12-31
 
 - The Gemini key can be entered in the app: it asks for it on first opening, tests it and stores it. Change or remove it in the settings
