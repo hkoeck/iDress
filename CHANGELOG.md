@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.24 — 2026-12-31
+
+- iDress is free software now, under the AGPL-3.0. The source is at <https://github.com/hkoeck/iDress>, a ready image at `ghcr.io/hkoeck/idress`
+- The README explains how to run your own instance, and warns that the app has no login
+- Python packages updated
+- Log: a message with a line break stays on one line, so a warning no longer shows up as an error
+
+**Upgrade:** no migration and no configuration changes.
+
 ## 0.1.23 — 2026-12-26
 
 - The sentence under the title of a look ("The brown blazer complements the black chinos") is gone, on the Today screen and in the morning notification: it mostly said nothing new and was sometimes wrong. The title and the practical hints on tights, frost and umbrella stay
