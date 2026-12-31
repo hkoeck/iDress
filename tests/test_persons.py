@@ -1,12 +1,12 @@
 import sqlite3
 
 from app import db, persons
-from tests.conftest import HERWIG, KERSTIN, MONDAY, seed_garment, upload
+from tests.conftest import ANNA, MONDAY, PAUL, seed_garment, upload
 
 
 def test_configured_persons_exist(client):
     body = client.get("/api/persons").json()
-    assert [p["name"] for p in body["persons"]] == ["Herwig", "Kerstin"]
+    assert [p["name"] for p in body["persons"]] == ["Paul", "Anna"]
     assert body["suggested"] is None
 
 
@@ -17,49 +17,49 @@ def test_requests_need_a_person(client):
 
 
 def test_remote_user_selects_the_person(client):
-    client.patch(f"/api/persons/{KERSTIN}", json={"remote_user": "kerstin"})
-    seed_garment(owner_id=KERSTIN, subcategory="her shirt")
-    body = client.get("/api/garments", headers={"X-Person": "", "Remote-User": "kerstin"}).json()
+    client.patch(f"/api/persons/{ANNA}", json={"remote_user": "anna"})
+    seed_garment(owner_id=ANNA, subcategory="her shirt")
+    body = client.get("/api/garments", headers={"X-Person": "", "Remote-User": "anna"}).json()
     assert [g["subcategory"] for g in body["items"]] == ["her shirt"]
-    assert client.get("/api/persons", headers={"Remote-User": "kerstin"}).json()["suggested"] \
-        == KERSTIN
+    assert client.get("/api/persons", headers={"Remote-User": "anna"}).json()["suggested"] \
+        == ANNA
 
 
 def test_wardrobes_are_separate(client):
     mine = upload(client)
-    hers = upload(client, person=KERSTIN)
-    seed_garment(owner_id=KERSTIN, confirmed_at=None)
+    hers = upload(client, person=ANNA)
+    seed_garment(owner_id=ANNA, confirmed_at=None)
 
     def ids(person):
         return [g["id"] for g in client.get(
             "/api/garments", headers={"X-Person": str(person)}).json()["items"]]
 
-    assert ids(HERWIG) == [mine]
-    assert hers in ids(KERSTIN) and mine not in ids(KERSTIN)
-    assert client.get("/api/garments", headers={"X-Person": str(KERSTIN)}).json()["unreviewed"] == 1
+    assert ids(PAUL) == [mine]
+    assert hers in ids(ANNA) and mine not in ids(ANNA)
+    assert client.get("/api/garments", headers={"X-Person": str(ANNA)}).json()["unreviewed"] == 1
 
 
 def test_moving_a_garment_to_the_other_person(client):
     garment_id = seed_garment()
     assert client.patch(f"/api/garments/{garment_id}",
-                        json={"owner_id": KERSTIN}).json()["owner_id"] == KERSTIN
+                        json={"owner_id": ANNA}).json()["owner_id"] == ANNA
     assert client.patch(f"/api/garments/{garment_id}", json={"owner_id": 99}).status_code == 422
 
 
 def test_dress_code_and_suggestions_are_per_person(client):
-    for owner in (HERWIG, KERSTIN):
+    for owner in (PAUL, ANNA):
         for category in ("top", "bottom", "shoes", "outer"):
             seed_garment(category=category, warmth=3, formality=4, owner_id=owner,
                          subcategory=f"{owner}-{category}")
     client.patch("/api/context", json={"date": MONDAY, "chosen_formality": 3},
-                 headers={"X-Person": str(KERSTIN)})
-    herwig = client.get(f"/api/context?date={MONDAY}").json()
-    kerstin = client.get(f"/api/context?date={MONDAY}", headers={"X-Person": str(KERSTIN)}).json()
-    assert (herwig["chosen_formality"], kerstin["chosen_formality"]) == (4, 3)
+                 headers={"X-Person": str(ANNA)})
+    paul = client.get(f"/api/context?date={MONDAY}").json()
+    anna = client.get(f"/api/context?date={MONDAY}", headers={"X-Person": str(ANNA)}).json()
+    assert (paul["chosen_formality"], anna["chosen_formality"]) == (4, 3)
 
     body = client.post("/api/suggestions", json={"date": MONDAY}).json()
     names = {i["subcategory"] for o in body["outfits"] for i in o["items"]}
-    assert names and all(name.startswith(f"{HERWIG}-") for name in names)
+    assert names and all(name.startswith(f"{PAUL}-") for name in names)
 
 
 def test_feedback_and_history_are_per_person(client):
@@ -67,8 +67,8 @@ def test_feedback_and_history_are_per_person(client):
     client.post("/api/suggestions/feedback", json={
         "date": MONDAY, "garment_ids": ids, "decision": "rejected", "comment": "no"})
     from app.outfits import recent_decisions
-    assert recent_decisions(persons.get_person(HERWIG))
-    assert recent_decisions(persons.get_person(KERSTIN)) == []
+    assert recent_decisions(persons.get_person(PAUL))
+    assert recent_decisions(persons.get_person(ANNA)) == []
 
 
 def test_add_and_edit_persons(client):
@@ -82,24 +82,24 @@ def test_add_and_edit_persons(client):
     assert client.patch(f"/api/persons/{created['id']}",
                         json={"morning_at": "25:00"}).status_code == 422
     assert client.patch(f"/api/persons/{created['id']}",
-                        json={"name": "Herwig"}).status_code == 409
+                        json={"name": "Paul"}).status_code == 409
     assert client.patch("/api/persons/99", json={"name": "x"}).status_code == 404
 
 
 def test_temperature_offset_comes_from_the_person(client):
-    # 8–14 °C average 11; Kerstin feels it as 6 °C, where a warmth-2 jacket is too light.
-    client.patch(f"/api/persons/{KERSTIN}", json={"temp_offset": 5})
-    for owner in (HERWIG, KERSTIN):
+    # 8–14 °C average 11; Anna feels it as 6 °C, where a warmth-2 jacket is too light.
+    client.patch(f"/api/persons/{ANNA}", json={"temp_offset": 5})
+    for owner in (PAUL, ANNA):
         for category in ("top", "bottom", "shoes"):
             seed_garment(category=category, warmth=3, formality=4, owner_id=owner)
         seed_garment(category="outer", warmth=2, formality=4, owner_id=owner)
-    herwig = client.post("/api/suggestions", json={"date": MONDAY}).json()
-    kerstin = client.post("/api/suggestions", json={"date": MONDAY},
-                          headers={"X-Person": str(KERSTIN)}).json()
-    outer = [i for i in herwig["outfits"][0]["items"] if i["role"] == "outer"][0]
+    paul = client.post("/api/suggestions", json={"date": MONDAY}).json()
+    anna = client.post("/api/suggestions", json={"date": MONDAY},
+                          headers={"X-Person": str(ANNA)}).json()
+    outer = [i for i in paul["outfits"][0]["items"] if i["role"] == "outer"][0]
     assert not outer.get("stopgap")
-    # For Kerstin the light jacket is only a stopgap.
-    outer = [i for i in kerstin["outfits"][0]["items"] if i["role"] == "outer"][0]
+    # For Anna the light jacket is only a stopgap.
+    outer = [i for i in anna["outfits"][0]["items"] if i["role"] == "outer"][0]
     assert outer["stopgap"] is True
 
 
@@ -120,10 +120,10 @@ def test_existing_data_is_adopted_by_the_first_name(isolated_settings):
                      " VALUES ('2026-11-20', '1', '[1]', 'worn')")
 
     db.init()
-    persons.ensure_persons(["Herwig", "Kerstin"])
+    persons.ensure_persons(["Paul", "Anna"])
     with db.connect() as conn:
         assert [r["name"] for r in conn.execute("SELECT name FROM person ORDER BY id")] == \
-            ["Herwig", "Kerstin"]
+            ["Paul", "Anna"]
         assert conn.execute("SELECT owner_id FROM garment").fetchone()[0] == 1
         assert tuple(conn.execute(
             "SELECT person_id, chosen_formality FROM day_context").fetchone()) == (1, 2)
@@ -139,7 +139,7 @@ def test_without_configured_names_a_placeholder_is_created(isolated_settings):
 
 def test_profile_colours_come_from_the_muted_palette(client):
     colors = client.get("/api/persons").json()["colors"]
-    herwig = client.get("/api/persons").json()["persons"][0]
-    assert herwig["color"] in colors
-    assert client.patch(f"/api/persons/{HERWIG}", json={"color": colors[2]}).status_code == 200
-    assert client.patch(f"/api/persons/{HERWIG}", json={"color": "#ff00ff"}).status_code == 422
+    paul = client.get("/api/persons").json()["persons"][0]
+    assert paul["color"] in colors
+    assert client.patch(f"/api/persons/{PAUL}", json={"color": colors[2]}).status_code == 200
+    assert client.patch(f"/api/persons/{PAUL}", json={"color": "#ff00ff"}).status_code == 422

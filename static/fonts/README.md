@@ -1,6 +1,7 @@
 # Fonts
 
-Self-hosted so the app makes no requests to a font CDN.
+Self-hosted so the app makes no requests to a font CDN. The licence texts are in
+`OFL-fraunces.txt` and `OFL-manrope.txt`.
 
 | File | Font | Licence | Source |
 |---|---|---|---|

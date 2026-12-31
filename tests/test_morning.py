@@ -8,7 +8,7 @@ from pywebpush import WebPushException
 from app import context, db, morning, persons, webpush
 from app.config import get_settings
 from app.notify import LogNotifier
-from tests.conftest import HERWIG, KERSTIN, seed_garment
+from tests.conftest import ANNA, PAUL, seed_garment
 
 MONDAY_MORNING = dt.datetime(2026, 11, 23, 6, 45, 10)
 BEFORE_MONDAY = dt.datetime(2026, 11, 22, 12, 0)
@@ -31,7 +31,7 @@ def notifier(client, monkeypatch):
     monkeypatch.setattr(persons, "local_now", lambda: BEFORE_MONDAY)
     monkeypatch.setenv("IDRESS_PUBLIC_URL", "https://idress.example")
     get_settings.cache_clear()
-    client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "06:45"})
+    client.patch(f"/api/persons/{PAUL}", json={"morning_at": "06:45"})
     for category in ("top", "bottom", "shoes", "outer"):
         seed_garment(category=category, warmth=3, formality=4, subcategory=f"my {category}")
     return sent
@@ -65,7 +65,7 @@ def gemini(notifier, monkeypatch):
 
     with db.connect() as conn:
         ids = [row["id"] for row in conn.execute(
-            "SELECT id FROM garment WHERE owner_id = ? ORDER BY id", (HERWIG,))]
+            "SELECT id FROM garment WHERE owner_id = ? ORDER BY id", (PAUL,))]
     good = answer([{"garment_ids": ids, "headline": "Navy Monday"}])
     state = {"calls": 0, "replies": []}
 
@@ -116,7 +116,7 @@ def test_gemini_failing_means_one_attempt_per_five_minutes_and_no_push(gemini, n
     assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=2)) == 0
     assert gemini["calls"] == 2  # one attempt, retried once inside (#23)
     assert notifier.sent == []
-    assert "no morning suggestions for Herwig yet" in caplog.text
+    assert "no morning suggestions for Paul yet" in caplog.text
     with db.connect() as conn:
         assert conn.execute("SELECT COUNT(*) FROM suggestion_set").fetchone()[0] == 0
     assert morning.morning_tick(MONDAY_MORNING + dt.timedelta(minutes=5)) == 0
@@ -224,20 +224,20 @@ def test_a_restart_does_not_send_again(notifier, monkeypatch):
 
 def test_nobody_without_a_time(notifier, client):
     assert morning.morning_tick(MONDAY_MORNING - dt.timedelta(minutes=5)) == 0
-    # Kerstin has no time set: never notified.
+    # Anna has no time set: never notified.
     assert notifier.people == []
 
 
 def test_each_person_at_their_own_time(notifier, client):
-    client.patch(f"/api/persons/{KERSTIN}", json={"morning_at": "07:30", "lang": "en"})
+    client.patch(f"/api/persons/{ANNA}", json={"morning_at": "07:30", "lang": "en"})
     for category in ("top", "bottom", "shoes", "outer"):
-        seed_garment(category=category, warmth=3, formality=4, owner_id=KERSTIN,
+        seed_garment(category=category, warmth=3, formality=4, owner_id=ANNA,
                      subcategory=f"her {category}")
 
     assert morning.morning_tick(MONDAY_MORNING) == 1
     assert morning.morning_tick(MONDAY_MORNING.replace(hour=7, minute=31)) == 1
     assert morning.morning_tick(MONDAY_MORNING.replace(hour=8)) == 0
-    assert notifier.people == ["Herwig", "Kerstin"]
+    assert notifier.people == ["Paul", "Anna"]
     assert notifier.sent[1].title == "Today: Business"
     assert "her top" in notifier.sent[1].message and "my top" not in notifier.sent[1].message
 
@@ -267,7 +267,7 @@ def test_the_app_shows_what_was_notified(notifier, client):
 
 # ---------------------------------------------------------- per-device delivery
 
-def add_device(name, person=HERWIG):
+def add_device(name, person=PAUL):
     webpush.save_subscription(f"https://push.example/{name}", "p256dh", "auth", None, person)
 
 
@@ -307,19 +307,19 @@ def test_a_device_added_later_still_gets_the_day(push):
 
 
 def test_one_persons_failure_blocks_nobody_else(push, client, monkeypatch):
-    client.patch(f"/api/persons/{KERSTIN}", json={"morning_at": "06:45"})
+    client.patch(f"/api/persons/{ANNA}", json={"morning_at": "06:45"})
     add_device("his")
-    add_device("hers", KERSTIN)
+    add_device("hers", ANNA)
     for category in ("top", "bottom", "shoes", "outer"):
-        seed_garment(category=category, warmth=3, formality=4, owner_id=KERSTIN)
+        seed_garment(category=category, warmth=3, formality=4, owner_id=ANNA)
     real = morning.load_context
 
-    def broken_for_herwig(day, person):
-        if person["id"] == HERWIG:
+    def broken_for_paul(day, person):
+        if person["id"] == PAUL:
             raise RuntimeError("weather down")
         return real(day, person)
 
-    monkeypatch.setattr(morning, "load_context", broken_for_herwig)
+    monkeypatch.setattr(morning, "load_context", broken_for_paul)
     assert morning.morning_tick(MONDAY_MORNING) == 1
     assert push.calls == ["hers"]
 
@@ -334,7 +334,7 @@ def test_a_stop_during_sending_does_not_lose_the_day(push):
 
 
 def test_grace_window_crosses_midnight(push, client):
-    client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "23:30"})
+    client.patch(f"/api/persons/{PAUL}", json={"morning_at": "23:30"})
     add_device("phone")
     assert morning.morning_due(dt.datetime(2026, 11, 24, 0, 10), "23:30") is True
     assert morning.morning_due(dt.datetime(2026, 11, 24, 2, 30), "23:30") is False
@@ -372,7 +372,7 @@ def test_a_time_saved_after_its_slot_waits_for_the_next_day(push, client, monkey
     add_device("phone")
     saved_at = MONDAY_MORNING.replace(hour=9, minute=30)
     monkeypatch.setattr(persons, "local_now", lambda: saved_at)
-    client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "08:00"})
+    client.patch(f"/api/persons/{PAUL}", json={"morning_at": "08:00"})
     assert morning.morning_tick(saved_at + dt.timedelta(seconds=30)) == 0
     tomorrow = dt.datetime(2026, 11, 24, 8, 0, 5)
     assert morning.morning_tick(tomorrow) == 1
@@ -382,7 +382,7 @@ def test_saving_the_same_time_keeps_the_catch_up(push, client, monkeypatch):
     add_device("phone")
     saved_at = MONDAY_MORNING.replace(hour=8)
     monkeypatch.setattr(persons, "local_now", lambda: saved_at)
-    client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "06:45"})  # unchanged
+    client.patch(f"/api/persons/{PAUL}", json={"morning_at": "06:45"})  # unchanged
     assert morning.morning_tick(saved_at + dt.timedelta(minutes=1)) == 1
 
 

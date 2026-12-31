@@ -71,7 +71,7 @@ def get_settings() -> Settings:
         lon=float(env.get("IDRESS_LON", "16.37")),
         # Tests switch the background worker off and run jobs synchronously.
         run_worker=env.get("IDRESS_WORKER", "1") != "0",
-        # Profiles created at startup, e.g. "Herwig,Kerstin". Personal settings
+        # Profiles created at startup, e.g. "Paul,Anna". Personal settings
         # (temperature offset, morning time, rest days, language) live in the
         # profile and are edited in the app.
         version=_version(),

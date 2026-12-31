@@ -11,7 +11,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends tzdata \
  && rm -rf /var/lib/apt/lists/*
 
-# The same uv version as in .forgejo/workflows.
+# The same uv version as in .forgejo/workflows and .github/workflows.
 COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -27,6 +27,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY app app
 COPY static static
 COPY demo demo
+COPY LICENSE ./
 
 RUN useradd --uid 1000 --create-home idress \
  && mkdir /data && chown idress:idress /data

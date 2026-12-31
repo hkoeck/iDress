@@ -11,7 +11,7 @@ def names(client):
 def test_demo_is_off_by_default(client):
     assert client.get("/api/demo").json() == {"active": False}
     assert client.get("/api/health").json()["demo"] is False
-    assert names(client) == ["Herwig", "Kerstin"]
+    assert names(client) == ["Paul", "Anna"]
 
 
 def test_demo_mode_switches_to_a_separate_world(client, isolated_settings, monkeypatch):
@@ -42,7 +42,7 @@ def test_demo_mode_switches_to_a_separate_world(client, isolated_settings, monke
 
     # The real data is untouched, and comes back when demo mode is off.
     client.post("/api/demo/off")
-    assert names(client) == ["Herwig", "Kerstin"]
+    assert names(client) == ["Paul", "Anna"]
     assert [g["id"] for g in client.get("/api/garments").json()["items"]] == [own]
 
 

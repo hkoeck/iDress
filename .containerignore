@@ -1,8 +1,9 @@
-# Only app/, static/, demo/ and the dependency files go into the image.
+# Only app/, static/, demo/, the licence and the dependency files go into the image.
 *
 !pyproject.toml
 !uv.lock
 !app/
 !static/
 !demo/
+!LICENSE
 **/__pycache__

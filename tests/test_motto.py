@@ -11,7 +11,7 @@ from app import compose, db, morning, outfits, persons
 from app.compose import GeminiComposer, build_prompt
 from app.notify import LogNotifier
 from app.suggest import Conditions
-from tests.conftest import HERWIG, KERSTIN, MONDAY, seed_garment
+from tests.conftest import ANNA, MONDAY, PAUL, seed_garment
 
 FIXTURES = Path(__file__).parent / "fixtures"
 RECORDED = json.loads((FIXTURES / "gemini_compose.json").read_text())
@@ -77,7 +77,7 @@ def test_motto_and_level_do_not_overwrite_each_other(client):
 def test_motto_is_per_person(client):
     date = day(0)
     client.patch("/api/context", json={"date": date, "motto": "80s"})
-    other = client.get(f"/api/context?date={date}", headers={"X-Person": str(KERSTIN)}).json()
+    other = client.get(f"/api/context?date={date}", headers={"X-Person": str(ANNA)}).json()
     assert other["motto"] == ""
 
 
@@ -136,13 +136,13 @@ def test_morning_job_uses_the_motto_set_the_day_before(client, mottos, monkeypat
     monkeypatch.setattr(morning, "get_notifier", lambda: sent)
     monkeypatch.setattr(morning, "_last_failure", {})
     monkeypatch.setattr(persons, "local_now", lambda: dt.datetime(2026, 11, 22, 20, 0))
-    client.patch(f"/api/persons/{HERWIG}", json={"morning_at": "06:45"})
+    client.patch(f"/api/persons/{PAUL}", json={"morning_at": "06:45"})
     for category in ("top", "bottom", "shoes", "outer"):
         seed_garment(category=category, warmth=3, formality=4)
     client.get(f"/api/context?date={MONDAY}")
     with db.connect() as conn:
         conn.execute("UPDATE day_context SET motto = '80s' WHERE date = ? AND person_id = ?",
-                     (MONDAY, HERWIG))
+                     (MONDAY, PAUL))
 
     assert morning.morning_tick(dt.datetime(2026, 11, 23, 6, 45, 10)) == 1
     assert mottos == ["80s"]

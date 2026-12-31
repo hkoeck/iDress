@@ -6,7 +6,7 @@ import pytest
 
 from app import gaps
 from app.gaps import find_gaps
-from tests.conftest import KERSTIN, seed_garment
+from tests.conftest import ANNA, seed_garment
 
 BASE = {"status": "active", "extract_state": "done", "water_resistant": False, "colors": [],
         "pattern": "solid", "season_tags": [], "wear_count": 0, "formality": 3, "materials": [],
@@ -118,7 +118,7 @@ def test_hiding_a_hint(client, monkeypatch):
     assert ask() == ([], [key])
     # Only for this person, and it can be taken back.
     others = client.get("/api/persons").json()["persons"]
-    assert next(p for p in others if p["id"] == KERSTIN)["hidden_gaps"] == []
+    assert next(p for p in others if p["id"] == ANNA)["hidden_gaps"] == []
     client.put("/api/gaps/hidden", json={"key": key, "hidden": False})
     assert ask() == ([key], [])
 

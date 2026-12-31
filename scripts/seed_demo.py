@@ -1,4 +1,4 @@
-"""Fill a running iDress with a demo wardrobe for Herwig and Kerstin.
+"""Fill a running iDress with a demo wardrobe for Paul and Anna.
 
 Usage:
     uv run python -I scripts/fetch_samples.py           # once, into samples/
@@ -21,7 +21,7 @@ import httpx
 ROOT = Path(__file__).resolve().parent.parent
 
 WARDROBES = {
-    "Herwig": [
+    "Paul": [
         # tops
         "tshirt-white", "tshirt-green", "polo-white-hanger", "shirt-white", "shirt-pink-folded",
         "shirt-navy-hanging", "shirt-green-packaged", "shirt-checked-flannel", "sweater-cream",
@@ -41,7 +41,7 @@ WARDROBES = {
         "belt-black", "belt-brown", "scarf-striped", "scarf-checked", "beanie-knit",
         "beanie-striped", "tie-beige-striped", "tie-brown-striped", "gloves-leather",
     ],
-    "Kerstin": [
+    "Anna": [
         # tops
         "tshirt-white-heart", "tshirt-white-print", "tshirt-black-print", "blouse-cream",
         "blouse-dark-worn", "blouse-turquoise-worn", "sweater-worn-model",
@@ -66,8 +66,8 @@ WARDROBES = {
     ],
 }
 UNREVIEWED = 4      # left unconfirmed per person, for the review queue
-FAVOURITES = {"Herwig": ["shirt-navy-hanging", "overcoat-navy", "chelsea-boot-suede"],
-              "Kerstin": ["dress-red-worn", "coat-pink-hanger", "booties-suede"]}
+FAVOURITES = {"Paul": ["shirt-navy-hanging", "overcoat-navy", "chelsea-boot-suede"],
+              "Anna": ["dress-red-worn", "coat-pink-hanger", "booties-suede"]}
 
 
 def ensure_person(client: httpx.Client, name: str) -> int:

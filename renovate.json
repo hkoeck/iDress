@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Weekly dependency updates, run by .forgejo/workflows/renovate.yml. The github-actions manager stays off: actions run as host steps on the server, so their versions are only changed by hand.",
+  "description": "Weekly dependency updates, run by .forgejo/workflows/renovate.yml. The github-actions manager stays off: actions run as host steps on the server in the Forgejo workflows, so their versions are only changed by hand.",
   "extends": ["config:recommended"],
   "enabledManagers": ["pep621", "dockerfile", "custom.regex"],
   "dependencyDashboard": { "enabled": false },
@@ -19,7 +19,7 @@
     {
       "customType": "regex",
       "description": "Python image of the test containers, the same as in Containerfile",
-      "managerFilePatterns": ["/^\\.forgejo/workflows/.+\\.yml$/"],
+      "managerFilePatterns": ["/^\\.(forgejo|github)/workflows/.+\\.yml$/"],
       "matchStrings": ["docker\\.io/library/python:(?<currentValue>[\\w.-]+)"],
       "depNameTemplate": "docker.io/library/python",
       "datasourceTemplate": "docker"
@@ -27,7 +27,7 @@
     {
       "customType": "regex",
       "description": "uv of the test containers, the same as in Containerfile",
-      "managerFilePatterns": ["/^\\.forgejo/workflows/.+\\.yml$/"],
+      "managerFilePatterns": ["/^\\.(forgejo|github)/workflows/.+\\.yml$/"],
       "matchStrings": ["uv==(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "depNameTemplate": "ghcr.io/astral-sh/uv",
       "datasourceTemplate": "docker"

@@ -7,7 +7,7 @@ from app import style as style_module
 from app.compose import build_prompt
 from app.config import get_settings
 from app.suggest import Conditions, compose_heuristic, style_rank
-from tests.conftest import HERWIG, KERSTIN, MONDAY, seed_garment
+from tests.conftest import ANNA, MONDAY, PAUL, seed_garment
 
 STYLE = {"styles": ["classic", "minimal"], "colors_like": ["navy"], "colors_avoid": ["pink"],
          "patterns_avoid": ["printed"], "notes": "kein Sakko ohne Anlass"}
@@ -15,10 +15,10 @@ COND = Conditions(temperature=12, wet=False, level=3, season="autumn")
 
 
 def test_style_is_saved_per_person(client):
-    saved = client.patch(f"/api/persons/{HERWIG}", json={"style": STYLE}).json()
+    saved = client.patch(f"/api/persons/{PAUL}", json={"style": STYLE}).json()
     assert saved["style"] == STYLE
-    kerstin = client.get("/api/persons").json()["persons"][1]
-    assert kerstin["style"]["styles"] == []
+    anna = client.get("/api/persons").json()["persons"][1]
+    assert anna["style"]["styles"] == []
 
 
 @pytest.mark.parametrize("bad", [
@@ -26,7 +26,7 @@ def test_style_is_saved_per_person(client):
     {"notes": "x" * 501}, {"styles": ["classic", "minimal", "casual", "sporty", "elegant"]},
 ])
 def test_style_values_are_validated(client, bad):
-    assert client.patch(f"/api/persons/{HERWIG}", json={"style": bad}).status_code == 422
+    assert client.patch(f"/api/persons/{PAUL}", json={"style": bad}).status_code == 422
 
 
 def test_favourite_flag(client):
@@ -74,7 +74,7 @@ def test_style_goes_into_the_prompt():
 def test_style_suggestion_from_feedback(client, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     get_settings.cache_clear()
-    assert client.post(f"/api/persons/{HERWIG}/style/suggest").status_code == 409  # no feedback
+    assert client.post(f"/api/persons/{PAUL}/style/suggest").status_code == 409  # no feedback
 
     ids = [seed_garment(category=c, subcategory=f"my {c}") for c in ("top", "bottom", "shoes")]
     client.post("/api/suggestions/feedback", json={
@@ -90,22 +90,22 @@ def test_style_suggestion_from_feedback(client, monkeypatch):
                               json={"candidates": [{"content": {"parts": [{"text": text}]}}]})
 
     monkeypatch.setattr(style_module.httpx, "post", fake_post)
-    proposal = client.post(f"/api/persons/{HERWIG}/style/suggest").json()
+    proposal = client.post(f"/api/persons/{PAUL}/style/suggest").json()
     assert proposal == answer
     assert '"zu bunt"' in prompts[0] and "my top" in prompts[0]
     # Only a proposal: nothing is saved.
     assert client.get("/api/persons").json()["persons"][0]["style"]["styles"] == []
 
     # Empty fields of a proposal keep what the person already set.
-    client.patch(f"/api/persons/{HERWIG}", json={"style": {"colors_like": ["navy"], "notes": "x"}})
+    client.patch(f"/api/persons/{PAUL}", json={"style": {"colors_like": ["navy"], "notes": "x"}})
     answer.update(notes="", colors_like=[])
-    merged = client.post(f"/api/persons/{HERWIG}/style/suggest").json()
+    merged = client.post(f"/api/persons/{PAUL}/style/suggest").json()
     assert merged["colors_like"] == ["navy"] and merged["notes"] == "x"
     assert merged["styles"] == ["minimal"]
 
 
 def test_style_suggestion_needs_a_key(client):
-    assert client.post(f"/api/persons/{KERSTIN}/style/suggest").status_code == 409
+    assert client.post(f"/api/persons/{ANNA}/style/suggest").status_code == 409
     assert client.post("/api/persons/99/style/suggest").status_code == 404
 
 
@@ -115,7 +115,7 @@ def test_api_suggestions_use_the_style(client):
     pink = seed_garment(category="top", warmth=3, formality=4,
                         colors=[{"name": "pink", "hex": "#ff69b4"}])
     fav = seed_garment(category="top", warmth=3, formality=4, favorite=1)
-    client.patch(f"/api/persons/{HERWIG}", json={"style": STYLE})
+    client.patch(f"/api/persons/{PAUL}", json={"style": STYLE})
     body = client.post("/api/suggestions", json={"date": MONDAY}).json()
     tops = [i["id"] for o in body["outfits"] for i in o["items"] if i["role"] == "top"]
     assert tops[0] == fav and tops[-1] == pink

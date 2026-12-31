@@ -13,7 +13,7 @@ WEATHER = {
     "source": "test",
 }
 
-HERWIG, KERSTIN = 1, 2
+PAUL, ANNA = 1, 2
 
 # A Monday, so the mocked work calendar applies.
 MONDAY = "2026-11-23"
@@ -26,7 +26,7 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("IDRESS_EXTRACTOR", "fake")
     monkeypatch.setenv("IDRESS_WORKER", "0")
     monkeypatch.setenv("IDRESS_RETRY_BASE_S", "0")
-    monkeypatch.setenv("IDRESS_PERSONS", "Herwig,Kerstin")
+    monkeypatch.setenv("IDRESS_PERSONS", "Paul,Anna")
     for name in ("GEMINI_API_KEY", "GEMINI_MODEL", "GEMINI_COMPOSE_MODEL", "IDRESS_COMPOSER",
                  "IDRESS_NOTIFIER", "IDRESS_PUBLIC_URL", "IDRESS_VAPID_SUBJECT",
                  "IDRESS_SEED_REQUEST", "NTFY_URL", "NTFY_TOPIC", "NTFY_USER", "NTFY_PASSWORD"):
@@ -53,10 +53,10 @@ def weather_calls(monkeypatch):
 def client(weather_calls):
     from app.main import app
 
-    # Requests are made as Herwig (person 1) unless a test says otherwise.
-    with TestClient(app, headers={"X-Person": str(HERWIG)}) as test_client:
+    # Requests are made as Paul (person 1) unless a test says otherwise.
+    with TestClient(app, headers={"X-Person": str(PAUL)}) as test_client:
         # In tests, workdays are business (4) for both profiles.
-        for person in (HERWIG, KERSTIN):
+        for person in (PAUL, ANNA):
             test_client.patch(f"/api/persons/{person}", json={"weekday_level": 4})
         yield test_client
 
@@ -84,7 +84,7 @@ def seed_garment(**fields) -> int:
         "warmth": 3, "formality": 3, "status": "active", "extract_state": "done",
         "colors": db.dumps([{"name": "blue", "hex": "#2040a0"}]),
         "season_tags": db.dumps([]), "photo_path": "x.jpg", "thumb_path": "x_thumb.jpg",
-        "owner_id": HERWIG,
+        "owner_id": PAUL,
     }
     row.update(fields)
     for key in ("colors", "season_tags", "materials"):

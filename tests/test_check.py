@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app import check, db
-from tests.conftest import HERWIG, KERSTIN, jpeg_bytes, seed_garment, upload
+from tests.conftest import ANNA, PAUL, jpeg_bytes, seed_garment, upload
 
 
 def photo(name: str, color=(30, 60, 160)) -> str:
@@ -47,7 +47,7 @@ def test_a_photo_can_be_added_again_on_purpose(client):
 
 def test_another_person_or_a_retired_piece_is_no_duplicate(client):
     first = upload(client)
-    upload(client, person=KERSTIN)
+    upload(client, person=ANNA)
     client.patch(f"/api/garments/{first}", json={"status": "retired"})
     upload(client)
 
@@ -99,7 +99,7 @@ def test_a_warmth_the_wearer_set_is_not_questioned(client):
 
 
 def test_only_the_own_pieces_can_be_kept(client):
-    other = garment("rain jacket", owner_id=KERSTIN)
+    other = garment("rain jacket", owner_id=ANNA)
     client.put("/api/check/kept", json={"garment_ids": [other], "warmth": 2})
     assert client.get(f"/api/garments/{other}").json()["kept"] == {}
 
@@ -148,4 +148,4 @@ def test_gemini_down_is_said_and_changes_nothing(client, gemini):
     answer = client.post("/api/check/warmth", params={"part": 0})
     assert answer.status_code == 503 and answer.json()["detail"]["compose_error"] == "HTTP 429"
     assert client.get(f"/api/garments/{a}").json()["warmth"] == 3
-    assert client.get(f"/api/garments/{a}").json()["owner_id"] == HERWIG
+    assert client.get(f"/api/garments/{a}").json()["owner_id"] == PAUL

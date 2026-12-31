@@ -1,0 +1,83 @@
+# Public image: on a tag X.Y.Z, test, build the image and push it to ghcr.io,
+# then start it the way the README tells a stranger to. Runs on GitHub, where the
+# tag arrives through the push mirror. Forgejo ignores this directory, because
+# .forgejo/workflows exists; its own release.yml fills the Forgejo registry.
+# Can be re-run by hand for an existing tag.
+name: release
+
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing tag to build, e.g. 0.1.24"
+        required: true
+
+permissions: {}
+
+env:
+  IMAGE: ghcr.io/hkoeck/idress
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - name: tag matches the version in pyproject.toml
+        run: |
+          echo "$TAG" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not X.Y.Z: $TAG"; exit 1; }
+          grep -q "^version = \"$TAG\"$" pyproject.toml || { echo "pyproject.toml is not at $TAG"; exit 1; }
+
+      - name: ruff and pytest
+        run: |
+          podman run --rm -v "$PWD":/src:Z -w /src docker.io/library/python:3.15.2-slim \
+            sh -c 'pip install --quiet uv==0.14.0 && uv sync --frozen && uv run ruff check && uv run pytest -q'
+
+      - name: build
+        run: |
+          podman build --format docker \
+            --label org.opencontainers.image.version="$TAG" \
+            --label org.opencontainers.image.revision="$(git rev-parse HEAD)" \
+            --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" \
+            -t "$IMAGE:$TAG" .
+
+      - name: push
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GHCR_TOKEN" | podman login --username "${{ github.actor }}" --password-stdin ghcr.io
+          podman push --digestfile digest "$IMAGE:$TAG"
+          echo "pushed $IMAGE:$TAG @ $(cat digest)"
+          podman logout ghcr.io
+
+  # A fresh machine without a login or a checkout: only the steps in the README,
+  # with the stand-in extraction because there is no Gemini key here.
+  try-it:
+    needs: image
+    runs-on: ubuntu-latest
+    steps:
+      - name: start the image as in the README
+        run: |
+          curl -fL -o idress.env "https://raw.githubusercontent.com/${{ github.repository }}/$TAG/deploy/idress.env.example"
+          sed -i 's/=gemini$/=fake/' idress.env
+          podman run -d --name idress -p 127.0.0.1:8099:8099 -v idress-data:/data \
+            --env-file idress.env "$IMAGE:$TAG"
+      - name: health check and demo wardrobe
+        run: |
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8099/api/health
+          curl -fsS -c cookies -X POST http://localhost:8099/api/demo/on
+          count=$(curl -fsS -b cookies -H 'X-Person: 1' http://localhost:8099/api/garments | jq '.items | length')
+          echo "demo garments: $count"
+          [ "$count" -gt 0 ]
+      - name: log of the app
+        if: failure()
+        run: podman logs idress

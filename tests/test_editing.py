@@ -2,7 +2,7 @@ import io
 
 from PIL import Image
 
-from tests.conftest import KERSTIN, MONDAY, jpeg_bytes, seed_garment, upload
+from tests.conftest import ANNA, MONDAY, jpeg_bytes, seed_garment, upload
 
 ATTRS = {"category": "top", "subcategory": "Leinenhemd",
          "colors": [{"name": "Weiß", "hex": "#ffffff"}], "pattern": "solid",
@@ -20,7 +20,7 @@ def test_every_attribute_can_be_edited(client):
     body = {
         "colors": [{"name": "Dunkelblau", "hex": "#1a2b4c"}, {"name": "Weiß", "hex": "#fff"}],
         "materials": ["Wolle", "Kaschmir"], "season_tags": ["autumn", "winter"],
-        "status": "retired", "owner_id": KERSTIN, "category": "outer", "pattern": "checked",
+        "status": "retired", "owner_id": ANNA, "category": "outer", "pattern": "checked",
         "subcategory": "Mantel", "warmth": 5, "formality": 4, "water_resistant": True,
         "layerable": False, "user_notes": "vom Schneider",
     }

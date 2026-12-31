@@ -195,11 +195,6 @@ the day that is sent, and the UI says so.
 
 ## Production
 
-One container on the homeserver behind Traefik and Authelia, with `/data` as
-the only volume (SQLite, photos, VAPID key). A tag `X.Y.Z` makes Forgejo Actions
-test, build and push the image to the Forgejo registry; the homeserver pins the
-tag. The service itself (role `idress`, image pin, backups, secrets) lives in
-the homeserver repos and is changed only through a ticket there
-(`/issue-create homeserver`). Two constraints for that side: secrets go in via
-`env_file`, because systemd `Environment=` splits JSON values; and a backup
-must take a consistent SQLite dump, never a copy of the live file.
+One container behind a reverse proxy that does the login, with `/data` as the
+only volume (SQLite, photos, VAPID key). Releases and the author's own
+instance: [docs/operations.md](docs/operations.md).
