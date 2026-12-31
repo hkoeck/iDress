@@ -24,7 +24,6 @@ def test_weekday_uses_the_persons_workday_level(client):
     assert ctx["chosen_formality"] == 4
     assert ctx["derived_reason"] == "reason.weekday"
     assert ctx["overridden_at"] is None
-    assert ctx["events"] == []
 
 
 def test_changing_the_profile_level_updates_upcoming_days(client):
@@ -61,19 +60,11 @@ def test_override_rejects_levels_outside_the_scale(client):
         assert response.status_code == 422
 
 
-def test_derive_formality_defaults_and_events():
+def test_derive_formality_takes_the_usual_level():
     monday = dt.date.fromisoformat(MONDAY)
     saturday = dt.date.fromisoformat("2026-11-21")
-    assert context.derive_formality(monday, [], 3, 2) == (3, "reason.weekday", {})
-    assert context.derive_formality(saturday, [], 3, 2) == (2, "reason.weekend", {})
-
-    # Events (for a future calendar) can only raise the level.
-    events = [{"calendar": "Private", "title": "Wedding of Anna", "start": "14:00"}]
-    assert context.derive_formality(saturday, events, 3, 2) == \
-        (5, "reason.keyword", {"time": "14:00"})
-    events = [{"calendar": "Work", "title": "Client pitch", "start": "09:00", "external": True}]
-    assert context.derive_formality(monday, events, 3, 2)[0] == 4
-    assert context.derive_formality(monday, events, 5, 2)[0] == 5
+    assert context.derive_formality(monday, 3, 2) == (3, "reason.weekday")
+    assert context.derive_formality(saturday, 3, 2) == (2, "reason.weekend")
 
 
 def test_suggestions_with_an_empty_wardrobe(client):

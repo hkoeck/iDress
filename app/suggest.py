@@ -1,6 +1,6 @@
 """Outfit suggestions, stage 1 and the rule-based composer behind `fake`.
 
-Stage 1 (plan §7) filters the wardrobe with hard rules in Python: weather,
+Stage 1 filters the wardrobe with hard rules in Python: weather,
 dress-code level, status. Stage 2 composes outfits from the candidates: Gemini
 in production. The rule-based composer here serves the `fake` composer (tests,
 development, preview) and tells whether a complete outfit is possible at all;

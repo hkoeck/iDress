@@ -1,11 +1,10 @@
-"""Day context: weather, events, derived dress-code level.
+"""Day context: weather and derived dress-code level.
 
-No calendar is connected yet (CalDAV is deferred, see DESIGN.md); the level
-starts from each person's usual workday or weekend level. Weather comes from
+The level is each person's usual workday or weekend level. Weather comes from
 Open-Meteo, with mock values as a fallback when there is no network.
 
-Nothing in this module returns display texts: reasons are keys plus
-parameters, weather codes stay codes. The frontend translates (static/i18n.js).
+Nothing in this module returns display texts: reasons are keys, weather codes
+stay codes. The frontend translates (static/i18n.js).
 """
 
 import datetime as dt
@@ -15,23 +14,6 @@ import httpx
 from .config import get_settings
 
 FORMALITY_LEVELS = [1, 2, 3, 4, 5]
-
-# Keyword -> minimum level, German and English. Coarse on purpose: a correction
-# costs one tap and records itself (plan §6.1).
-KEYWORDS = {
-    5: ["hochzeit", "gala", "premiere", "taufe", "begräbnis", "oper",
-        "wedding", "funeral", "ceremony", "opera"],
-    4: ["kunde", "kundentermin", "präsentation", "vorstand", "interview",
-        "notar", "bank", "beirat", "audit", "pitch",
-        "client", "board", "presentation", "notary"],
-    3: ["meeting", "jour fixe", "workshop", "schulung", "standup", "review",
-        "training session", "sync", "1:1"],
-    2: ["urlaub", "frei", "einkaufen", "kino", "spaziergang",
-        "holiday", "vacation", "groceries", "cinema", "walk"],
-    1: ["home office", "homeoffice", "remote", "wfh"],
-}
-
-WORK_CALENDARS = {"arbeit", "work", "büro", "office", "business"}
 
 # Open-Meteo weather code -> icon id in the SVG sprite. The frontend derives the
 # label from the code.
@@ -107,38 +89,13 @@ def season_for(date: dt.date) -> str:
             9: "autumn", 10: "autumn", 11: "autumn"}[date.month]
 
 
-def derive_formality(date: dt.date, events: list[dict], weekday_level: int = 3,
-                     weekend_level: int = 2) -> tuple[int, str, dict]:
-    """Rule-based dress-code level.
+def derive_formality(date: dt.date, weekday_level: int = 3,
+                     weekend_level: int = 2) -> tuple[int, str]:
+    """The person's usual dress-code level for a workday or a weekend day.
 
-    Starts from the person's usual level for workdays or weekends; calendar
-    events can only raise it. Returns the level, a reason key and its
-    parameters rather than a finished sentence, so the UI can phrase it in any
-    language.
+    Returns the level and a reason key rather than a finished sentence, so the
+    UI can phrase it in any language. A correction costs one tap and records itself.
     """
-    is_weekend = date.weekday() >= 5
-    level = weekend_level if is_weekend else weekday_level
-    reason_key = "reason.weekend" if is_weekend else "reason.weekday"
-    reason_args: dict = {}
-
-    for event in events:
-        title = event.get("title", "").lower()
-        calendar = event.get("calendar", "")
-
-        if calendar.lower() in WORK_CALENDARS and level < 3:
-            level = 3
-            reason_key = "reason.work_calendar"
-            reason_args = {"calendar": calendar, "time": event["start"]}
-
-        if event.get("external") and level < 4:
-            level = 4
-            reason_key = "reason.external"
-            reason_args = {"time": event["start"]}
-
-        for keyword_level, words in KEYWORDS.items():
-            if keyword_level > level and any(word in title for word in words):
-                level = keyword_level
-                reason_key = "reason.keyword"
-                reason_args = {"time": event["start"]}
-
-    return level, reason_key, reason_args
+    if date.weekday() >= 5:
+        return weekend_level, "reason.weekend"
+    return weekday_level, "reason.weekday"

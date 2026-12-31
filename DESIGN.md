@@ -24,7 +24,7 @@ reads the photos and composes the outfits.
 | Auth | **Authelia ForwardAuth** in front of everything | A PWA is a browser context, so session cookies work. No token of its own and no bypass on `/api/*`. |
 | Profiles | **Persons without accounts**: whoever holds the phone picks the profile, each device remembers it, every request names the person (`X-Person`) | Two people share one installation. Every garment has exactly one owner, nothing is shared. Personal settings (temperature offset, morning time, rest days, language, style) live in the profile; env holds server settings only. |
 | Weather | **Open-Meteo**, feels-like temperature of 7:00 to 21:00 | Free, no key. Frost and rain of the night once put rain boots into a sunny Sunday. |
-| Calendar | **Deferred**; the dress-code control covers it by hand | When it comes: CalDAV against iCloud, server-side, because browsers have no calendar API and EventKit only sees the device while the app is open. Fallback: an ICS subscription. |
+| Calendar | **None**; the usual level for workdays and weekends plus the dress-code control cover it | One tap corrects the level. Browsers have no calendar API, so a connection would need CalDAV on the server. |
 | Notifications | **Web Push from the PWA** (VAPID, `pywebpush`); `ntfy` and `log` stay as alternatives | The push comes from iDress with its own icon and opens the app. Needs iOS ≥ 16.4, HTTPS and the app on the home screen. |
 | Background removal | **Not now** | `rembg` needs `onnxruntime`, which has no Python 3.15 wheels; Gemini image models need billing (no free-tier quota on the key). Cut-outs come back when one of these changes; until then uniform tiles and manual cropping. |
 | Embeddings | **None** | Gemini reasons over extracted attributes. Visual similarity and duplicate detection are not problems yet; no speculative column. |
@@ -190,8 +190,7 @@ without anyone seeing it in the code.
 ## Privacy
 
 Gemini gets abstracted context: temperatures, rain, dress-code level, season.
-Calendar titles never leave the house. The motto is the only free text about
-the day that is sent, and the UI says so.
+The motto is the only free text about the day that is sent, and the UI says so.
 
 ## Production
 

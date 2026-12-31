@@ -15,7 +15,7 @@ WEATHER = {
 
 PAUL, ANNA = 1, 2
 
-# A Monday, so the mocked work calendar applies.
+# A Monday, so the workday level applies.
 MONDAY = "2026-11-23"
 
 

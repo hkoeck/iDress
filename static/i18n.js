@@ -13,11 +13,7 @@ const STRINGS = {
     "tab.wardrobe": "Garderobe",
     "tab.scan": "Scannen",
 
-    "today.dresscode": "Dresscode",
-    "today.suggestions": "Vorschläge",
     "today.context_error": "Kontext nicht ladbar: {error}",
-    "today.weather_meta": "{label} · {rain}% Regen · Wind {wind} km/h",
-    "today.weather_source": "{season} · Quelle: {source}",
 
     "dresscode.suggested": "Vorgeschlagen anhand: {reason}",
     "dresscode.overridden": "Von dir geändert — vorgeschlagen war <strong>{level}</strong> ({reason}).",
@@ -41,13 +37,9 @@ const STRINGS = {
     "formality.short.5": "Festlich",
 
     "reason.weekend": "Wochenende, deine übliche Stufe",
-    "reason.no_events": "keine Termine im Kalender",
     "reason.weekday": "Werktag, deine übliche Stufe",
     "profile.weekday_level": "Werktags meist",
     "profile.weekend_level": "Am Wochenende meist",
-    "reason.work_calendar": "Kalender „{calendar}“, Termin um {time}",
-    "reason.external": "Termin mit externen Teilnehmern um {time}",
-    "reason.keyword": "Stichwort im Termin um {time}",
 
     "outfit.empty_wardrobe": "Noch keine Kleidung erfasst — scanne zuerst ein paar Teile.",
     "outfit.refresh": "Neu",
@@ -127,7 +119,6 @@ const STRINGS = {
     "detail.seasons": "Jahreszeiten",
     "detail.seasons_all": "alle",
     "detail.state": "Zustand",
-    "detail.laundry": "In der Wäsche",
     "detail.worn": "Getragen",
     "detail.worn_times": "{count}×",
     "detail.note": "Notiz",
@@ -245,7 +236,6 @@ const STRINGS = {
     "review.skip": "Überspringen",
     "review.done": "Alles geprüft",
 
-    "settings.title": "Einstellungen",
     "settings.language": "Sprache",
     "settings.push": "Morgen-Benachrichtigung",
     "settings.style": "Design",
@@ -495,11 +485,7 @@ const STRINGS = {
     "tab.wardrobe": "Wardrobe",
     "tab.scan": "Scan",
 
-    "today.dresscode": "Dress code",
-    "today.suggestions": "Suggestions",
     "today.context_error": "Could not load context: {error}",
-    "today.weather_meta": "{label} · {rain}% rain · wind {wind} km/h",
-    "today.weather_source": "{season} · source: {source}",
 
     "dresscode.suggested": "Suggested based on: {reason}",
     "dresscode.overridden": "Changed by you — the suggestion was <strong>{level}</strong> ({reason}).",
@@ -523,13 +509,9 @@ const STRINGS = {
     "formality.short.5": "Formal",
 
     "reason.weekend": "weekend, your usual level",
-    "reason.no_events": "no events in the calendar",
     "reason.weekday": "workday, your usual level",
     "profile.weekday_level": "On workdays usually",
     "profile.weekend_level": "At weekends usually",
-    "reason.work_calendar": "calendar “{calendar}”, event at {time}",
-    "reason.external": "event with external attendees at {time}",
-    "reason.keyword": "keyword in the event at {time}",
 
     "outfit.empty_wardrobe": "No clothes yet — scan a few items first.",
     "outfit.refresh": "New",
@@ -609,7 +591,6 @@ const STRINGS = {
     "detail.seasons": "Seasons",
     "detail.seasons_all": "all",
     "detail.state": "State",
-    "detail.laundry": "In the laundry",
     "detail.worn": "Worn",
     "detail.worn_times": "{count}×",
     "detail.note": "Note",
@@ -727,7 +708,6 @@ const STRINGS = {
     "review.skip": "Skip",
     "review.done": "All reviewed",
 
-    "settings.title": "Settings",
     "settings.language": "Language",
     "settings.push": "Morning notification",
     "settings.style": "Style",

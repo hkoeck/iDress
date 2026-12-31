@@ -141,10 +141,9 @@ export function renderDresscode() {
     pill.onclick = () => chooseFormality(Number(pill.dataset.level));
   });
 
-  const reason = t(ctx.derived_reason, ctx.derived_reason_args || {});
+  const reason = t(ctx.derived_reason);
   const el = $("#dresscode-reason");
   if (ctx.overridden_at) {
-    // The reason can carry text from outside (a calendar name later): escape it.
     el.innerHTML = t("dresscode.overridden", {
       level: escapeHtml(t(`formality.${ctx.derived_formality}`)), reason: escapeHtml(reason),
     }) + ` <button class="link" id="reset-dresscode">${t("dresscode.reset")}</button>`;

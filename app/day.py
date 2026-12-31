@@ -45,15 +45,14 @@ def load_weather(date: dt.date) -> dict:
 
 
 def load_context(date: dt.date, person: dict) -> dict:
-    events: list[dict] = []  # no calendar connected yet
-    derived, reason_key, reason_args = context.derive_formality(
-        date, events, person["weekday_level"], person["weekend_level"])
+    derived, reason_key = context.derive_formality(
+        date, person["weekday_level"], person["weekend_level"])
 
     with db.connect() as conn:
         conn.execute(
             "INSERT OR IGNORE INTO day_context (date, person_id, derived_formality,"
-            " derived_reason, derived_reason_args, chosen_formality) VALUES (?, ?, ?, ?, ?, ?)",
-            (date.isoformat(), person["id"], derived, reason_key, db.dumps(reason_args), derived),
+            " derived_reason, chosen_formality) VALUES (?, ?, ?, ?, ?)",
+            (date.isoformat(), person["id"], derived, reason_key, derived),
         )
         if date >= dt.date.today():
             # Today and later follow the current rules and profile; an override
@@ -61,10 +60,9 @@ def load_context(date: dt.date, person: dict) -> dict:
             # derived and chosen is the learning signal.
             conn.execute(
                 "UPDATE day_context SET derived_formality = ?, derived_reason = ?,"
-                " derived_reason_args = ?, chosen_formality = CASE WHEN overridden_at IS NULL"
+                " chosen_formality = CASE WHEN overridden_at IS NULL"
                 " THEN ? ELSE chosen_formality END WHERE date = ? AND person_id = ?",
-                (derived, reason_key, db.dumps(reason_args), derived, date.isoformat(),
-                 person["id"]),
+                (derived, reason_key, derived, date.isoformat(), person["id"]),
             )
         row = conn.execute(
             "SELECT * FROM day_context WHERE date = ? AND person_id = ?",
@@ -76,8 +74,8 @@ def load_context(date: dt.date, person: dict) -> dict:
     weather["icon"] = context.weather_icon(weather["weather_code"])
     stored["weather_json"] = weather
     stored.pop("notified_at", None)
+    stored.pop("derived_reason_args", None)  # no longer written
     stored["season"] = context.season_for(date)
-    stored["events"] = events
     stored["formality_levels"] = context.FORMALITY_LEVELS
     return stored
 
@@ -98,7 +96,7 @@ def override_context(person: Person, patch: ContextPatch) -> dict:
     with db.connect() as conn:
         if level is not None:
             # derived_formality stays untouched: the difference to
-            # chosen_formality is the learning signal (plan §6.1).
+            # chosen_formality is the learning signal.
             conn.execute(
                 "UPDATE day_context SET chosen_formality = ?,"
                 " overridden_at = CASE WHEN ? = derived_formality THEN NULL"
