@@ -17,7 +17,7 @@ Edit `idress.env`:
 
 ```bash
 podman run -d --name idress -p 127.0.0.1:8099:8099 -v idress-data:/data \
-  --env-file idress.env ghcr.io/hkoeck/idress:0.1.24
+  --env-file idress.env ghcr.io/hkoeck/idress:0.1.25
 ```
 
 Open `http://localhost:8099` on the same machine. The newest version is at the

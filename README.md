@@ -24,7 +24,7 @@ with podman (or docker, with the same options):
 curl -fL -o idress.env https://raw.githubusercontent.com/hkoeck/iDress/main/deploy/idress.env.example
 # edit idress.env: IDRESS_PERSONS, the location and the URL
 podman run -d --name idress -p 127.0.0.1:8099:8099 -v idress-data:/data \
-  --env-file idress.env ghcr.io/hkoeck/idress:0.1.24
+  --env-file idress.env ghcr.io/hkoeck/idress:0.1.25
 ```
 
 Then open `http://localhost:8099`. The app asks for a Gemini API key from

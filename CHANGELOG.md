@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.25 — 2026-12-31
+
+- The Gemini key can be entered in the app: it asks for it on first opening, tests it and stores it. Change or remove it in the settings
+- Without a key the app says so, and photos wait until there is one. Before, they waited forever without a message
+- The demo works without a key, and shows that it is being prepared
+- New setup guide, from the first start to the iPhone: `docs/setup.md`
+
+**Upgrade:** no migration and no configuration changes. `GEMINI_API_KEY` still works and wins over a key entered in the app. `/api/health` has a new field `gemini_key`.
+
 ## 0.1.24 — 2026-12-31
 
 - iDress is free software now, under the AGPL-3.0. The source is at <https://github.com/hkoeck/iDress>, a ready image at `ghcr.io/hkoeck/idress`
