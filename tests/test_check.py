@@ -107,8 +107,9 @@ def test_only_the_own_pieces_can_be_kept(client):
 @pytest.fixture
 def gemini(client, monkeypatch):
     """The real path with Gemini's answers made up; the list records the requests."""
-    settings = type("S", (), {"extractor": "gemini", "gemini_api_key": "k", "gemini_model": "m"})
+    settings = type("S", (), {"extractor": "gemini", "gemini_model": "m"})
     monkeypatch.setattr(check, "get_settings", lambda: settings)
+    monkeypatch.setattr(check.gemini_key, "current", lambda: "k")
     monkeypatch.setattr(check, "RETRY_DELAY_S", 0)
     calls, answers = [], []
 

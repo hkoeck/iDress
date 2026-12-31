@@ -11,6 +11,9 @@ import {
   renderQueue
 } from "/static/js/scan.js";
 import {
+  keyRow, openKeySetup
+} from "/static/js/setup.js";
+import {
   closeSheet
 } from "/static/js/sheet.js";
 import {
@@ -233,6 +236,7 @@ export function openPersonPicker({ firstStart = false } = {}) {
   $("#profile-form")?.addEventListener("submit", saveProfile);
   $("#demo-switch")?.addEventListener("click", () => setDemo(!inDemo()));
   $("#seed-request")?.addEventListener("click", requestSeed);
+  $("#key-change")?.addEventListener("click", () => { host.hidden = true; openKeySetup(); });
   $("#open-style")?.addEventListener("click", () => { host.hidden = true; openStyleEditor(); });
   if (!firstStart && state.person) {
     renderLangSwitch();
@@ -371,6 +375,7 @@ export function renderAppSettings() {
           <span class="muted">${t("demo.mode_hint")}</span></span>
         <button class="switch ${inDemo() ? "is-on" : ""}" id="demo-switch"
                 aria-label="${t("demo.mode")}"></button></div>
+      ${keyRow()}
       <div class="setting-row" id="push-row">
         <span>${t("settings.push")}<br><span class="muted" id="push-hint"></span></span>
         <div class="push-actions" id="push-actions"></div></div>

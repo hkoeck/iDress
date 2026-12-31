@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, Field, ValidationError
 
+from . import gemini_key
 from .extract import API_BASE, response_text
 from .models import gemini_schema
 from .suggest import (
@@ -504,11 +505,11 @@ class FakeComposer:
 
 
 COMPOSERS = ("gemini", "fake")
-_composer: GeminiComposer | FakeComposer | None = None
+_composer: GeminiComposer | None = None
 
 
 def get_composer() -> GeminiComposer | FakeComposer:
-    """One composer per process, so the Gemini answer cache survives requests."""
+    """One Gemini composer per process and key, so its answer cache survives requests."""
     global _composer
     from .config import get_settings
 
@@ -516,9 +517,9 @@ def get_composer() -> GeminiComposer | FakeComposer:
     wanted = settings.composer
     if wanted not in COMPOSERS:
         raise RuntimeError(f"IDRESS_COMPOSER={wanted} is unknown; use gemini or fake")
-    if wanted == "gemini" and not settings.gemini_api_key:
-        raise RuntimeError("IDRESS_COMPOSER=gemini but GEMINI_API_KEY is not set")
-    if _composer is None or _composer.name != wanted:
-        _composer = (GeminiComposer(settings.gemini_api_key, settings.gemini_compose_model)
-                     if wanted == "gemini" else FakeComposer())
+    if wanted == "fake" or gemini_key.stand_in():
+        return FakeComposer()
+    key = gemini_key.require()
+    if _composer is None or _composer.api_key != key:
+        _composer = GeminiComposer(key, settings.gemini_compose_model)
     return _composer

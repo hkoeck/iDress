@@ -11,6 +11,9 @@ import {
   openPersonPicker, renderLangSwitch, renderPush
 } from "/static/js/settings.js";
 import {
+  renderKeyBanner
+} from "/static/js/setup.js";
+import {
   closeSheet
 } from "/static/js/sheet.js";
 import {
@@ -77,6 +80,7 @@ export function relocalize() {
   applyStaticStrings();
   renderTitles();
   renderDemoBanner();
+  renderKeyBanner();
   // The language is switched in the profile window, which stays open.
   if (!$("#person-picker").hidden) openPersonPicker();
   renderLangSwitch();

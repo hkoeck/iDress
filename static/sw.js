@@ -20,6 +20,7 @@ const ASSETS = [
   "/static/js/sheet.js",
   "/static/js/scan.js",
   "/static/js/settings.js",
+  "/static/js/setup.js",
   "/static/i18n.js",
   "/static/manifest.webmanifest",
   "/static/icon-192.png",

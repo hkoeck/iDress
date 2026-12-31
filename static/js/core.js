@@ -64,6 +64,8 @@ const ERRORS = [
   [/^unknown garment|^outfit not among|^no suggestions stored/, "error.gone"],
   [/^a person named|already taken/, "error.person_exists"],
   [/^needs a Gemini key/, "error.no_gemini"],
+  [/^invalid Gemini key/, "error.key_invalid"],
+  [/^Gemini could not check/, "error.key_unchecked"],
   [/^no feedback yet/, "error.no_feedback"],
   [/^no suggestion:/, "error.gemini"],
   [/^image not readable|^empty upload/, "error.photo"],
@@ -142,6 +144,8 @@ export function renderSegmented(el, items, activeValue, onPick) {
 export const inDemo = () => document.cookie.split("; ").includes("idress_demo=1");
 
 export async function setDemo(on) {
+  // The server builds the demo world on first use, which takes a few seconds.
+  if (on) toast(t("demo.preparing"), 30000);
   await api(`/api/demo/${on ? "on" : "off"}`, { method: "POST" });
   location.reload();
 }

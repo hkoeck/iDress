@@ -3,7 +3,7 @@
 The modules: garments (wardrobe API), jobs (extraction worker), day (weather
 and dress code), outfits (suggestions and feedback), gaps (what the wardrobe
 lacks), check (a second look at the stored values), morning (daily
-notification), webpush, persons (profiles).
+notification), webpush, persons (profiles), gemini_key (the key for Gemini).
 """
 
 import hashlib
@@ -13,15 +13,27 @@ from contextlib import asynccontextmanager
 from http.cookies import SimpleCookie
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import basics, check, day, db, demo, gaps, garments, outfits, persons, style, webpush
+from . import (
+    basics,
+    check,
+    day,
+    db,
+    demo,
+    gaps,
+    garments,
+    gemini_key,
+    outfits,
+    persons,
+    style,
+    webpush,
+)
 from .compose import get_composer
 from .config import get_settings
-from .extract import get_extractor
 from .jobs import worker_loop
 from .morning import morning_loop
 
@@ -81,8 +93,14 @@ class DatasetMiddleware:
 
 app = FastAPI(title="iDress", docs_url="/api/docs", lifespan=lifespan)
 app.add_middleware(DatasetMiddleware)
-for module in (persons, style, garments, basics, gaps, check, demo, day, outfits, webpush):
+for module in (gemini_key, persons, style, garments, basics, gaps, check, demo, day, outfits,
+               webpush):
     app.include_router(module.router)
+
+
+@app.exception_handler(gemini_key.MissingKey)
+def missing_key(_request: Request, _exc: gemini_key.MissingKey) -> JSONResponse:
+    return JSONResponse({"detail": "needs a Gemini key"}, status_code=409)
 
 
 @app.get("/api/health")
@@ -90,9 +108,12 @@ def health() -> dict:
     with db.connect() as conn:
         count = conn.execute("SELECT COUNT(*) AS n FROM garment").fetchone()["n"]
     settings = get_settings()
+    key_status = gemini_key.status()
+    # A missing key is a step still to do, not a fault; a wrong setting is one.
+    composer = settings.composer if key_status == "missing" else get_composer().name
     return {"status": "ok", "version": settings.version, "demo": db.current_dataset() == "demo",
             "garments": count,
-            "extractor": get_extractor().name, "composer": get_composer().name,
+            "extractor": settings.extractor, "composer": composer, "gemini_key": key_status,
             "notifier": settings.notifier, "seed_request": settings.seed_request}
 
 

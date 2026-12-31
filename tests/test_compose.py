@@ -202,7 +202,7 @@ def test_mid_layer_rules():
 
 def use_gemini(monkeypatch, handler, calls=None):
     monkeypatch.setenv("IDRESS_COMPOSER", "gemini")
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     get_settings.cache_clear()
     monkeypatch.setattr(compose, "_composer", composer(handler, calls))
 

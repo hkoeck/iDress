@@ -18,7 +18,9 @@ from pathlib import Path
 
 import httpx
 
+from . import gemini_key
 from .config import get_settings
+from .gemini_key import API_BASE
 from .images import dominant_colors
 from .models import Category, GarmentAttributes, gemini_schema
 
@@ -129,7 +131,6 @@ LANG_SUFFIX = {
     "en": "\n\nWrite subcategory, the colour names and materials in English.",
 }
 
-API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 
 class ExtractionError(RuntimeError):
@@ -227,9 +228,6 @@ def _gemini_extractor(key: str, model: str) -> GeminiExtractor:
 
 def get_extractor():
     settings = get_settings()
-    if settings.extractor == "gemini":
-        key = settings.gemini_api_key
-        if not key:
-            raise RuntimeError("IDRESS_EXTRACTOR=gemini but GEMINI_API_KEY is not set")
-        return _gemini_extractor(key, settings.gemini_model)
+    if settings.extractor == "gemini" and not gemini_key.stand_in():
+        return _gemini_extractor(gemini_key.require(), settings.gemini_model)
     return FakeExtractor()

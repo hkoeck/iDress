@@ -20,6 +20,9 @@ import {
   loadPersons, openPersonPicker, renderLangSwitch, renderPush, syncThemeColor
 } from "/static/js/settings.js";
 import {
+  offerKeySetup, renderKeyBanner
+} from "/static/js/setup.js";
+import {
   closeSheet
 } from "/static/js/sheet.js";
 import {
@@ -97,6 +100,8 @@ export function init() {
       extractor: health.extractor, count: health.garments, version: health.version,
     });
     showWhatsNew(health.version, knownDevice);
+    renderKeyBanner();
+    offerKeySetup();
   }).catch(() => {});
 
   $$(".avatar-button").forEach((button) => {

@@ -9,6 +9,7 @@ reading the photos and composing outfits.
 > and photos. Never put it on the internet or a shared network without a login in
 > front, for example a reverse proxy with Authelia, or a VPN.
 
+- **[Setup guide](docs/setup.md)**: from the Gemini key to the app on your iPhone.
 - **[DESIGN.md](DESIGN.md)**: the decisions and the reasons behind them.
 - **[CHANGELOG.md](CHANGELOG.md)**: what changed per release.
 - **[docs/operations.md](docs/operations.md)**: how the author builds, releases
@@ -16,24 +17,24 @@ reading the photos and composing outfits.
 
 ## Run it
 
-Needs podman (or docker, with the same options) and a Gemini API key from
-[Google AI Studio](https://aistudio.google.com/apikey). Gemini gets the photos of
-your clothes and an outline of the day (see "Privacy" in [DESIGN.md](DESIGN.md)).
+Step by step, with HTTPS and a login: [docs/setup.md](docs/setup.md). In short,
+with podman (or docker, with the same options):
 
 ```bash
 curl -fL -o idress.env https://raw.githubusercontent.com/hkoeck/iDress/main/deploy/idress.env.example
-# edit idress.env: GEMINI_API_KEY, IDRESS_PERSONS, the location and the URL
+# edit idress.env: IDRESS_PERSONS, the location and the URL
 podman run -d --name idress -p 127.0.0.1:8099:8099 -v idress-data:/data \
   --env-file idress.env ghcr.io/hkoeck/idress:0.1.24
 ```
 
-Then open `http://localhost:8099`. The newest version is at the top of the
-[changelog](CHANGELOG.md). To look around first, open the demo mode: in the
-profile menu, or with the button in an empty wardrobe. Without a key, set
-`IDRESS_EXTRACTOR` and `IDRESS_COMPOSER` to `fake` in `idress.env`.
+Then open `http://localhost:8099`. The app asks for a Gemini API key from
+[Google AI Studio](https://aistudio.google.com/apikey); the demo works without
+one. Gemini gets the photos of your clothes and an outline of the day (see
+"Privacy" in [DESIGN.md](DESIGN.md)). The newest version is at the top of the
+[changelog](CHANGELOG.md).
 
 One container serves API and PWA on port 8099; all state (SQLite, photos,
-VAPID key) lives in the `/data` volume. It runs as an unprivileged user, sets
+VAPID key, Gemini key) lives in the `/data` volume. It runs as an unprivileged user, sets
 `TZ=Europe/Vienna` (change it with `-e TZ=…`) and has a health check on
 `/api/health`. The command above listens on this machine only; for other devices,
 put a reverse proxy with a login in front (the app trusts its forwarded headers).
@@ -51,7 +52,7 @@ to each profile and are edited in the app.
 | `IDRESS_DATA_DIR` | `./data` | SQLite file and photos |
 | `IDRESS_PERSONS` | – | profiles created at startup, e.g. `Paul,Anna` |
 | `IDRESS_EXTRACTOR` | `fake` | `fake` or `gemini` |
-| `GEMINI_API_KEY` | – | AI Studio key |
+| `GEMINI_API_KEY` | – | AI Studio key; wins over a key entered in the app |
 | `GEMINI_MODEL` | `gemini-flash-lite-latest` | model for extraction |
 | `IDRESS_COMPOSER` | `fake` | `gemini` for outfit composition; `fake` (rule-based) for tests, development and preview |
 | `GEMINI_COMPOSE_MODEL` | `GEMINI_MODEL` | model for composition |
@@ -134,6 +135,7 @@ app/models.py      Pydantic models: garment attributes, patches, style profile
 app/persons.py     profiles; every request names the person (X-Person)
 app/garments.py    wardrobe API: upload, edit, photos, history
 app/jobs.py        background extraction worker
+app/gemini_key.py  the Gemini key: from the environment or entered in the app
 app/extract.py     attribute extraction: provider fake | gemini
 app/images.py      HEIC/EXIF/resize/thumbnail, rotate/crop, colour keys
 app/day.py         household weather and each person's dress code
@@ -148,7 +150,7 @@ app/morning.py     daily set prepared ahead, then the notification per person
 app/notify.py      notifiers: log, ntfy; app/webpush.py: Web Push
 static/js/         PWA as native ES modules (no build step):
                    app (entry), core (state, api, helpers), nav, today,
-                   wardrobe, check, sheet, scan, settings
+                   wardrobe, check, sheet, scan, settings, setup
 static/i18n.js     German and English texts
 static/app.css     two styles (Atelier, Studio) as design tokens
 scripts/           sample photos, expected attributes, extraction and suggestion eval

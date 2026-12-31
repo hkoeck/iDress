@@ -20,7 +20,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 
-from . import db
+from . import db, gemini_key
 from .compose import failure_reason
 from .config import get_settings
 from .extract import API_BASE, response_text
@@ -201,9 +201,10 @@ def check_warmth(person: Person, part: int = Query(ge=0),
         return {"proposals": []}  # the wardrobe got smaller in the meantime
     garments = planned[part][1]
     settings = get_settings()
-    if settings.extractor == "gemini":
+    if settings.extractor == "gemini" and not gemini_key.stand_in():
+        key = gemini_key.require()
         try:
-            judged = judge(garments, db.photo_dir(), settings.gemini_api_key,
+            judged = judge(garments, db.photo_dir(), key,
                            settings.gemini_model, _client())
         except (httpx.HTTPError, ValidationError, ValueError, RuntimeError) as exc:
             log.warning("second look failed: %s", exc)

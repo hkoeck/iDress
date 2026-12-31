@@ -10,7 +10,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import ValidationError
 
-from . import db
+from . import db, gemini_key
 from .config import get_settings
 from .extract import API_BASE, response_text
 from .models import COLOR_KEYS, REJECT_REASONS, STYLE_KEYS, StyleProfile, gemini_schema
@@ -76,8 +76,7 @@ def suggest_style(person_id: int) -> dict:
     if person is None:
         raise HTTPException(404, "unknown person")
     settings = get_settings()
-    if not settings.gemini_api_key:
-        raise HTTPException(409, "needs a Gemini key")
+    key = gemini_key.require()
     facts = evidence(person_id)
     if not facts:
         raise HTTPException(409, "no feedback yet; mark a few outfits first")
@@ -94,7 +93,7 @@ def suggest_style(person_id: int) -> dict:
                   "generationConfig": {"responseMimeType": "application/json",
                                        "responseSchema": gemini_schema(StyleProfile),
                                        "temperature": 0.3}},
-            headers={"x-goog-api-key": settings.gemini_api_key}, timeout=45,
+            headers={"x-goog-api-key": key}, timeout=45,
         )
         response.raise_for_status()
         proposal = StyleProfile.model_validate_json(response_text(response.json()))

@@ -39,9 +39,11 @@ def test_server_messages_a_wearer_sees_are_translated():
     pairs = re.findall(r"\[/(.+)/, \"(error\.\w+)\"\]", core)
     assert pairs and {key for _, key in pairs} <= set(keys("de"))
     source = "".join((root / "app" / f"{name}.py").read_text()
-                     for name in ("outfits", "persons", "style", "compose", "suggest"))
+                     for name in ("outfits", "persons", "main", "gemini_key", "compose", "suggest",
+                               "style"))
     for message in ("no complete outfit with this garment", "garment is not available",
                     "not needed for today's weather and dress code", "needs a Gemini key",
+                    "invalid Gemini key", "Gemini could not check the key",
                     "a person named ", "no feedback yet", "needs exactly one ",
                     "legwear without a skirt or dress", "two tops of the same warmth"):
         assert message in source, message

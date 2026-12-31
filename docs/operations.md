@@ -32,7 +32,7 @@ CI and releases run on Forgejo Actions (runner: infra#471):
 
 To release: set `version` in `pyproject.toml` (and `uv lock`), add a `CHANGELOG.md` entry
 and the in-app notes `whatsnew.X.Y.Z` in `static/i18n.js` (German and English; a test
-checks them), set the image version in the README, commit,
+checks them), set the image version in the README and `docs/setup.md`, commit,
 then `git tag -a X.Y.Z -m "…" && git push origin X.Y.Z`. The workflow refuses a tag
 that does not match the version in `pyproject.toml`. An existing tag can be
 rebuilt by starting the release workflow by hand with that tag, on either side.

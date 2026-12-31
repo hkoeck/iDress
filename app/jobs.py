@@ -10,7 +10,7 @@ import time
 import httpx
 from pydantic import ValidationError
 
-from . import db
+from . import db, gemini_key
 from .config import get_settings
 from .extract import get_extractor
 from .models import GarmentAttributes
@@ -133,8 +133,12 @@ def process_pending_jobs() -> int:
     """Run queued jobs until none are left; returns how many ran.
 
     The worker thread uses this, and tests call it directly instead of
-    starting the thread.
+    starting the thread. Without a Gemini key the jobs wait untouched until one
+    is saved in the app.
     """
+    if (get_settings().extractor == "gemini" and gemini_key.current() is None
+            and not gemini_key.stand_in()):
+        return 0
     count = 0
     while (job := _claim_next_job()) is not None:
         _run_job(job)

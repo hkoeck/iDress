@@ -568,6 +568,12 @@ h1, h2, h3, p { margin: 0; }
                 letter-spacing: var(--display-tracking); font-size: 26px; }
 .whatsnew { text-align: left; margin: 0; padding-left: 1.2em; line-height: 1.45; }
 .whatsnew li + li { margin-top: 8px; }
+.key-steps { text-align: left; margin: 0; padding-left: 1.4em; line-height: 1.45; }
+.key-steps li + li { margin-top: 8px; }
+.key-steps a { color: inherit; font-weight: 650; }
+.key-form { display: grid; gap: 10px; }
+.key-form .decision-comment { margin: 0; }
+.key-error { color: var(--danger); font-size: 14px; }
 .picker-list { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; }
 .picker-person { display: grid; justify-items: center; gap: 8px; font-size: 15px; font-weight: 650;
                  padding: 10px 14px; border-radius: var(--r-md); }
