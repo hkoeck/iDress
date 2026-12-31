@@ -1,6 +1,7 @@
-# Public image: on a tag X.Y.Z, test, build the image and push it to ghcr.io,
-# then start it the way the README tells a stranger to. Runs on GitHub, where the
-# tag arrives through the push mirror. Forgejo ignores this directory, because
+# Public image: on a tag X.Y.Z, test, build the image and push it to ghcr.io as
+# X.Y.Z, and as latest if no higher version is tagged; then start it the way the
+# README tells a stranger to. Runs on GitHub, where the tag arrives through the
+# push mirror. Forgejo ignores this directory, because
 # .forgejo/workflows exists; its own release.yml fills the Forgejo registry.
 # Can be re-run by hand for an existing tag.
 name: release
@@ -57,6 +58,15 @@ jobs:
           echo "$GHCR_TOKEN" | podman login --username "${{ github.actor }}" --password-stdin ghcr.io
           podman push --digestfile digest "$IMAGE:$TAG"
           echo "pushed $IMAGE:$TAG @ $(cat digest)"
+          # Rebuilding an old tag must not move latest back.
+          newest=$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||' \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ "$TAG" = "$newest" ]; then
+            podman push "$IMAGE:$TAG" "docker://$IMAGE:latest"
+            echo "pushed $IMAGE:latest"
+          else
+            echo "latest stays: $newest is newer than $TAG"
+          fi
           podman logout ghcr.io
 
   # A fresh machine without a login or a checkout: only the steps in the README,

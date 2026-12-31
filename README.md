@@ -24,14 +24,14 @@ with podman (or docker, with the same options):
 curl -fL -o idress.env https://raw.githubusercontent.com/hkoeck/iDress/main/deploy/idress.env.example
 # edit idress.env: IDRESS_PERSONS, the location and the URL
 podman run -d --name idress -p 127.0.0.1:8099:8099 -v idress-data:/data \
-  --env-file idress.env ghcr.io/hkoeck/idress:0.1.25
+  --env-file idress.env --pull=always ghcr.io/hkoeck/idress:latest
 ```
 
 Then open `http://localhost:8099`. The app asks for a Gemini API key from
 [Google AI Studio](https://aistudio.google.com/apikey); the demo works without
 one. Gemini gets the photos of your clothes and an outline of the day (see
-"Privacy" in [DESIGN.md](DESIGN.md)). The newest version is at the top of the
-[changelog](CHANGELOG.md).
+"Privacy" in [DESIGN.md](DESIGN.md)). `latest` is the newest release; to choose
+when to update, use a version from the [changelog](CHANGELOG.md) instead.
 
 One container serves API and PWA on port 8099; all state (SQLite, photos,
 VAPID key, Gemini key) lives in the `/data` volume. It runs as an unprivileged user, sets

@@ -17,11 +17,12 @@ Edit `idress.env`:
 
 ```bash
 podman run -d --name idress -p 127.0.0.1:8099:8099 -v idress-data:/data \
-  --env-file idress.env ghcr.io/hkoeck/idress:0.1.25
+  --env-file idress.env --pull=always ghcr.io/hkoeck/idress:latest
 ```
 
-Open `http://localhost:8099` on the same machine. The newest version is at the
-top of the [changelog](../CHANGELOG.md).
+Open `http://localhost:8099` on the same machine. `latest` is the newest release.
+To choose yourself when to update, put a version from the
+[changelog](../CHANGELOG.md) in its place, for example `idress:0.1.26`.
 
 ## 2. Enter the Gemini key
 
@@ -86,7 +87,8 @@ under your profile picture.
 ## 5. Update, or change `idress.env`
 
 The data stays in the volume `idress-data`. Read the upgrade notes in the
-[changelog](../CHANGELOG.md) first, then recreate the container with the new version:
+[changelog](../CHANGELOG.md) first, then recreate the container. `--pull=always` in
+the command fetches the newest version:
 
 ```bash
 podman rm -f idress
